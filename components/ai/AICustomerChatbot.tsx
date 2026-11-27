@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, Suspense } from 'react';
+import { usePathname } from 'next/navigation';
 import {
   MessageSquare,
   X,
@@ -39,7 +40,7 @@ const QUICK_QUESTIONS_EN = [
   'How do I manually renew a listing?',
 ];
 
-export function AICustomerChatbot() {
+function AICustomerChatbotInner() {
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [input, setInput] = useState('');
@@ -132,14 +133,25 @@ export function AICustomerChatbot() {
     }
   };
 
+  const pathname = usePathname();
+  const hideOnFormRoutes =
+    pathname?.startsWith('/kycu') ||
+    pathname?.startsWith('/regjistrohu') ||
+    pathname?.startsWith('/fjalekalimi-harruar') ||
+    pathname?.startsWith('/pagesa');
+
+  if (hideOnFormRoutes) {
+    return null;
+  }
+
   return (
-    <div className="fixed bottom-5 right-5 z-50 font-sans print:hidden">
+    <div className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-40 font-sans print:hidden max-w-[calc(100vw-1.5rem)]">
       {/* Floating Trigger Button kur paneli është i mbyllur */}
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
           aria-label="Hap bisedën me AI Asistentin"
-          className="group relative flex items-center gap-2.5 px-4 py-3 bg-[#0B192C] hover:bg-[#11243E] text-white rounded-full shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 border border-emerald-500/30 hover:border-emerald-500"
+          className="group relative flex items-center gap-2 sm:gap-2.5 px-3 py-2.5 sm:px-4 sm:py-3 bg-[#0B192C] hover:bg-[#11243E] text-white rounded-full shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 border border-emerald-500/30 hover:border-emerald-500"
         >
           <div className="relative">
             <Bot className="w-6 h-6 text-emerald-400 transition-transform group-hover:rotate-6" />
@@ -328,5 +340,13 @@ export function AICustomerChatbot() {
         </div>
       )}
     </div>
+  );
+}
+
+export function AICustomerChatbot() {
+  return (
+    <Suspense fallback={null}>
+      <AICustomerChatbotInner />
+    </Suspense>
   );
 }

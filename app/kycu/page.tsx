@@ -331,7 +331,7 @@ function LoginForm() {
 
   return (
     <div className="w-full max-w-md">
-      <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-8 shadow-sm">
+      <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-5 sm:p-8 shadow-sm">
         {/* ================= STEP 1: CREDENTIALS ================= */}
         {step === 'credentials' ? (
           <>
@@ -508,7 +508,7 @@ function LoginForm() {
               <span id="otp-group-label" className="block text-center text-xs font-semibold text-slate-700 dark:text-slate-300 mb-3">
                 Shëno kodin 6-shifror
               </span>
-              <div className="flex justify-between gap-2 sm:gap-3" onPaste={handlePaste}>
+              <div className="flex justify-between gap-1.5 sm:gap-3" onPaste={handlePaste}>
                 {digits.map((digit, idx) => (
                   <input
                     key={idx}
@@ -524,7 +524,7 @@ function LoginForm() {
                     value={digit}
                     onChange={(e) => handleDigitChange(idx, e.target.value)}
                     onKeyDown={(e) => handleKeyDown(idx, e)}
-                    className="w-11 sm:w-12 h-13 sm:h-14 text-center text-2xl font-black font-mono bg-slate-50 dark:bg-slate-700 border-2 border-slate-200 dark:border-slate-600 rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-600 transition-all dark:text-white"
+                    className="flex-1 min-w-0 max-w-12 h-12 sm:h-14 text-center text-xl sm:text-2xl font-black font-mono bg-slate-50 dark:bg-slate-700 border-2 border-slate-200 dark:border-slate-600 rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-600 transition-all dark:text-white"
                   />
                 ))}
               </div>

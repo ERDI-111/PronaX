@@ -287,9 +287,18 @@ function PropertyDetailContent() {
                 <div className="relative h-72 sm:h-96 md:h-[480px] cursor-pointer" onClick={() => setLightboxOpen(true)}>
                   <img
                     src={images[currentImageIndex]}
-                    alt={property.title}
+                    alt={
+                      typeof images[currentImageIndex] === 'string' && images[currentImageIndex].includes('/images/cities/')
+                        ? `Foto ilustruese: ${property.title}`
+                        : property.title
+                    }
                     className="w-full h-full object-cover transition-opacity duration-300"
                   />
+                  {typeof images[currentImageIndex] === 'string' && images[currentImageIndex].includes('/images/cities/') && (
+                    <span className="absolute bottom-4 left-4 px-3 py-1 bg-black/65 text-white text-xs font-semibold rounded-full backdrop-blur-sm">
+                      Foto ilustruese
+                    </span>
+                  )}
                   {/* Badges */}
                   <div className="absolute top-4 left-4 flex gap-2">
                     <span className={`text-xs font-black px-3 py-1.5 rounded-full shadow-sm ${isForSale ? 'bg-blue-600 text-white' : 'bg-purple-600 text-white'}`}>

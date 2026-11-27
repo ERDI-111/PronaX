@@ -338,9 +338,14 @@ export default function HomepageClient() {
                 <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
                   <img
                     src={property.image}
-                    alt={property.title}
+                    alt={property.image?.includes('/images/cities/') ? `Foto ilustruese: ${property.title}` : property.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
+                  {property.image?.includes('/images/cities/') && (
+                    <span className="absolute bottom-2 right-2 text-[10px] font-medium px-2 py-0.5 rounded bg-slate-900/75 text-white/90">
+                      Foto ilustruese
+                    </span>
+                  )}
                   <div className="absolute top-2.5 left-2.5 flex flex-col gap-1.5">
                     <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full text-white ${
                       property.type === 'shitje' ? 'bg-[#0B192C]/90' : 'bg-violet-700/90'
@@ -418,7 +423,7 @@ export default function HomepageClient() {
               >
                 <img
                   src={loc.image}
-                  alt={`Qyteti i ${loc.name}, Kosovë`}
+                  alt={`Foto ilustruese e qytetit ${loc.name}, Kosovë`}
                   className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                   onError={(e) => {
                     const target = e.currentTarget as HTMLImageElement;
