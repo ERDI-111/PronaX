@@ -198,7 +198,7 @@ export class EmailTransporter {
           port,
           secure: port === 465,
           auth: { user, pass: config.smtpPass },
-          tls: { minVersion: 'TLSv1.2', rejectUnauthorized: false },
+          tls: { minVersion: 'TLSv1.2', rejectUnauthorized: process.env.SMTP_ALLOW_SELF_SIGNED !== 'true' },
         });
 
         await transporter.verify();
@@ -410,7 +410,7 @@ export class EmailTransporter {
         auth: { user, pass },
         tls: {
           minVersion: 'TLSv1.2',
-          rejectUnauthorized: false,
+          rejectUnauthorized: process.env.SMTP_ALLOW_SELF_SIGNED !== 'true',
         },
       });
 

@@ -104,13 +104,8 @@ function LoginForm() {
       setExpirySeconds(300); // 5 minutes
       setRemainingAttempts(5);
 
-      if (data.isSimulated && data.simulatedCode) {
-        setSimulatedNotice(data.simulatedCode);
-        const splitCode = String(data.simulatedCode).split('').slice(0, 6);
-        setDigits(splitCode);
-        setTimeout(() => {
-          handleVerifyCode(data.simulatedCode);
-        }, 400);
+      if (data.isSimulated) {
+        setErrorMessage('Shërbimi i email-it nuk është konfiguruar në server. Ju lutem kontaktoni administratorin.');
       }
     } catch {
       setErrorMessage('Ndodhi një gabim gjatë lidhjes. Ju lutem provoni përsëri.');
@@ -253,8 +248,8 @@ function LoginForm() {
       setDigits(['', '', '', '', '', '']);
       setRemainingAttempts(5);
       setSuccessMessage('Kodi i ri u dërgua me sukses.');
-      if (data.isSimulated && data.simulatedCode) {
-        setSimulatedNotice(data.simulatedCode);
+      if (data.isSimulated) {
+        setErrorMessage('Shërbimi i email-it nuk është konfiguruar në server. Ju lutem kontaktoni administratorin.');
       }
       setTimeout(() => digitRefs.current[0]?.focus(), 100);
     } catch {

@@ -13,9 +13,9 @@ export type OtpPurpose = 'registration' | 'login' | 'password_reset' | 'email_ve
 export interface OtpRequestResult {
   success: boolean;
   message: string;
+  challengeId?: string;
   waitSeconds?: number;
   deliveryResult?: EmailDeliveryResult;
-  simulatedCode?: string;
   error?: string;
 }
 
@@ -46,8 +46,8 @@ export class AuthVerificationAgent {
   ): Promise<OtpRequestResult> {
     const normalizedEmail = email.toLowerCase().trim();
 
-    // 1. Generate code via deterministic cryptographically secure backend
-    const codeResult = await VerificationService.createCode(normalizedEmail);
+    // 1. Generate code via deterministic cryptographically secure backend scoped to purpose
+    const codeResult = await VerificationService.createCode(normalizedEmail, purpose);
     if (!codeResult.success || !codeResult.code) {
       return {
         success: false,
@@ -110,15 +110,15 @@ export class AuthVerificationAgent {
             ? 'Dështoi dërgimi i email-it të verifikimit. Ju lutem provoni sërish.'
             : 'Failed to send verification email. Please try again.'),
       deliveryResult,
-      simulatedCode: deliveryResult.simulated ? code : undefined,
+      challengeId: codeResult.challengeId,
     };
   }
 
   /**
    * Deterministic server-side verification of OTP code.
    */
-  static async verifyOtp(email: string, code: string): Promise<OtpVerifyResult> {
-    return VerificationService.verifyCode(email, code);
+  static async verifyOtp(email: string, code: string, purpose: OtpPurpose = 'login'): Promise<OtpVerifyResult> {
+    return VerificationService.verifyCode(email, code, purpose);
   }
 
   /**

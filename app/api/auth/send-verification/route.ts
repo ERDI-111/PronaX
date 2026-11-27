@@ -4,8 +4,13 @@ import { UserStore } from '@/lib/auth/user-store';
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { email, password, checkCredentials = true } = body;
+    const body = (await req.json()) as {
+      email?: string;
+      password?: string;
+      purpose?: 'registration' | 'login' | 'password_reset' | 'email_verify';
+      language?: 'sq' | 'en';
+    };
+    const { email, password } = body;
 
     if (!email || typeof email !== 'string' || !email.includes('@')) {
       return NextResponse.json(
@@ -15,10 +20,11 @@ export async function POST(req: NextRequest) {
     }
 
     const normalizedEmail = email.toLowerCase().trim();
-    const purpose = (body.purpose || 'login') as any;
+    const allowedPurposes = ['registration', 'login', 'password_reset', 'email_verify'] as const;
+    const purpose = allowedPurposes.includes(body.purpose as any) ? body.purpose! : 'login';
 
-    // 1. Account existence and credential check (required for login)
-    if (purpose === 'login' && checkCredentials) {
+    // 1. Account existence and credential check (ALWAYS required server-side for login)
+    if (purpose === 'login') {
       const user = UserStore.findByEmail(normalizedEmail);
 
       // Check against Supabase if configured
@@ -95,10 +101,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       message: otpResult.message,
+      challengeId: otpResult.challengeId,
       cooldownSeconds: 60,
       deliveryResult: otpResult.deliveryResult,
       isSimulated: otpResult.deliveryResult?.simulated,
-      simulatedCode: otpResult.simulatedCode,
     });
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : 'Dështoi dërgimi i kodit të verifikimit.';

@@ -9,8 +9,15 @@ import {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as { email?: string; code?: string; password?: string };
+    const body = (await req.json()) as {
+      email?: string;
+      code?: string;
+      password?: string;
+      purpose?: 'registration' | 'login' | 'password_reset' | 'email_verify';
+    };
     const { email, code, password } = body;
+    const allowedPurposes = ['registration', 'login', 'password_reset', 'email_verify'] as const;
+    const purpose = allowedPurposes.includes(body.purpose as any) ? body.purpose! : 'login';
 
     if (!email || typeof email !== 'string' || !email.includes('@')) {
       return NextResponse.json(
@@ -37,8 +44,8 @@ export async function POST(req: NextRequest) {
 
     const normalizedEmail = email.toLowerCase().trim();
 
-    // 1. Verify code against stored hash, expiry, and attempt limits
-    const result = await VerificationService.verifyCode(normalizedEmail, cleanCode);
+    // 1. Verify code against stored hash, expiry, purpose, and attempt limits
+    const result = await VerificationService.verifyCode(normalizedEmail, cleanCode, purpose);
 
     if (!result.success) {
       const statusCode = result.expired ? 410 : 400;

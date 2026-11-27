@@ -1,7 +1,11 @@
 import crypto from 'crypto';
 
+export type VerificationPurpose = 'registration' | 'login' | 'password_reset' | 'email_verify';
+
 export interface VerificationRecord {
+  challengeId: string;
   email: string;
+  purpose: VerificationPurpose;
   codeHash: string;
   attempts: number;
   maxAttempts: number;
@@ -9,6 +13,10 @@ export interface VerificationRecord {
   expiresAt: number;
   lastSentAt: number;
   verified: boolean;
+}
+
+function makeStoreKey(email: string, purpose: VerificationPurpose): string {
+  return `${email.toLowerCase().trim()}:${purpose}`;
 }
 
 // In-memory store (works seamlessly during SSR, serverless runtime, & local dev)
@@ -47,9 +55,12 @@ export class VerificationService {
   /**
    * Checks if an email is on cooldown for requesting a new code.
    */
-  static canResend(email: string): { allowed: boolean; waitSeconds?: number } {
-    const normalized = email.toLowerCase().trim();
-    const existing = verificationStore.get(normalized);
+  static canResend(
+    email: string,
+    purpose: VerificationPurpose = 'login'
+  ): { allowed: boolean; waitSeconds?: number } {
+    const key = makeStoreKey(email, purpose);
+    const existing = verificationStore.get(key);
     if (!existing) {
       return { allowed: true };
     }
@@ -64,19 +75,24 @@ export class VerificationService {
   }
 
   /**
-   * Creates or updates a verification code for the given email.
+   * Creates or updates a verification code for the given email and purpose.
    */
-  static async createCode(email: string): Promise<{
+  static async createCode(
+    email: string,
+    purpose: VerificationPurpose = 'login'
+  ): Promise<{
     success: boolean;
+    challengeId?: string;
     code?: string;
     expiresAt?: Date;
     error?: string;
     waitSeconds?: number;
   }> {
     const normalized = email.toLowerCase().trim();
+    const key = makeStoreKey(normalized, purpose);
 
     // Check cooldown
-    const cooldownCheck = this.canResend(normalized);
+    const cooldownCheck = this.canResend(normalized, purpose);
     if (!cooldownCheck.allowed) {
       return {
         success: false,
@@ -87,11 +103,14 @@ export class VerificationService {
 
     const code = this.generateCode();
     const codeHash = hashCode(code);
+    const challengeId = crypto.randomUUID();
     const now = Date.now();
     const expiresAt = new Date(now + this.EXPIRY_MS);
 
     const record: VerificationRecord = {
+      challengeId,
       email: normalized,
+      purpose,
       codeHash,
       attempts: 0,
       maxAttempts: this.MAX_ATTEMPTS,
@@ -101,26 +120,31 @@ export class VerificationService {
       verified: false,
     };
 
-    verificationStore.set(normalized, record);
+    verificationStore.set(key, record);
 
     return {
       success: true,
+      challengeId,
       code,
       expiresAt,
     };
   }
 
   /**
-   * Validates the 6-digit code entered by user.
+   * Validates the 6-digit code entered by user for the specified purpose.
    */
-  static async verifyCode(email: string, inputCode: string): Promise<{
+  static async verifyCode(
+    email: string,
+    inputCode: string,
+    purpose: VerificationPurpose = 'login'
+  ): Promise<{
     success: boolean;
     error?: string;
     remainingAttempts?: number;
     expired?: boolean;
   }> {
-    const normalized = email.toLowerCase().trim();
-    const record = verificationStore.get(normalized);
+    const key = makeStoreKey(email, purpose);
+    const record = verificationStore.get(key);
 
     if (!record) {
       return {
@@ -133,7 +157,7 @@ export class VerificationService {
 
     // Check expiration (5 minutes)
     if (now > record.expiresAt) {
-      verificationStore.delete(normalized);
+      verificationStore.delete(key);
       return {
         success: false,
         expired: true,
@@ -143,7 +167,7 @@ export class VerificationService {
 
     // Check attempts limit
     if (record.attempts >= record.maxAttempts) {
-      verificationStore.delete(normalized);
+      verificationStore.delete(key);
       return {
         success: false,
         error: 'Keni tejkaluar numrin maksimal të tentativave (5). Kodi u anulua për arsye sigurie.',
@@ -156,7 +180,7 @@ export class VerificationService {
       const remaining = record.maxAttempts - record.attempts;
 
       if (remaining <= 0) {
-        verificationStore.delete(normalized);
+        verificationStore.delete(key);
         return {
           success: false,
           remainingAttempts: 0,
@@ -172,7 +196,7 @@ export class VerificationService {
     }
 
     // Success! Immediately invalidate code to prevent reuse
-    verificationStore.delete(normalized);
+    verificationStore.delete(key);
 
     return {
       success: true,
