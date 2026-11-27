@@ -7,7 +7,7 @@ export interface AuthenticatedUser {
   email: string;
   role: string;
   name?: string;
-  provider: 'supabase' | 'google';
+  provider: 'supabase' | 'google' | 'password';
 }
 
 export type AuthGuardResult =
