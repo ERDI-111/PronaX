@@ -41,6 +41,8 @@ COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/next.config.ts ./next.config.ts
+COPY --from=builder /app/tsconfig.json ./tsconfig.json
 
 # Ensure runtime data directory exists and is writable by the non-root nextjs user
 RUN mkdir -p /app/data && chown -R nextjs:nodejs /app/data

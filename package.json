@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node scripts/test-phase6-security.cjs && node scripts/test-agents-9-10.cjs && node scripts/test-phase8.cjs && node scripts/test-phase14.cjs && node scripts/test-phase15.cjs && node scripts/test-phase5.cjs",
+    "test": "node scripts/test-phase6-security.cjs && node scripts/test-agents-9-10.cjs && node scripts/test-phase8.cjs && node scripts/test-phase14.cjs && node scripts/test-phase15.cjs && node scripts/test-phase16.cjs && node scripts/test-phase5.cjs",
     "test:oauth": "node scripts/test-google-oauth.cjs",
     "test:all": "npm test && npm run test:oauth",
     "test:health": "node -e \"fetch('http://localhost:3000/api/admin/health').then(r=>r.json()).then(d=>console.log(JSON.stringify(d,null,2)))\"",
