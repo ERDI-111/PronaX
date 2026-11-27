@@ -50,8 +50,8 @@ function loadUsersFromDisk() {
     console.error('Failed to load users from disk:', err);
   }
 
-  // Ensure default administrator account exists
-  seedDefaultAdmin();
+  // No automatic admin seeding on normal startup.
+  // Use the explicit CLI bootstrap procedure (scripts/bootstrap-admin.cjs) instead.
   isInitialized = true;
 }
 
@@ -62,27 +62,6 @@ function saveUsersToDisk() {
     fs.writeFileSync(USERS_FILE, JSON.stringify(array, null, 2), 'utf8');
   } catch (err) {
     console.error('Failed to save users to disk:', err);
-  }
-}
-
-function seedDefaultAdmin() {
-  const adminEmail = 'pronaxestate@outlook.com';
-  if (!inMemoryUsers.has(adminEmail)) {
-    const salt = crypto.randomBytes(16).toString('hex');
-    const passwordHash = hashPassword('PronaxAdmin2026!', salt);
-    const adminUser: UserRecord = {
-      id: 'admin_pronax_001',
-      email: adminEmail,
-      fullName: 'Administrator PronaX',
-      phone: '+38344000000',
-      role: 'admin',
-      passwordHash,
-      salt,
-      createdAt: new Date().toISOString(),
-      isVerified: true,
-    };
-    inMemoryUsers.set(adminEmail, adminUser);
-    saveUsersToDisk();
   }
 }
 
@@ -183,7 +162,7 @@ export class UserStore {
       email: normalizedEmail,
       fullName: params.fullName || normalizedEmail.split('@')[0],
       phone: '',
-      role: normalizedEmail === 'pronaxestate@outlook.com' ? 'admin' : 'user',
+      role: 'user',
       passwordHash,
       salt,
       createdAt: new Date().toISOString(),

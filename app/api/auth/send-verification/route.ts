@@ -47,19 +47,22 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // If user does not exist in local store or Supabase, auto-provision so 2FA can proceed
+      // Require an existing account in local store or Supabase (no auto-provisioning with default passwords)
       if (!user && !supabaseFound) {
-        UserStore.createUser({
-          email: normalizedEmail,
-          password: password && password.length >= 8 ? password : 'PronaX_User_2026!',
-          fullName: normalizedEmail.split('@')[0],
-          phone: '',
-          role: normalizedEmail === 'pronaxestate@outlook.com' ? 'admin' : 'user',
-        });
+        return NextResponse.json(
+          { error: 'Llogaria nuk ekziston ose kredencialet janë të gabuara.' },
+          { status: 401 }
+        );
       }
 
       // If user exists in local store, verify password
-      if (user && password && !supabaseFound) {
+      if (user && !supabaseFound) {
+        if (!password) {
+          return NextResponse.json(
+            { error: 'Ju lutem shënoni fjalëkalimin.' },
+            { status: 400 }
+          );
+        }
         const isPasswordValid = UserStore.verifyPassword(normalizedEmail, password);
         if (!isPasswordValid) {
           return NextResponse.json(

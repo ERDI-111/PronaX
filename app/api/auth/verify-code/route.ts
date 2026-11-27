@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
     const userPayload = {
       email: normalizedEmail,
       fullName: userRecord?.fullName || normalizedEmail.split('@')[0],
-      role: userRecord?.role || (normalizedEmail === 'pronaxestate@outlook.com' ? 'admin' : 'user'),
+      role: userRecord?.role || 'user',
     };
 
     const response = NextResponse.json({

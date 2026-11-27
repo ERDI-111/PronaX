@@ -198,23 +198,28 @@ function LoginForm() {
         const payload = data.user || {
           email: email.toLowerCase().trim(),
           fullName: email.split('@')[0],
-          role: email.toLowerCase().trim() === 'pronaxestate@outlook.com' ? 'admin' : 'user',
+          role: 'user',
         };
         localStorage.setItem('pronax_user', JSON.stringify(payload));
         window.dispatchEvent(new Event('pronax_auth_change'));
-      } catch {}
 
-      // Admin auto-redirect
-      const targetUrl =
-        email.toLowerCase().trim() === 'pronaxestate@outlook.com' &&
-        redirectTo === '/dashboard/pronat'
-          ? '/admin/dashboard'
-          : redirectTo;
+        // Admin auto-redirect based on authoritative role from server response
+        const targetUrl =
+          payload.role === 'admin' &&
+          redirectTo === '/dashboard/pronat'
+            ? '/admin/dashboard'
+            : redirectTo;
 
-      setTimeout(() => {
-        router.push(targetUrl);
-        router.refresh();
-      }, 700);
+        setTimeout(() => {
+          router.push(targetUrl);
+          router.refresh();
+        }, 700);
+      } catch {
+        setTimeout(() => {
+          router.push(redirectTo);
+          router.refresh();
+        }, 700);
+      }
     } catch {
       setErrorMessage('Ndodhi një gabim gjatë verifikimit. Provoni përsëri.');
       setLoading(false);
