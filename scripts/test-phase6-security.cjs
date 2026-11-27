@@ -426,6 +426,38 @@ async function runTests() {
       else fs.rmSync(emailLogsFile, { force: true });
     }
 
+    // -----------------------------------------------------------------------
+    // 7. Phase 11 Login Accessibility & Internal Config Sanitization
+    // -----------------------------------------------------------------------
+    console.log('\n[7] Login form accessibility & internal config sanitization');
+    const kycuSrc = fs.readFileSync(path.join(ROOT, 'app/kycu/page.tsx'), 'utf8');
+    assert(
+      kycuSrc.includes('htmlFor="login-email"') &&
+      kycuSrc.includes('id="login-email"') &&
+      kycuSrc.includes('htmlFor="login-password"') &&
+      kycuSrc.includes('id="login-password"') &&
+      kycuSrc.includes('autoComplete="email"') &&
+      kycuSrc.includes('autoComplete="current-password"') &&
+      kycuSrc.includes('one-time-code') &&
+      kycuSrc.includes('aria-pressed={showPassword}') &&
+      kycuSrc.includes('role="alert"'),
+      '7.1 Login form has accessible labels, autocomplete, aria-pressed, and role="alert"'
+    );
+
+    assert(
+      kycuSrc.includes('sanitizeRedirectTo') &&
+      kycuSrc.includes('verifyingRef.current'),
+      '7.2 Login form sanitizes redirectTo and prevents double-submit on OTP verification'
+    );
+
+    const googleErrorsSrc = fs.readFileSync(path.join(ROOT, 'lib/auth/google-errors.ts'), 'utf8');
+    assert(
+      !googleErrorsSrc.includes('GOOGLE_CLIENT_ID') &&
+      !googleErrorsSrc.includes('GOOGLE_CLIENT_SECRET') &&
+      !googleErrorsSrc.includes('.apps.googleusercontent.com'),
+      '7.3 Google auth error messages do not expose internal env vars or config details'
+    );
+
   } finally {
     if (prevAuthSecret !== undefined) process.env.AUTH_SECRET = prevAuthSecret;
     else delete process.env.AUTH_SECRET;

@@ -5,11 +5,11 @@
  */
 export const GOOGLE_AUTH_ERRORS = {
   google_not_configured:
-    'Kyçja me Google nuk është aktivizuar ende në këtë faqe. Administratori duhet të shtojë GOOGLE_CLIENT_ID dhe GOOGLE_CLIENT_SECRET në konfigurim. Ndërkohë mund të kyçeni me email dhe fjalëkalim.',
+    'Kyçja me Google nuk është e disponueshme momentalisht. Ju lutem kyçuni me email dhe fjalëkalim.',
   google_config_invalid:
-    'Konfigurimi i Google nuk është i saktë: GOOGLE_CLIENT_ID duhet të jetë ID-ja e klientit OAuth që mbaron me .apps.googleusercontent.com.',
+    'Kyçja me Google nuk është e disponueshme momentalisht për shkak të një problemi konfigurimi. Ju lutem kyçuni me email dhe fjalëkalim.',
   google_credentials_rejected:
-    'Google refuzoi kredencialet e aplikacionit. Administratori duhet të kontrollojë GOOGLE_CLIENT_ID dhe GOOGLE_CLIENT_SECRET.',
+    'Kyçja me Google nuk mund të kryhet momentalisht. Ju lutem provoni më vonë ose kyçuni me email dhe fjalëkalim.',
   google_cancelled: 'Kyçja me Google u anulua. Mund të provoni përsëri.',
   google_session_expired:
     'Seanca e kyçjes me Google skadoi ose nuk u njoh. Ju lutem klikoni përsëri "Vazhdo me Google".',

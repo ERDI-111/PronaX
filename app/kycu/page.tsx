@@ -11,10 +11,19 @@ import {
   AlertCircle, KeyRound, CheckCircle2, RefreshCw, ArrowLeft, Clock
 } from 'lucide-react';
 
+function sanitizeRedirectTo(raw: string | null): string {
+  if (!raw) return '/dashboard/pronat';
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+    return '/dashboard/pronat';
+  }
+  return trimmed;
+}
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get('redirectTo') || '/dashboard/pronat';
+  const redirectTo = sanitizeRedirectTo(searchParams.get('redirectTo'));
 
   // Step state: 'credentials' | 'verification'
   const [step, setStep] = useState<'credentials' | 'verification'>('credentials');
@@ -27,6 +36,9 @@ function LoginForm() {
   // 6-digit code inputs
   const [digits, setDigits] = useState<string[]>(['', '', '', '', '', '']);
   const digitRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const verifyingRef = useRef(false);
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // States & feedback
   const [loading, setLoading] = useState(false);
@@ -36,11 +48,18 @@ function LoginForm() {
   );
   const [successMessage, setSuccessMessage] = useState('');
   const [remainingAttempts, setRemainingAttempts] = useState<number | null>(null);
-  const [simulatedNotice, setSimulatedNotice] = useState<string | null>(null);
 
   // Timers
   const [cooldown, setCooldown] = useState(0); // Cooldown for resend (60s)
   const [expirySeconds, setExpirySeconds] = useState(300); // 5 minutes expiration
+
+  // Cleanup pending timeouts on unmount
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+    };
+  }, []);
 
   // Cooldown countdown effect
   useEffect(() => {
@@ -69,19 +88,23 @@ function LoginForm() {
   // Focus first digit box when switching to verification step
   useEffect(() => {
     if (step === 'verification') {
-      setTimeout(() => {
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+      focusTimerRef.current = setTimeout(() => {
         digitRefs.current[0]?.focus();
       }, 100);
+      return () => {
+        if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+      };
     }
   }, [step]);
 
   // Handle credentials submit (Step 1 -> Step 2)
   const handleCredentialsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setErrorMessage('');
     setSuccessMessage('');
-    setSimulatedNotice(null);
 
     try {
       const res = await fetch('/api/auth/send-verification', {
@@ -114,28 +137,60 @@ function LoginForm() {
     }
   };
 
-  // Handle digit input change & auto-advance
+  // Handle digit input change, SMS autofill multi-char, & auto-advance
   const handleDigitChange = (index: number, value: string) => {
-    const char = value.replace(/\D/g, '').slice(-1);
+    const cleaned = value.replace(/\D/g, '');
+    setErrorMessage('');
+
+    // Handle multi-digit input (e.g., OS SMS/email autofill or mobile paste into a field)
+    if (cleaned.length > 1) {
+      const slice = cleaned.slice(0, 6);
+      const newDigits = [...digits];
+      const startIdx = slice.length === 6 ? 0 : index;
+      for (let i = 0; i < slice.length && startIdx + i < 6; i++) {
+        newDigits[startIdx + i] = slice[i];
+      }
+      setDigits(newDigits);
+      const nextFocus = Math.min(startIdx + slice.length, 5);
+      digitRefs.current[nextFocus]?.focus();
+      if (newDigits.every((d) => d !== '')) {
+        handleVerifyCode(newDigits.join(''));
+      }
+      return;
+    }
+
+    const char = cleaned.slice(-1);
     const newDigits = [...digits];
     newDigits[index] = char;
     setDigits(newDigits);
-    setErrorMessage('');
 
     if (char && index < 5) {
       digitRefs.current[index + 1]?.focus();
     }
 
     // Auto-verify if all 6 digits entered
-    if (char && index === 5 && newDigits.every((d) => d !== '')) {
+    if (char && newDigits.every((d) => d !== '')) {
       handleVerifyCode(newDigits.join(''));
     }
   };
 
-  // Handle backspace navigation
+  // Handle keyboard navigation in OTP inputs
   const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Backspace' && !digits[index] && index > 0) {
+      e.preventDefault();
       digitRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowLeft' && index > 0) {
+      e.preventDefault();
+      digitRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowRight' && index < 5) {
+      e.preventDefault();
+      digitRefs.current[index + 1]?.focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      digitRefs.current[0]?.focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      digitRefs.current[5]?.focus();
     }
   };
 
@@ -145,11 +200,12 @@ function LoginForm() {
     const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
     if (!pasted) return;
 
-    const newDigits = [...digits];
-    for (let i = 0; i < 6; i++) {
-      newDigits[i] = pasted[i] || '';
+    const newDigits = ['', '', '', '', '', ''];
+    for (let i = 0; i < pasted.length; i++) {
+      newDigits[i] = pasted[i];
     }
     setDigits(newDigits);
+    setErrorMessage('');
 
     const focusIdx = Math.min(pasted.length, 5);
     digitRefs.current[focusIdx]?.focus();
@@ -159,14 +215,16 @@ function LoginForm() {
     }
   };
 
-  // Handle verify submission (Step 2)
+  // Handle verify submission (Step 2) with double-submit guard
   const handleVerifyCode = async (codeToVerify?: string) => {
+    if (verifyingRef.current || loading) return;
     const code = codeToVerify || digits.join('');
     if (code.length !== 6) {
       setErrorMessage('Ju lutem plotësoni të 6 shifrat e kodit.');
       return;
     }
 
+    verifyingRef.current = true;
     setLoading(true);
     setErrorMessage('');
 
@@ -185,6 +243,7 @@ function LoginForm() {
           setRemainingAttempts(data.remainingAttempts);
         }
         setLoading(false);
+        verifyingRef.current = false;
         return;
       }
 
@@ -205,12 +264,14 @@ function LoginForm() {
             ? '/admin/dashboard'
             : redirectTo;
 
-        setTimeout(() => {
+        if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+        redirectTimerRef.current = setTimeout(() => {
           router.push(targetUrl);
           router.refresh();
         }, 700);
       } catch {
-        setTimeout(() => {
+        if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+        redirectTimerRef.current = setTimeout(() => {
           router.push(redirectTo);
           router.refresh();
         }, 700);
@@ -218,6 +279,7 @@ function LoginForm() {
     } catch {
       setErrorMessage('Ndodhi një gabim gjatë verifikimit. Provoni përsëri.');
       setLoading(false);
+      verifyingRef.current = false;
     }
   };
 
@@ -251,7 +313,8 @@ function LoginForm() {
       if (data.isSimulated) {
         setErrorMessage('Shërbimi i email-it nuk është konfiguruar në server. Ju lutem kontaktoni administratorin.');
       }
-      setTimeout(() => digitRefs.current[0]?.focus(), 100);
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+      focusTimerRef.current = setTimeout(() => digitRefs.current[0]?.focus(), 100);
     } catch {
       setErrorMessage('Ndodhi një gabim gjatë ridërgimit.');
     } finally {
@@ -283,8 +346,12 @@ function LoginForm() {
             </div>
 
             {errorMessage && (
-              <div className="mb-5 p-3 rounded-xl bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-400 text-xs flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+              <div
+                role="alert"
+                aria-live="assertive"
+                className="mb-5 p-3 rounded-xl bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-400 text-xs flex items-start gap-2"
+              >
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{errorMessage}</span>
               </div>
             )}
@@ -297,7 +364,7 @@ function LoginForm() {
                 href={`/api/auth/google?redirectTo=${encodeURIComponent(redirectTo)}`}
                 className="w-full py-3 px-4 bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-600/80 text-slate-800 dark:text-white font-bold rounded-2xl shadow-xs transition-all text-xs flex items-center justify-center gap-3 group hover:border-slate-400"
               >
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
                   <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
                   <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
@@ -318,13 +385,16 @@ function LoginForm() {
 
             <form onSubmit={handleCredentialsSubmit} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label htmlFor="login-email" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                   Adresa Email
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" aria-hidden="true" />
                   <input
+                    id="login-email"
+                    name="email"
                     type="email"
+                    autoComplete="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -336,7 +406,7 @@ function LoginForm() {
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">Fjalëkalimi</label>
+                  <label htmlFor="login-password" className="font-semibold text-slate-700 dark:text-slate-300">Fjalëkalimi</label>
                   <Link
                     href="/fjalekalimi-harruar"
                     className="text-[11px] text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 font-medium"
@@ -345,9 +415,12 @@ function LoginForm() {
                   </Link>
                 </div>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" aria-hidden="true" />
                   <input
+                    id="login-password"
+                    name="password"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -357,9 +430,11 @@ function LoginForm() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Fshih fjalëkalimin' : 'Shfaq fjalëkalimin'}
+                    aria-pressed={showPassword}
                     className="absolute right-3.5 top-3.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                   >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
                 </div>
               </div>
@@ -397,23 +472,14 @@ function LoginForm() {
               </p>
             </div>
 
-            {/* Simulated environment testing notice */}
-            {simulatedNotice && (
-              <div className="mb-4 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs flex items-start gap-2.5">
-                <Clock className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-                <div>
-                  <p className="font-bold">Mjedis Testimi (SMTP i pakonfiguruar në Render):</p>
-                  <p className="mt-0.5 leading-relaxed">
-                    Kodi juaj 2FA për testim është: <strong className="font-mono text-sm tracking-widest text-emerald-700 dark:text-emerald-400 bg-amber-100 dark:bg-amber-900/60 px-2 py-0.5 rounded-lg">{simulatedNotice}</strong>
-                  </p>
-                </div>
-              </div>
-            )}
-
             {/* Error Message */}
             {errorMessage && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-400 text-xs flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+              <div
+                role="alert"
+                aria-live="assertive"
+                className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-400 text-xs flex items-start gap-2"
+              >
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <p>{errorMessage}</p>
                   {remainingAttempts !== null && remainingAttempts > 0 && (
@@ -427,17 +493,21 @@ function LoginForm() {
 
             {/* Success Message */}
             {successMessage && (
-              <div className="mb-4 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 text-xs flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+              <div
+                role="status"
+                aria-live="polite"
+                className="mb-4 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 text-xs flex items-center gap-2"
+              >
+                <CheckCircle2 className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
                 <span>{successMessage}</span>
               </div>
             )}
 
             {/* 6-Digit Inputs */}
-            <div className="my-6">
-              <label className="block text-center text-xs font-semibold text-slate-700 dark:text-slate-300 mb-3">
+            <div className="my-6" role="group" aria-labelledby="otp-group-label">
+              <span id="otp-group-label" className="block text-center text-xs font-semibold text-slate-700 dark:text-slate-300 mb-3">
                 Shëno kodin 6-shifror
-              </label>
+              </span>
               <div className="flex justify-between gap-2 sm:gap-3" onPaste={handlePaste}>
                 {digits.map((digit, idx) => (
                   <input
@@ -448,11 +518,13 @@ function LoginForm() {
                     type="text"
                     inputMode="numeric"
                     pattern="[0-9]*"
-                    maxLength={1}
+                    autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                    aria-label={`Shifra ${idx + 1} nga 6`}
+                    maxLength={idx === 0 ? 6 : 1}
                     value={digit}
                     onChange={(e) => handleDigitChange(idx, e.target.value)}
                     onKeyDown={(e) => handleKeyDown(idx, e)}
-                    className="w-12 h-14 text-center text-2xl font-black font-mono bg-slate-50 dark:bg-slate-700 border-2 border-slate-200 dark:border-slate-600 rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-600 transition-all dark:text-white"
+                    className="w-11 sm:w-12 h-13 sm:h-14 text-center text-2xl font-black font-mono bg-slate-50 dark:bg-slate-700 border-2 border-slate-200 dark:border-slate-600 rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-600 transition-all dark:text-white"
                   />
                 ))}
               </div>
