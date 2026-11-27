@@ -24,7 +24,7 @@ const verificationStore = new Map<string, VerificationRecord>();
 
 // Clean up expired entries every 10 minutes
 if (typeof setInterval !== 'undefined') {
-  setInterval(() => {
+  const timer = setInterval(() => {
     const now = Date.now();
     for (const [key, record] of verificationStore.entries()) {
       if (now > record.expiresAt + 10 * 60 * 1000) {
@@ -32,6 +32,7 @@ if (typeof setInterval !== 'undefined') {
       }
     }
   }, 10 * 60 * 1000);
+  timer.unref?.();
 }
 
 function hashCode(code: string): string {

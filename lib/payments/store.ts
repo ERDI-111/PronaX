@@ -20,7 +20,9 @@ function ensureDataDir() {
 function writeJsonFile(filePath: string, data: unknown) {
   try {
     ensureDataDir();
-    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+    const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
+    fs.renameSync(tmpPath, filePath);
   } catch (e) {
     console.error(`Failed to save ${path.basename(filePath)} to disk:`, e);
   }

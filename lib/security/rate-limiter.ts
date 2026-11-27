@@ -65,5 +65,6 @@ export class RateLimiter {
 
 // Clean expired records every 5 minutes
 if (typeof setInterval !== 'undefined') {
-  setInterval(() => RateLimiter.cleanup(), 5 * 60 * 1000);
+  const timer = setInterval(() => RateLimiter.cleanup(), 5 * 60 * 1000);
+  timer.unref?.();
 }

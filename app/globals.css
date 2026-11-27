@@ -31,11 +31,22 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Smooth dark mode transitions */
-*, *::before, *::after {
-  transition-property: background-color, border-color, color;
+/* Smooth dark mode transitions without taxing every DOM node */
+body {
+  transition-property: background-color, color;
   transition-duration: 150ms;
   transition-timing-function: ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Scrollbar styling */
