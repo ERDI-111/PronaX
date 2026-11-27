@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PronaXTestSuite } from '@/lib/testing/suite';
 import { PaymentAdapterFactory } from '@/lib/payments/factory';
+import { requireAdmin } from '@/lib/auth/guards';
 
 export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if (auth.response) return auth.response;
+
   try {
     const testSuiteResult = await PronaXTestSuite.runAllTests();
 

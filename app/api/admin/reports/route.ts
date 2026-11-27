@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/auth/guards';
 
 export interface PropertyReport {
   id: string;
@@ -45,7 +46,10 @@ let reportsStore: PropertyReport[] = [
   },
 ];
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if (auth.response) return auth.response;
+
   return NextResponse.json({
     success: true,
     reports: reportsStore,
@@ -55,8 +59,11 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if (auth.response) return auth.response;
+
   try {
-    const body = await req.json();
+    const body = (await req.json()) as Record<string, any>;
 
     if (!body.propertyId || !body.reason) {
       return NextResponse.json(
@@ -92,9 +99,19 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if (auth.response) return auth.response;
+
   try {
-    const body = await req.json();
+    const body = (await req.json()) as { id?: string; status?: PropertyReport['status'] };
     const { id, status } = body;
+    const validStatuses: PropertyReport['status'][] = ['pending', 'reviewed', 'actioned', 'dismissed'];
+    if (!status || !validStatuses.includes(status)) {
+      return NextResponse.json(
+        { success: false, error: 'Statusi i raportit është i pavlefshëm.' },
+        { status: 400 }
+      );
+    }
 
     const reportIndex = reportsStore.findIndex((r) => r.id === id);
     if (reportIndex === -1) {

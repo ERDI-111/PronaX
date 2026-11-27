@@ -6,49 +6,11 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { aiStore } from '@/lib/ai/store';
-import { createClient } from '@supabase/supabase-js';
-
-function getSupabaseAdmin() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return null;
-  return createClient(url, key);
-}
-
-async function verifyAdmin(req: NextRequest): Promise<boolean> {
-  const authHeader = req.headers.get('authorization') || '';
-  const cookieHeader = req.headers.get('cookie') || '';
-
-  // Kontrollo variablin e mjedisit të emailit admin
-  const adminEmail = process.env.ADMIN_EMAIL || 'pronaxestate@outlook.com';
-
-  try {
-    const supabase = getSupabaseAdmin();
-    if (!supabase) return false;
-
-    // Nxjerr token-in nga cookie ose header
-    let token = '';
-    if (authHeader.startsWith('Bearer ')) {
-      token = authHeader.slice(7);
-    } else {
-      const match = cookieHeader.match(/sb-[^-]+-auth-token=([^;]+)/);
-      if (match) token = decodeURIComponent(match[1]);
-    }
-    if (!token) return false;
-
-    const { data: { user }, error } = await supabase.auth.getUser(token);
-    if (error || !user) return false;
-    return user.email === adminEmail;
-  } catch {
-    return false;
-  }
-}
+import { requireAdmin } from '@/lib/auth/guards';
 
 export async function GET(req: NextRequest) {
-  const isAdmin = await verifyAdmin(req);
-  if (!isAdmin) {
-    return NextResponse.json({ error: 'E ndaluar — vetëm për administratorë.' }, { status: 403 });
-  }
+  const auth = await requireAdmin(req);
+  if (auth.response) return auth.response;
 
   try {
     const emergencySwitch = aiStore.getEmergencySwitch();

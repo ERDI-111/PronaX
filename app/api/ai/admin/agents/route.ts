@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { aiStore, AgentId } from '@/lib/ai';
+import { requireAdmin } from '@/lib/auth/guards';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if (auth.response) return auth.response;
+
   try {
     const agents = aiStore.getAllAgentSettings();
     return NextResponse.json({
@@ -19,8 +23,11 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if (auth.response) return auth.response;
+
   try {
-    const body = await req.json();
+    const body = (await req.json()) as Record<string, any>;
     const { agentId, isEnabled, model, maxTokens, temperature, rateLimitPerMinute } = body;
 
     if (!agentId) {

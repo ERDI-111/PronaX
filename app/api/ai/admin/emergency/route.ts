@@ -8,40 +8,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { aiStore } from '@/lib/ai';
-import { createClient } from '@supabase/supabase-js';
-
-function getSupabaseAdmin() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return null;
-  return createClient(url, key);
-}
-
-async function verifyAdmin(req: NextRequest): Promise<boolean> {
-  const adminEmail = process.env.ADMIN_EMAIL || 'pronaxestate@outlook.com';
-  const authHeader = req.headers.get('authorization') || '';
-  const cookieHeader = req.headers.get('cookie') || '';
-
-  try {
-    const supabase = getSupabaseAdmin();
-    if (!supabase) return false;
-
-    let token = '';
-    if (authHeader.startsWith('Bearer ')) {
-      token = authHeader.slice(7);
-    } else {
-      const match = cookieHeader.match(/sb-[^-]+-auth-token=([^;]+)/);
-      if (match) token = decodeURIComponent(match[1]);
-    }
-    if (!token) return false;
-
-    const { data: { user }, error } = await supabase.auth.getUser(token);
-    if (error || !user) return false;
-    return user.email === adminEmail;
-  } catch {
-    return false;
-  }
-}
+import { requireAdmin } from '@/lib/auth/guards';
 
 // GET — publik (shfaq statusin pa të dhëna sensitive)
 export async function GET() {
@@ -67,17 +34,11 @@ export async function GET() {
 
 // POST — vetëm admin (ndryshon statusin)
 export async function POST(req: NextRequest) {
-  // ---- Guard: vetëm administratori mund të ndryshojë ----
-  const isAdmin = await verifyAdmin(req);
-  if (!isAdmin) {
-    return NextResponse.json(
-      { success: false, error: 'E ndaluar — vetëm administratorë.' },
-      { status: 403 }
-    );
-  }
+  const auth = await requireAdmin(req);
+  if (auth.response) return auth.response;
 
   try {
-    const body = await req.json();
+    const body = (await req.json()) as { disabled?: boolean; reason?: string };
     const { disabled, reason } = body;
 
     if (typeof disabled !== 'boolean') {

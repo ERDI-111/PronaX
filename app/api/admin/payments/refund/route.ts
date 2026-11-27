@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PaymentStore } from '@/lib/payments/store';
+import { requireAdmin } from '@/lib/auth/guards';
 
 export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if (auth.response) return auth.response;
+
   try {
-    const body = await req.json();
+    const body = (await req.json()) as { paymentId?: string; reason?: string };
     const { paymentId, reason = 'Kërkesë nga administratori' } = body;
 
     if (!paymentId) {

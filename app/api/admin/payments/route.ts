@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PaymentStore } from '@/lib/payments/store';
 import { PaymentService } from '@/lib/payments/service';
+import { requireAdmin } from '@/lib/auth/guards';
 
 export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if (auth.response) return auth.response;
+
   try {
     // ---- Supabase path (kur DB është i konfiguruar) ----
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;

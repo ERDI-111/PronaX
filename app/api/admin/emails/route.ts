@@ -4,8 +4,12 @@ import { EmailTransporter } from '@/lib/email/transporter';
 import { EmailTemplateRenderer } from '@/lib/email/templates';
 import { EmailTemplateType } from '@/lib/email/types';
 import { AdminNotificationAgent } from '@/lib/ai/agents/admin-notification';
+import { requireAdmin } from '@/lib/auth/guards';
 
 export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if (auth.response) return auth.response;
+
   const type = req.nextUrl.searchParams.get('template') as EmailTemplateType | null;
 
   if (type) {
@@ -72,8 +76,11 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if (auth.response) return auth.response;
+
   try {
-    const body = await req.json();
+    const body = (await req.json()) as Record<string, any>;
     const { action } = body;
 
     // Action 0: Save Email Configuration

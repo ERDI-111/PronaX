@@ -1,6 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE, verifySessionToken } from '@/lib/auth/session';
 
+/**
+ * PronaX Edge/Request Middleware
+ *
+ * IMPORTANT SECURITY NOTE:
+ * All `/api/*` routes are intentionally bypassed by this middleware so that API
+ * endpoints return structured JSON `401` / `403` responses rather than HTML
+ * login redirects. Therefore, EVERY protected and administrative API route
+ * MUST enforce `requireUser()` or `requireAdmin()` directly inside its handler.
+ */
+
 // Routes that require authentication
 const PROTECTED_ROUTES = [
   '/dashboard',
@@ -13,68 +23,87 @@ const ADMIN_ROUTES = [
   '/admin',
 ];
 
-// Routes to skip (static files, API routes handled separately)
-const PUBLIC_ROUTES = [
-  '/',
-  '/prona',
-  '/agjencite',
-  '/harta',
-  '/kycu',
-  '/regjistrohu',
-  '/fjalekalimi-harruar',
-  '/rreth-nesh',
-  '/kontakti',
-  '/faq',
-  '/kushtet-e-perdorimit',
-  '/politika-e-privatesise',
-  '/politika-e-cookies',
-  '/politika-e-pagesave',
-  '/politika-e-rimbursimit',
-  '/rregullat-e-publikimit',
-];
+const STATIC_EXACT_PATHS = new Set([
+  '/favicon.ico',
+  '/manifest.json',
+  '/robots.txt',
+  '/sitemap.xml',
+  '/sw.js',
+]);
+
+const STATIC_ASSET_EXT_RE = /\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|woff2?|ttf|map)$/i;
+
+function matchesRoutePrefix(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
 
 function isProtectedRoute(pathname: string): boolean {
-  return PROTECTED_ROUTES.some(route => pathname.startsWith(route));
+  return PROTECTED_ROUTES.some((route) => matchesRoutePrefix(pathname, route));
 }
 
 function isAdminRoute(pathname: string): boolean {
-  return ADMIN_ROUTES.some(route => pathname.startsWith(route));
+  return ADMIN_ROUTES.some((route) => matchesRoutePrefix(pathname, route));
+}
+
+function isStaticAsset(pathname: string): boolean {
+  return (
+    pathname.startsWith('/_next/') ||
+    STATIC_EXACT_PATHS.has(pathname) ||
+    STATIC_ASSET_EXT_RE.test(pathname)
+  );
+}
+
+function redirectToLogin(request: NextRequest, pathname: string, errorCode?: string): NextResponse {
+  const loginUrl = new URL('/kycu', request.url);
+  loginUrl.searchParams.set('redirectTo', pathname);
+  if (errorCode) {
+    loginUrl.searchParams.set('error', errorCode);
+  }
+  return NextResponse.redirect(loginUrl);
 }
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Skip API routes, static files, _next
-  if (
-    pathname.startsWith('/api/') ||
-    pathname.startsWith('/_next/') ||
-    pathname.startsWith('/favicon') ||
-    pathname.includes('.')
-  ) {
+  // Skip API routes (enforced individually via requireUser/requireAdmin) and exact static assets
+  if (pathname === '/api' || pathname.startsWith('/api/') || isStaticAsset(pathname)) {
     return NextResponse.next();
   }
+
+  const protectedRoute = isProtectedRoute(pathname);
+  const adminRoute = isAdminRoute(pathname);
 
   // Check if Supabase is configured
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const supabaseConfigured = supabaseUrl && !supabaseUrl.includes('your-project') && supabaseKey && !supabaseKey.includes('your-anon');
+  const supabaseConfigured = Boolean(
+    supabaseUrl &&
+    !supabaseUrl.includes('your-project') &&
+    supabaseKey &&
+    !supabaseKey.includes('your-anon')
+  );
 
-  // If Supabase is not configured, allow all routes in demo mode
-  if (!supabaseConfigured) {
-    // In demo mode, still protect admin from non-admin paths
-    if (isAdminRoute(pathname)) {
-      // Check a simple demo admin cookie
-      const demoCookie = request.cookies.get('pronax_demo_admin');
-      if (!demoCookie) {
-        // Allow access in demo mode for development
-        return NextResponse.next();
-      }
-    }
-    return NextResponse.next();
-  }
-
-  // Supabase is configured — check session
   try {
+    // Check signed HMAC `pronax_session` cookie (available even if Supabase is not configured)
+    const signedSession = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
+
+    // If Supabase is NOT configured: fail-closed for protected and admin routes; keep public routes working
+    if (!supabaseConfigured) {
+      if (adminRoute) {
+        if (!signedSession) {
+          return redirectToLogin(request, pathname);
+        }
+        if (signedSession.role !== 'admin') {
+          return NextResponse.redirect(new URL('/dashboard/pronat', request.url));
+        }
+      } else if (protectedRoute && !signedSession) {
+        return redirectToLogin(request, pathname);
+      }
+
+      return NextResponse.next();
+    }
+
+    // Supabase is configured — check Supabase session alongside signed session
     const { createServerClient } = await import('@supabase/ssr');
 
     let response = NextResponse.next({
@@ -95,30 +124,21 @@ export async function middleware(request: NextRequest) {
     });
 
     const { data: { user } } = await supabase.auth.getUser();
-
-    // Google sign-in does not create a Supabase session; it issues its own signed cookie
-    const googleSession = user
-      ? null
-      : await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
-    const isSignedIn = !!user || !!googleSession;
+    const googleSession = user ? null : signedSession;
+    const isSignedIn = Boolean(user || googleSession);
 
     // Handle protected routes
-    if (isProtectedRoute(pathname) && !isSignedIn) {
-      const loginUrl = new URL('/kycu', request.url);
-      loginUrl.searchParams.set('redirectTo', pathname);
-      return NextResponse.redirect(loginUrl);
+    if (protectedRoute && !isSignedIn) {
+      return redirectToLogin(request, pathname);
     }
 
     // Handle admin routes
-    if (isAdminRoute(pathname)) {
+    if (adminRoute) {
       if (!isSignedIn) {
-        const loginUrl = new URL('/kycu', request.url);
-        loginUrl.searchParams.set('redirectTo', pathname);
-        return NextResponse.redirect(loginUrl);
+        return redirectToLogin(request, pathname);
       }
 
       if (user) {
-        // Check admin role in profiles table
         const { data: profile } = await supabase
           .from('profiles')
           .select('role')
@@ -126,7 +146,6 @@ export async function middleware(request: NextRequest) {
           .single();
 
         if (!profile || profile.role !== 'admin') {
-          // Not admin → redirect to dashboard
           return NextResponse.redirect(new URL('/dashboard/pronat', request.url));
         }
       } else if (googleSession?.role !== 'admin') {
@@ -141,14 +160,17 @@ export async function middleware(request: NextRequest) {
 
     return response;
   } catch (error) {
-    // If anything goes wrong (e.g., Supabase error), allow access in graceful degradation
     console.error('Middleware error:', error);
+    // Fail-closed for private and admin routes; keep public pages operational
+    if (protectedRoute || adminRoute) {
+      return redirectToLogin(request, pathname, 'auth_unavailable');
+    }
     return NextResponse.next();
   }
 }
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|woff2?|ttf|map)$).*)',
   ],
 };
