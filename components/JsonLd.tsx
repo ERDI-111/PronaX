@@ -1,16 +1,18 @@
 import React from 'react';
 
+const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://pronax-ks.com';
+
 export function OrganizationJsonLd() {
-  const jsonLd = {
+  const organization = {
     '@context': 'https://schema.org',
     '@type': 'RealEstateAgent',
     name: 'PronaX',
     alternateName: 'PronaX Kosovë',
-    url: 'https://pronax-ks.com',
-    logo: 'https://pronax-ks.com/logo.png',
-    description: 'Prona që kërkon. Shtëpia që meriton. Tregu kryesor i pasurive të paluajtshme në Republikën e Kosovës.',
+    url: BASE_URL,
+    logo: `${BASE_URL}/icon-192.svg`,
+    description:
+      'Prona që kërkon. Shtëpia që meriton. Tregu kryesor i pasurive të paluajtshme në Republikën e Kosovës.',
     email: 'pronaxestate@outlook.com',
-    telephone: '+38344000000',
     address: {
       '@type': 'PostalAddress',
       addressLocality: 'Prishtinë',
@@ -25,25 +27,46 @@ export function OrganizationJsonLd() {
     },
   };
 
+  const website = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'PronaX Kosovë',
+    url: BASE_URL,
+    inLanguage: 'sq',
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: {
+        '@type': 'EntryPoint',
+        urlTemplate: `${BASE_URL}/prona?q={search_term_string}`,
+      },
+      'query-input': 'required name=search_term_string',
+    },
+  };
+
   return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(organization) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(website) }}
+      />
+    </>
   );
 }
 
 export function PropertyJsonLd({ property }: { property: any }) {
   if (!property) return null;
 
-  const jsonLd = {
+  const jsonLd: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'RealEstateListing',
     name: property.title,
     description: property.description || property.title,
-    url: `https://pronax-ks.com/prona/${property.id}`,
+    url: `${BASE_URL}/prona/${property.id}`,
     datePosted: property.published_at || new Date().toISOString(),
-    validThrough: property.expires_at || undefined,
     offers: {
       '@type': 'Offer',
       price: property.price,
@@ -60,6 +83,13 @@ export function PropertyJsonLd({ property }: { property: any }) {
       },
     },
   };
+
+  if (property.expires_at) {
+    jsonLd.validThrough = property.expires_at;
+  }
+  if (Array.isArray(property.images) && property.images.length > 0) {
+    jsonLd.image = property.images;
+  }
 
   return (
     <script
