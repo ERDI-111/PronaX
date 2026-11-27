@@ -3,6 +3,13 @@ import { Suspense } from 'react';
 import { PaymentStore } from '@/lib/payments/store';
 import { PropertyJsonLd } from '@/components/JsonLd';
 
+function isPublicActiveProperty(property: { status?: string; expires_at?: string | null } | null): boolean {
+  if (!property) return false;
+  if (property.status !== 'published') return false;
+  if (property.expires_at && new Date(property.expires_at) <= new Date()) return false;
+  return true;
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -11,32 +18,34 @@ export async function generateMetadata({
   const { id } = await params;
   const property = await PaymentStore.getProperty(id).catch(() => null);
 
-  if (!property) {
+  if (!isPublicActiveProperty(property)) {
     return {
-      title: 'Detajet e Pronës',
-      description: 'Shiko detajet, çmimin, fotografitë dhe lokacionin e pronës në PronaX Kosovë.',
-      alternates: { canonical: `/prona/${id}` },
+      title: 'Prona nuk është e disponueshme',
+      description: 'Kjo shpallje nuk është aktive ose nuk ekziston në PronaX Kosovë.',
+      robots: { index: false, follow: false },
     };
   }
 
+  const activeProperty = property!;
   const priceText =
-    typeof property.price === 'number'
-      ? `${property.price.toLocaleString('sq-AL')} ${property.currency || 'EUR'}`
+    typeof activeProperty.price === 'number'
+      ? `${activeProperty.price.toLocaleString('sq-AL')} ${activeProperty.currency || 'EUR'}`
       : '';
   const description =
-    (property.description || '').slice(0, 155) ||
-    `${property.title} — ${priceText} në ${property.municipality_id || 'Kosovë'}.`;
+    (activeProperty.description || '').slice(0, 155) ||
+    `${activeProperty.title} — ${priceText} në ${activeProperty.municipality_id || 'Kosovë'}.`;
 
   return {
-    title: property.title,
+    title: activeProperty.title,
     description,
     alternates: { canonical: `/prona/${id}` },
     openGraph: {
-      title: `${property.title} | PronaX Kosovë`,
+      title: `${activeProperty.title} | PronaX Kosovë`,
       description,
+      url: `/prona/${id}`,
       type: 'article',
-      ...(Array.isArray(property.images) && property.images.length > 0
-        ? { images: [{ url: property.images[0], alt: property.title }] }
+      ...(Array.isArray(activeProperty.images) && activeProperty.images.length > 0
+        ? { images: [{ url: activeProperty.images[0], alt: activeProperty.title }] }
         : {}),
     },
   };
@@ -45,7 +54,7 @@ export async function generateMetadata({
 async function PropertyJsonLdLoader({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const property = await PaymentStore.getProperty(id).catch(() => null);
-  return property ? <PropertyJsonLd property={property} /> : null;
+  return isPublicActiveProperty(property) && property ? <PropertyJsonLd property={property} /> : null;
 }
 
 export default function PropertyDetailLayout({

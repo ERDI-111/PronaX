@@ -1,7 +1,7 @@
 {
   "name": "PronaX Kosovë — Tregu i Patundshmërive",
   "short_name": "PronaX",
-  "description": "Tregu kryesor i pasurive të paluajtshme në të gjithë Republikën e Kosovës. Gjej banesa, shtëpi, troje dhe lokale me tarifë fikse 7.00 € për 30 ditë.",
+  "description": "Tregu kryesor i pasurive të paluajtshme në Republikën e Kosovës. Publiko me planet tona transparente: Falas (3 ditë), Javor (2.99 €) ose Mujor (9.99 €).",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0B192C",
@@ -10,16 +10,28 @@
   "lang": "sq",
   "icons": [
     {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
       "src": "/icon-192.svg",
       "sizes": "192x192",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/icon-512.svg",
-      "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ],
   "categories": ["business", "productivity", "shopping"]

@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: ['/admin/', '/api/', '/dashboard/', '/pagesa/', '/kycu', '/regjistrohu', '/fjalekalimi-harruar'],
+      disallow: ['/admin/', '/api/', '/dashboard/', '/pagesa/', '/publiko', '/kycu', '/regjistrohu', '/fjalekalimi-harruar'],
     },
     sitemap: `${baseUrl}/sitemap.xml`,
   };

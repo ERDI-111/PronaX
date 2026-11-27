@@ -458,6 +458,60 @@ async function runTests() {
       '7.3 Google auth error messages do not expose internal env vars or config details'
     );
 
+    // -----------------------------------------------------------------------
+    // 8. Phase 13 Private Page Noindex, Canonicals, Raster OG/PWA Assets
+    // -----------------------------------------------------------------------
+    console.log('\n[8] Private page indexing protection, canonicals & raster OG/PWA assets');
+    const rootLayoutSrc = fs.readFileSync(path.join(ROOT, 'app/layout.tsx'), 'utf8');
+    const homePageSrc   = fs.readFileSync(path.join(ROOT, 'app/page.tsx'), 'utf8');
+    assert(
+      !rootLayoutSrc.includes('alternates: { canonical: "/" }') &&
+      homePageSrc.includes("canonical: '/'") &&
+      rootLayoutSrc.includes('/og-image.png'),
+      '8.1 Root layout does not cascade canonical:"/", homepage keeps canonical:"/", and uses PNG OG image'
+    );
+
+    const privateLayouts = [
+      'app/admin/layout.tsx',
+      'app/dashboard/layout.tsx',
+      'app/pagesa/layout.tsx',
+      'app/kycu/layout.tsx',
+      'app/regjistrohu/layout.tsx',
+      'app/fjalekalimi-harruar/layout.tsx',
+      'app/publiko/layout.tsx',
+    ];
+    const nextCfgSrc = fs.readFileSync(path.join(ROOT, 'next.config.ts'), 'utf8');
+    assert(
+      privateLayouts.every((rel) => {
+        const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+        return src.includes('index: false') && src.includes('follow: false');
+      }) && nextCfgSrc.includes('X-Robots-Tag'),
+      '8.2 All private route segments set noindex,nofollow and next.config.ts sets X-Robots-Tag'
+    );
+
+    const propLayoutSrc = fs.readFileSync(path.join(ROOT, 'app/prona/[id]/layout.tsx'), 'utf8');
+    assert(
+      propLayoutSrc.includes('isPublicActiveProperty') &&
+      propLayoutSrc.includes("status !== 'published'") &&
+      propLayoutSrc.includes('index: false'),
+      '8.3 Property detail layout blocks indexing and JSON-LD for unpublished/expired listings'
+    );
+
+    const manifestSrc = fs.readFileSync(path.join(ROOT, 'public/manifest.json'), 'utf8');
+    const hasPngAssets = [
+      'public/og-image.png',
+      'public/icon-192.png',
+      'public/icon-512.png',
+      'public/apple-touch-icon.png',
+    ].every((rel) => fs.existsSync(path.join(ROOT, rel)) && fs.statSync(path.join(ROOT, rel)).size > 100);
+    assert(
+      hasPngAssets &&
+      !manifestSrc.includes('7.00') &&
+      manifestSrc.includes('/icon-192.png') &&
+      manifestSrc.includes('/icon-512.png'),
+      '8.4 Raster PNG OG/PWA icons exist and manifest.json reflects current plans'
+    );
+
   } finally {
     if (prevAuthSecret !== undefined) process.env.AUTH_SECRET = prevAuthSecret;
     else delete process.env.AUTH_SECRET;

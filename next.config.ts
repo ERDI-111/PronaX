@@ -47,6 +47,15 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        source: "/(admin|dashboard|pagesa|api|publiko|kycu|regjistrohu|fjalekalimi-harruar)(.*)",
+        headers: [
+          {
+            key: "X-Robots-Tag",
+            value: "noindex, nofollow",
+          },
+        ],
+      },
     ];
   },
 };
