@@ -48,3 +48,6 @@ next-env.d.ts
 .claude-flow/logs/
 .claude-flow/sessions/
 .swarm/
+/dist/
+.vinext/
+.cloudflare/
