@@ -84,10 +84,18 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-emerald-600 focus:text-white focus:text-xs focus:font-bold focus:shadow-lg"
+        >
+          Kalo te përmbajtja
+        </a>
         <ThemeProvider>
           <CompareProvider>
             <OrganizationJsonLd />
-            {children}
+            <div id="main-content" className="flex-1 flex flex-col">
+              {children}
+            </div>
             <AICustomerChatbot />
           </CompareProvider>
         </ThemeProvider>

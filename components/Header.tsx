@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { 
   Building2, 
   Map as MapIcon, 
@@ -33,6 +33,7 @@ import { useCompare } from '@/lib/compare/CompareContext';
 function HeaderContent() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { isDark, toggleTheme } = useTheme();
   const { items: compareItems } = useCompare();
 
@@ -63,9 +64,17 @@ function HeaderContent() {
 
     checkAuth();
     window.addEventListener('pronax_auth_change', checkAuth);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setUserDropdownOpen(false);
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
     return () => {
       active = false;
       window.removeEventListener('pronax_auth_change', checkAuth);
+      window.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
 
@@ -87,12 +96,20 @@ function HeaderContent() {
     window.location.href = '/';
   };
 
-  const isActive = (path: string) =>
-    pathname === path || pathname.startsWith(path + '/');
+  const isActive = (href: string) => {
+    const [basePath, queryString] = href.split('?');
+    if (queryString) {
+      const targetParams = new URLSearchParams(queryString);
+      const tipi = targetParams.get('tipi');
+      return pathname === basePath && searchParams.get('tipi') === tipi;
+    }
+    if (basePath === '/') return pathname === '/';
+    return pathname === basePath || pathname.startsWith(basePath + '/');
+  };
 
   const navLinks = [
     { href: '/', label: 'Ballina', icon: Home },
-    { href: '/prona?tipi=shitje', label: 'Blej Pronë', icon: ShoppingBag, matchPath: '/prona' },
+    { href: '/prona?tipi=shitje', label: 'Blej Pronë', icon: ShoppingBag },
     { href: '/prona?tipi=qira', label: 'Me Qira', icon: Key },
     { href: '/harta', label: 'Harta', icon: MapIcon },
     { href: '/krahaso', label: 'Krahaso', icon: Scale },
@@ -126,14 +143,15 @@ function HeaderContent() {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-1 text-xs font-semibold text-slate-300">
+          <nav aria-label="Navigimi kryesor" className="hidden lg:flex items-center gap-1 text-xs font-semibold text-slate-300">
             {navLinks.map(link => {
               const Icon = link.icon;
-              const active = isActive(link.matchPath || link.href);
+              const active = isActive(link.href);
               return (
                 <Link
                   key={link.href}
                   href={link.href}
+                  aria-current={active ? 'page' : undefined}
                   className={`flex items-center gap-1.5 px-3 py-2 rounded-xl transition-all ${
                     active
                       ? 'bg-emerald-600/20 text-emerald-400'
@@ -181,6 +199,8 @@ function HeaderContent() {
                 <button
                   type="button"
                   onClick={() => setUserDropdownOpen(!userDropdownOpen)}
+                  aria-expanded={userDropdownOpen}
+                  aria-haspopup="menu"
                   className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-850 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-white transition-all shadow-xs"
                 >
                   <div className="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-xs uppercase border border-emerald-500/30 overflow-hidden">
@@ -243,7 +263,7 @@ function HeaderContent() {
                         <span>Mesazhet</span>
                       </Link>
 
-                      {(currentUser.role === 'admin' || currentUser.email === 'pronaxestate@outlook.com') && (
+                      {currentUser.role === 'admin' && (
                         <Link
                           href="/admin/dashboard"
                           onClick={() => setUserDropdownOpen(false)}
@@ -277,14 +297,6 @@ function HeaderContent() {
                   <LogIn className="w-3.5 h-3.5" />
                   <span>Kyçu</span>
                 </Link>
-
-                <Link
-                  href="/admin/dashboard"
-                  className="text-xs font-semibold text-amber-300 hover:text-amber-200 px-2.5 py-2 rounded-xl hover:bg-amber-900/30 transition-all flex items-center gap-1"
-                  title="Paneli Admin"
-                >
-                  <Activity className="w-3.5 h-3.5" />
-                </Link>
               </div>
             )}
 
@@ -302,7 +314,8 @@ function HeaderContent() {
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
               className="lg:hidden p-2 rounded-xl hover:bg-slate-800 text-slate-300 hover:text-white transition-all"
-              aria-label="Hap menunë"
+              aria-label={mobileOpen ? 'Mbyll menunë' : 'Hap menunë'}
+              aria-expanded={mobileOpen}
             >
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -325,6 +338,7 @@ function HeaderContent() {
               <span className="text-sm font-black text-white">Navigimi</span>
               <button
                 onClick={() => setMobileOpen(false)}
+                aria-label="Mbyll menunë"
                 className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400"
               >
                 <X className="w-5 h-5" />
@@ -417,16 +431,18 @@ function HeaderContent() {
                 </button>
               </div>
 
-              <div className="border-t border-slate-800 pt-3 mt-3">
-                <Link
-                  href="/admin/dashboard"
-                  onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-3 px-4 py-3 rounded-xl text-amber-300 hover:bg-amber-900/30 transition-all font-medium"
-                >
-                  <Activity className="w-5 h-5" />
-                  <span>Paneli Admin</span>
-                </Link>
-              </div>
+              {currentUser?.role === 'admin' && (
+                <div className="border-t border-slate-800 pt-3 mt-3">
+                  <Link
+                    href="/admin/dashboard"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center gap-3 px-4 py-3 rounded-xl text-amber-300 hover:bg-amber-900/30 transition-all font-medium"
+                  >
+                    <Activity className="w-5 h-5" />
+                    <span>Paneli Admin</span>
+                  </Link>
+                </div>
+              )}
             </nav>
 
             <div className="px-4 pb-6">

@@ -57,8 +57,10 @@ export default function Footer() {
           <div>
             <h4 className="text-white font-bold text-xs mb-4 uppercase tracking-wider">Kompania & Kontakti</h4>
             <div className="space-y-3 text-xs text-slate-400">
-              <li><Link href="/rreth-nesh" className="hover:text-emerald-400 transition-colors">Rreth Nesh</Link></li>
-              <li><Link href="/kontakti" className="hover:text-emerald-400 transition-colors">Kontakti & Ndihma</Link></li>
+              <ul className="space-y-2.5">
+                <li><Link href="/rreth-nesh" className="hover:text-emerald-400 transition-colors">Rreth Nesh</Link></li>
+                <li><Link href="/kontakti" className="hover:text-emerald-400 transition-colors">Kontakti & Ndihma</Link></li>
+              </ul>
               <div className="flex items-center gap-2 pt-1">
                 <Mail className="w-3.5 h-3.5 text-emerald-400" />
                 <a href="mailto:pronaxestate@outlook.com" className="hover:text-emerald-400">pronaxestate@outlook.com</a>
