@@ -160,9 +160,8 @@ console.log('\n🔌 GRUPI 3: API e Statusit — Siguria dhe Struktura\n');
 
 test('API /status verifikon rolin admin para kthimit të të dhënave', () => {
   return fileContains('app/api/ai/admin/status/route.ts',
-    'verifyAdmin',
-    'pronaxestate@outlook.com',
-    'status: 403'
+    'requireAdmin',
+    'auth.response'
   );
 });
 

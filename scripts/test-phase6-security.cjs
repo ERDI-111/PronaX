@@ -1,0 +1,377 @@
+/**
+ * PronaX Phase 6 — Security & Persistence Regression Suite (CI-Runnable)
+ *
+ * Runs without a live HTTP server by transpiling core TypeScript modules in-memory
+ * and verifying Phase 1–5 security invariants:
+ *   1. HMAC session signing, tampering rejection, and provider support
+ *   2. Fail-closed requireUser / requireAdmin guards (ignoring plain-text cookies)
+ *   3. OTP purpose isolation (login vs password_reset vs registration)
+ *   4. PaymentStore disk persistence round-trip (createPayment + recordEvent)
+ *   5. Static security invariants across all admin, auth, and payment routes
+ *
+ * Usage:
+ *   node scripts/test-phase6-security.cjs
+ */
+
+'use strict';
+
+const fs     = require('fs');
+const path   = require('path');
+const Module = require('module');
+const ts     = require('typescript');
+
+const ROOT     = path.resolve(__dirname, '..');
+const DATA_DIR = path.join(ROOT, 'data');
+
+let passed = 0;
+let failed = 0;
+
+function assert(condition, name, details = '') {
+  if (condition) {
+    passed++;
+    console.log(`  ✓ PASS: ${name}`);
+  } else {
+    failed++;
+    console.error(`  ✗ FAIL: ${name}${details ? ` (${details})` : ''}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Module loader: register '@/' alias and TypeScript transpilation
+// ---------------------------------------------------------------------------
+const originalResolve = Module._resolveFilename;
+Module._resolveFilename = function (request, parent, isMain, options) {
+  if (request.startsWith('@/')) {
+    const resolved = path.join(ROOT, request.slice(2));
+    return originalResolve.call(this, resolved, parent, isMain, options);
+  }
+  return originalResolve.call(this, request, parent, isMain, options);
+};
+
+require.extensions['.ts'] = function (mod, filename) {
+  const source = fs.readFileSync(filename, 'utf8');
+  const { outputText } = ts.transpileModule(source, {
+    fileName: filename,
+    compilerOptions: {
+      module:            ts.ModuleKind.CommonJS,
+      target:            ts.ScriptTarget.ES2022,
+      esModuleInterop:   true,
+      resolveJsonModule: true,
+    },
+  });
+  return mod._compile(outputText, filename);
+};
+
+// ---------------------------------------------------------------------------
+// Minimal NextRequest mock (no actual HTTP needed)
+// ---------------------------------------------------------------------------
+function makeMockRequest(cookiesMap = {}) {
+  return {
+    cookies: {
+      get(name) {
+        return name in cookiesMap ? { name, value: cookiesMap[name] } : undefined;
+      },
+    },
+    headers: new Headers(),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// File-tree walker
+// ---------------------------------------------------------------------------
+function walkFiles(dir, predicate) {
+  const results = [];
+  if (!fs.existsSync(dir)) return results;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) results.push(...walkFiles(full, predicate));
+    else if (!predicate || predicate(full)) results.push(full);
+  }
+  return results;
+}
+
+// ---------------------------------------------------------------------------
+// Main test runner
+// ---------------------------------------------------------------------------
+async function runTests() {
+  console.log('===============================================================');
+  console.log('   PRONAX PHASE 6 — SECURITY & PERSISTENCE REGRESSION SUITE');
+  console.log('===============================================================\n');
+
+  const prevAuthSecret = process.env.AUTH_SECRET;
+  process.env.AUTH_SECRET = 'phase6_test_hmac_secret_32_bytes_minimum_length';
+
+  try {
+
+    // -----------------------------------------------------------------------
+    // 1. Session Token Integrity
+    // -----------------------------------------------------------------------
+    console.log('[1] Session token signing & tampering resistance');
+    const sessionMod = require(path.join(ROOT, 'lib/auth/session.ts'));
+
+    for (const provider of ['google', 'password', 'supabase']) {
+      const token = await sessionMod.createSessionToken({
+        email: `test.${provider}@pronax.test`,
+        role: 'user',
+        name: 'Test User',
+        provider,
+      });
+      const verified = await sessionMod.verifySessionToken(token);
+      assert(
+        verified && verified.email === `test.${provider}@pronax.test` && verified.provider === provider,
+        `1.${provider} Valid ${provider} session token signs and verifies`
+      );
+    }
+
+    const adminToken = await sessionMod.createSessionToken({
+      email: 'admin@pronax.test', role: 'admin', name: 'Admin', provider: 'password',
+    });
+
+    // Tamper payload, keep original signature → must be rejected
+    const [payloadB64, sigB64] = adminToken.split('.');
+    const tamperedPayload = Buffer.from(
+      JSON.stringify({
+        ...JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')),
+        email: 'attacker@pronax.test',
+      })
+    ).toString('base64url');
+    const tampered = await sessionMod.verifySessionToken(`${tamperedPayload}.${sigB64}`);
+    assert(tampered === null, '1.4 Tampered session payload is rejected');
+
+    // -----------------------------------------------------------------------
+    // 2. Auth Guards (requireUser & requireAdmin) — fail-closed
+    // -----------------------------------------------------------------------
+    console.log('\n[2] Auth guards fail-closed behavior');
+    const guardsMod = require(path.join(ROOT, 'lib/auth/guards.ts'));
+
+    const anonRes = await guardsMod.requireUser(makeMockRequest({}));
+    assert(
+      anonRes.user == null && anonRes.response != null && anonRes.response.status === 401,
+      '2.1 Unauthenticated request returns 401',
+      `user=${JSON.stringify(anonRes.user)} status=${anonRes.response?.status}`
+    );
+
+    const plainRes = await guardsMod.requireUser(
+      makeMockRequest({ pronax_verified_login: 'pronaxestate@outlook.com' })
+    );
+    assert(
+      plainRes.user == null && plainRes.response != null && plainRes.response.status === 401,
+      '2.2 Plain-text pronax_verified_login cookie is ignored (401)',
+      `user=${JSON.stringify(plainRes.user)} status=${plainRes.response?.status}`
+    );
+
+    const userToken = await sessionMod.createSessionToken({
+      email: 'regular@pronax.test', role: 'user', name: 'Regular', provider: 'password',
+    });
+    const validUserRes = await guardsMod.requireUser(makeMockRequest({ pronax_session: userToken }));
+    assert(
+      validUserRes.user?.email === 'regular@pronax.test' && validUserRes.user?.role === 'user',
+      '2.3 Valid signed session passes requireUser',
+      JSON.stringify(validUserRes.user)
+    );
+
+    const nonAdminRes = await guardsMod.requireAdmin(makeMockRequest({ pronax_session: userToken }));
+    assert(
+      nonAdminRes.user == null && nonAdminRes.response != null && nonAdminRes.response.status === 403,
+      '2.4 Non-admin user receives 403 on requireAdmin',
+      `status=${nonAdminRes.response?.status}`
+    );
+
+    const validAdminRes = await guardsMod.requireAdmin(makeMockRequest({ pronax_session: adminToken }));
+    assert(
+      validAdminRes.user?.role === 'admin' && validAdminRes.response == null,
+      '2.5 Admin user passes requireAdmin',
+      JSON.stringify(validAdminRes.user)
+    );
+
+    // -----------------------------------------------------------------------
+    // 3. OTP Purpose Isolation
+    // -----------------------------------------------------------------------
+    console.log('\n[3] OTP purpose isolation');
+    const { VerificationService } = require(path.join(ROOT, 'lib/auth/verification.ts'));
+
+    const otpEmail = `otp.test.${Date.now()}@pronax.test`;
+
+    const created = await VerificationService.createCode(otpEmail, 'login');
+    assert(
+      /^\d{6}$/.test(created.code) && Boolean(created.challengeId),
+      '3.1 createCode returns 6-digit code and challengeId'
+    );
+
+    // Cross-purpose: 'login' OTP must not verify for 'password_reset'
+    const crossPurpose = await VerificationService.verifyCode(otpEmail, created.code, 'password_reset');
+    assert(crossPurpose.success === false, '3.2 Login OTP is rejected for password_reset purpose');
+
+    // Wrong code is rejected for the correct purpose
+    const wrongCode = await VerificationService.verifyCode(otpEmail, '000000', 'login');
+    assert(wrongCode.success === false, '3.3 Incorrect OTP is rejected');
+
+    // Correct code + correct purpose succeeds
+    const validOtp = await VerificationService.verifyCode(otpEmail, created.code, 'login');
+    assert(validOtp.success === true, '3.4 Correct OTP verifies for matching purpose');
+
+    // Replay of a used code is rejected
+    const replayOtp = await VerificationService.verifyCode(otpEmail, created.code, 'login');
+    assert(replayOtp.success === false, '3.5 Reused OTP is rejected (single-use enforcement)');
+
+    // -----------------------------------------------------------------------
+    // 4. PaymentStore Disk Persistence Round-Trip
+    // -----------------------------------------------------------------------
+    console.log('\n[4] PaymentStore disk persistence');
+
+    const paymentsFile = path.join(DATA_DIR, 'payments.json');
+    const eventsFile   = path.join(DATA_DIR, 'payment-events.json');
+    const backupPay    = fs.existsSync(paymentsFile) ? fs.readFileSync(paymentsFile) : null;
+    const backupEvt    = fs.existsSync(eventsFile)   ? fs.readFileSync(eventsFile)   : null;
+
+    try {
+      const { PaymentStore } = require(path.join(ROOT, 'lib/payments/store.ts'));
+
+      const testId = `pay_phase6_${Date.now()}`;
+
+      // PaymentRecord uses snake_case field names (matches the TypeScript type)
+      const record = {
+        id:              testId,
+        property_id:     'prop_phase6_test',
+        user_id:         'usr_phase6_test',
+        amount_cents:    299,
+        currency:        'EUR',
+        purpose:         'listing',
+        provider:        'sandbox',
+        plan_id:         'weekly',
+        status:          'pending',
+        payment_method:  'sandbox',
+        idempotency_key: `idem_${testId}`,
+        created_at:      new Date().toISOString(),
+        updated_at:      new Date().toISOString(),
+      };
+      await PaymentStore.createPayment(record);
+
+      // recordEvent uses: { payment_id, event_type, provider, raw_payload }
+      await PaymentStore.recordEvent({
+        payment_id:  testId,
+        event_type:  'checkout_initiated',
+        provider:    'sandbox',
+        raw_payload: { test: true },
+      });
+
+      // payments.json is a Record<string, PaymentRecord> (map), not an array
+      const diskPaymentsRaw = fs.existsSync(paymentsFile)
+        ? JSON.parse(fs.readFileSync(paymentsFile, 'utf8'))
+        : {};
+      const diskPaymentsHasRecord =
+        typeof diskPaymentsRaw === 'object' &&
+        !Array.isArray(diskPaymentsRaw) &&
+        diskPaymentsRaw[testId] != null;
+      assert(diskPaymentsHasRecord, '4.1 Payment record is persisted to data/payments.json');
+
+      // payment-events.json is an array
+      const diskEvents = fs.existsSync(eventsFile)
+        ? JSON.parse(fs.readFileSync(eventsFile, 'utf8'))
+        : [];
+      assert(
+        Array.isArray(diskEvents) && diskEvents.some(e => e.payment_id === testId),
+        '4.2 Payment event is persisted to data/payment-events.json'
+      );
+
+      // Read-back via store to confirm round-trip
+      const fetched = await PaymentStore.getPayment(testId);
+      assert(
+        fetched?.id === testId && fetched?.amount_cents === 299,
+        '4.3 Payment record round-trips correctly through store API'
+      );
+
+      const events = await PaymentStore.listEventsForPayment(testId);
+      assert(
+        Array.isArray(events) && events.some(e => e.event_type === 'checkout_initiated'),
+        '4.4 Payment events round-trip correctly through store API'
+      );
+
+    } finally {
+      if (backupPay) fs.writeFileSync(paymentsFile, backupPay);
+      else fs.rmSync(paymentsFile, { force: true });
+      if (backupEvt) fs.writeFileSync(eventsFile, backupEvt);
+      else fs.rmSync(eventsFile, { force: true });
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. Static Security Invariants
+    // -----------------------------------------------------------------------
+    console.log('\n[5] Static security invariants');
+
+    const sourceFiles = [
+      ...walkFiles(path.join(ROOT, 'lib'), f => /\.(ts|tsx)$/.test(f)),
+      ...walkFiles(path.join(ROOT, 'app'), f => /\.(ts|tsx)$/.test(f)),
+    ];
+
+    const hasDefaultAdminPass = sourceFiles.some(f =>
+      fs.readFileSync(f, 'utf8').includes('PronaxAdmin2026!')
+    );
+    assert(!hasDefaultAdminPass, '5.1 No hardcoded PronaxAdmin2026! credential in app/ or lib/');
+
+    const sendVerifSrc = fs.readFileSync(path.join(ROOT, 'app/api/auth/send-verification/route.ts'), 'utf8');
+    assert(!sendVerifSrc.includes('simulatedCode'), '5.2 send-verification never leaks simulatedCode');
+
+    const transporterSrc = fs.readFileSync(path.join(ROOT, 'lib/email/transporter.ts'), 'utf8');
+    assert(
+      !transporterSrc.includes('rejectUnauthorized: false'),
+      '5.3 SMTP transporter does not hardcode rejectUnauthorized: false'
+    );
+
+    const adminRoutes = [
+      ...walkFiles(path.join(ROOT, 'app/api/admin'),    f => f.endsWith('route.ts')),
+      ...walkFiles(path.join(ROOT, 'app/api/ai/admin'), f => f.endsWith('route.ts')),
+    ];
+    const allAdminGuarded = adminRoutes.every(f =>
+      fs.readFileSync(f, 'utf8').includes('requireAdmin')
+    );
+    assert(
+      allAdminGuarded && adminRoutes.length >= 10,
+      `5.4 All ${adminRoutes.length} admin API routes enforce requireAdmin`
+    );
+
+    const userRoutes = [
+      'app/api/payments/checkout/route.ts',
+      'app/api/payments/verify/route.ts',
+      'app/api/payments/history/route.ts',
+      'app/api/properties/my-properties/route.ts',
+      'app/api/properties/route.ts',
+    ];
+    const allUserGuarded = userRoutes.every(rel =>
+      fs.readFileSync(path.join(ROOT, rel), 'utf8').includes('requireUser')
+    );
+    assert(allUserGuarded, '5.5 Payment and property mutation/private routes enforce requireUser');
+
+    // verify-code route uses SESSION_COOKIE constant (from session.ts = 'pronax_session')
+    // and sets httpOnly. It must NOT reference the old plain-text cookie.
+    const verifyCodeSrc = fs.readFileSync(path.join(ROOT, 'app/api/auth/verify-code/route.ts'), 'utf8');
+    const sessionTs     = fs.readFileSync(path.join(ROOT, 'lib/auth/session.ts'), 'utf8');
+    assert(
+      (verifyCodeSrc.includes('SESSION_COOKIE') || verifyCodeSrc.includes('pronax_session')) &&
+      verifyCodeSrc.includes('httpOnly') &&
+      sessionTs.includes("SESSION_COOKIE = 'pronax_session'") &&
+      !verifyCodeSrc.includes('pronax_verified_login'),
+      '5.6 verify-code sets HttpOnly pronax_session and no longer issues plain-text cookie'
+    );
+
+    const verificationSrc = fs.readFileSync(path.join(ROOT, 'lib/auth/verification.ts'), 'utf8');
+    assert(
+      verificationSrc.includes('VerificationPurpose') && verificationSrc.includes('purpose'),
+      '5.7 Verification service enforces OTP purpose scoping'
+    );
+
+  } finally {
+    if (prevAuthSecret !== undefined) process.env.AUTH_SECRET = prevAuthSecret;
+    else delete process.env.AUTH_SECRET;
+  }
+
+  console.log('\n===============================================================');
+  console.log(`TOTAL TESTS: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
+  console.log('===============================================================');
+  process.exit(failed === 0 ? 0 : 1);
+}
+
+runTests().catch(err => {
+  console.error('Fatal test error:', err);
+  process.exit(1);
+});

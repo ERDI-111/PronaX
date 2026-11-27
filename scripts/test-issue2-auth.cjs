@@ -63,7 +63,7 @@ function verifyLogin(email, password) {
 function canPublishProperty(sellerEmail, cookieUser) {
   const norm = (sellerEmail || cookieUser || '').toLowerCase().trim();
   const user = users.get(norm);
-  if (!cookieUser && !user && norm !== 'pronaxestate@outlook.com') {
+  if (!cookieUser && !user) {
     return { allowed: false, status: 401, error: 'Kërkohet llogari e verifikuar.' };
   }
   return { allowed: true };

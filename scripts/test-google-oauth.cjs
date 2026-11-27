@@ -104,6 +104,7 @@ const ROOT = path.resolve(__dirname, '..');
 const DATA_DIR = path.join(ROOT, 'data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const ADMIN_EMAIL = 'pronaxestate@outlook.com';
+const BOOTSTRAPPED_ADMIN_EMAIL = 'admin.bootstrapped@pronax.test';
 
 let passedTests = 0;
 let failedTests = 0;
@@ -271,8 +272,8 @@ async function testConfigured(base) {
   const callback = await visitor.get(approveAtGoogle(start.location, googleProfile('arta.test@gmail.com')));
   const session = callback.setCookies.find((line) => line.startsWith('pronax_session=')) || '';
   assert(callback.status === 200, 'The callback succeeds', `status ${callback.status} ${callback.location}`);
-  assert(visitor.cookies.get('pronax_verified_login') === encodeURIComponent('arta.test@gmail.com'), 'The login cookie holds the Google email', visitor.cookies.get('pronax_verified_login'));
-  assert(/httponly/i.test(session), 'A signed httpOnly session cookie is issued');
+  assert(!hasCookie(callback, 'pronax_verified_login'), 'No plain-text login cookie is issued');
+  assert(/httponly/i.test(session) && visitor.cookies.has('pronax_session'), 'A signed httpOnly session cookie is issued');
   assert(!visitor.cookies.has('pronax_google_oauth'), 'The pending sign-in cookie is removed');
   assert(callback.body.includes('"email":"arta.test@gmail.com"') && callback.body.includes('"authProvider":"google"'), 'The page stores the user for the header');
   assert(callback.body.includes('window.location.replace("/publiko")'), 'The visitor continues to the page they wanted');
@@ -283,8 +284,11 @@ async function testConfigured(base) {
   const again = await signIn(base, googleProfile('arta.test@gmail.com'));
   assert(again.callback.status === 200 && again.callback.body.includes('window.location.replace("/dashboard/pronat")'), 'Signing in again reuses the account and opens the dashboard');
 
-  const admin = await signIn(base, googleProfile(ADMIN_EMAIL, { name: 'Admin' }));
-  assert(admin.callback.body.includes('"role":"admin"') && admin.callback.body.includes('window.location.replace("/admin/dashboard")'), 'The administrator lands on the admin panel');
+  const unprivilegedAdminEmail = await signIn(base, googleProfile(ADMIN_EMAIL, { name: 'Admin' }));
+  assert(unprivilegedAdminEmail.callback.body.includes('"role":"user"'), 'Signing in with admin email without pre-provisioned admin role does not auto-promote');
+
+  const admin = await signIn(base, googleProfile(BOOTSTRAPPED_ADMIN_EMAIL, { name: 'Admin' }));
+  assert(admin.callback.body.includes('"role":"admin"') && admin.callback.body.includes('window.location.replace("/admin/dashboard")'), 'The bootstrapped administrator lands on the admin panel');
 
   console.log('\n[3] Things that must be refused');
   const forged = createBrowser(base);
@@ -431,7 +435,7 @@ async function testSessionInMiddlewareRuntime() {
     result = { error: String(err && err.message ? err.message : err) };
   }
   assert(result.user?.email === 'arta.test@gmail.com' && result.user?.role === 'user', 'The middleware accepts the session cookie issued at sign-in', result.error || JSON.stringify(result.user));
-  assert(result.admin?.email === ADMIN_EMAIL && result.admin?.role === 'admin', 'The middleware sees the administrator role', result.error || JSON.stringify(result.admin));
+  assert(result.admin?.email === BOOTSTRAPPED_ADMIN_EMAIL && result.admin?.role === 'admin', 'The middleware sees the administrator role', result.error || JSON.stringify(result.admin));
   assert(result.edited === null, 'Editing the role inside the cookie does not make anyone an administrator', result.error || JSON.stringify(result.edited));
   assert(result.fresh?.email === 'edge.test@gmail.com', 'A cookie can also be issued inside the middleware runtime', result.error || JSON.stringify(result.fresh));
 }
@@ -466,6 +470,23 @@ async function main() {
   const usersBefore = fs.existsSync(USERS_FILE) ? fs.readFileSync(USERS_FILE) : null;
 
   try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(
+      USERS_FILE,
+      JSON.stringify([
+        {
+          id: 'usr_test_admin_bootstrapped',
+          email: BOOTSTRAPPED_ADMIN_EMAIL,
+          fullName: 'Admin',
+          role: 'admin',
+          passwordHash: crypto.randomBytes(32).toString('hex'),
+          salt: crypto.randomBytes(16).toString('hex'),
+          createdAt: new Date().toISOString(),
+          verified: true,
+        },
+      ], null, 2),
+      'utf8'
+    );
     const good = { GOOGLE_CLIENT_ID: TEST_CLIENT_ID, GOOGLE_CLIENT_SECRET: TEST_CLIENT_SECRET };
     await withServer(good, testConfigured);
     await withServer({ GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '' }, testNotConfigured);

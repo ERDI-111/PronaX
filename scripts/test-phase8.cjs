@@ -92,12 +92,12 @@ chk('Orchestrator is server-side only', function() {
   return true;
 });
 
-chk('/status API has 403 guard', function() {
-  return contains('app/api/ai/admin/status/route.ts', '403', 'verifyAdmin');
+chk('/status API has requireAdmin guard', function() {
+  return contains('app/api/ai/admin/status/route.ts', 'requireAdmin', 'auth.response');
 });
 
-chk('/emergency API has 403 guard', function() {
-  return contains('app/api/ai/admin/emergency/route.ts', '403', 'verifyAdmin');
+chk('/emergency API has requireAdmin guard', function() {
+  return contains('app/api/ai/admin/emergency/route.ts', 'requireAdmin', 'auth.response');
 });
 
 chk('Prompt injection guard active (AISecurityGuard)', function() {
