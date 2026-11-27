@@ -288,15 +288,7 @@ function LoginForm() {
                 <span>{errorMessage}</span>
               </div>
             )}
-
-
-            {/* Admin hint */}
-            <div className="mb-5 p-3 rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-400 text-xs">
-              <strong>Administratori:</strong> <code>pronaxestate@outlook.com</code> →{' '}
-              <Link href="/admin/dashboard" className="underline font-bold">
-                Paneli Admin
-              </Link>
-            </div>
+          
 
             {/* Google Sign-in Option */}
             <div className="mb-6">
