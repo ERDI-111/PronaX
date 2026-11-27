@@ -1,11 +1,31 @@
 // PronaX Kosovo - Lightweight Service Worker for Offline Resilience
-const CACHE_NAME = 'pronax-cache-v1';
+// Cache version — bump this string on every release to invalidate old caches.
+const CACHE_VERSION = '2';
+const CACHE_NAME = 'pronax-cache-v' + CACHE_VERSION;
+
 const OFFLINE_URLS = [
   '/',
   '/manifest.json',
-  '/icon-192.svg',
-  '/icon-512.svg',
+  '/icon-192.png',
+  '/icon-512.png',
 ];
+
+// Private routes that must NEVER be served from cache
+const PRIVATE_PATTERNS = [
+  '/api/',
+  '/kycu',
+  '/regjistrohu',
+  '/fjalekalimi-harruar',
+  '/admin',
+  '/dashboard',
+  '/pagesa',
+  '/publiko',
+  '/supabase',
+];
+
+function isPrivate(url) {
+  return PRIVATE_PATTERNS.some((pattern) => url.includes(pattern));
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -32,16 +52,14 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Pass non-GET or API/Auth requests through network directly
-  if (
-    event.request.method !== 'GET' ||
-    event.request.url.includes('/api/') ||
-    event.request.url.includes('/auth') ||
-    event.request.url.includes('supabase')
-  ) {
+  const url = event.request.url;
+
+  // Always bypass cache for non-GET or private/API routes
+  if (event.request.method !== 'GET' || isPrivate(url)) {
     return;
   }
 
+  // Network-first with offline fallback for navigations and assets
   event.respondWith(
     fetch(event.request).catch(() => {
       return caches.match(event.request).then((response) => {

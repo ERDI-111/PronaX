@@ -3,11 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
-  experimental: {
-    agentFeedback: true,
-  },
   cacheComponents: true,
-  partialPrefetching: true,
+  experimental: {},
   turbopack: {
     rules: {
       "*.css": {
