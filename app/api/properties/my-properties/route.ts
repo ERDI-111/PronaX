@@ -1,15 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PaymentStore } from '@/lib/payments/store';
 import { ExpirationService } from '@/lib/expiration/service';
+import { requireUser } from '@/lib/auth/guards';
 
 export async function GET(req: NextRequest) {
+  const auth = await requireUser(req);
+  if (auth.response) return auth.response;
+
   try {
-    const userId = req.nextUrl.searchParams.get('userId') || 'user-erdis-001';
-    const email = req.nextUrl.searchParams.get('email');
+    const requestedUserId = req.nextUrl.searchParams.get('userId');
+    const requestedEmail = req.nextUrl.searchParams.get('email');
+
+    const userId =
+      auth.user.role === 'admin' && requestedUserId
+        ? requestedUserId
+        : auth.user.id || auth.user.email;
+    const email =
+      auth.user.role === 'admin' && requestedEmail
+        ? requestedEmail
+        : auth.user.email;
+
     const allProps = await PaymentStore.getAllProperties();
     const properties = allProps.filter((p) => {
-      if (p.owner_id === userId) return true;
-      if (email && ((p as any).seller_email?.toLowerCase() === email.toLowerCase() || p.owner_id?.toLowerCase() === email.toLowerCase())) return true;
+      if (p.owner_id === userId || p.owner_id === email) return true;
+      if (p.owner_email?.toLowerCase() === email.toLowerCase()) return true;
       return false;
     });
 

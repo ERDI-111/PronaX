@@ -57,3 +57,7 @@ data/users.json
 data/email-config.json
 data/email-logs.json
 data/email-queue.json
+data/payments.json
+data/payment-events.json
+data/renewals.json
+data/notifications.json

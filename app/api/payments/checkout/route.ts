@@ -3,8 +3,13 @@ import { PaymentService } from '@/lib/payments/service';
 import { getPlanById, PricingPlanId } from '@/lib/payments/plans';
 import { RateLimiter } from '@/lib/security/rate-limiter';
 import { SecuritySanitizer } from '@/lib/security/sanitize';
+import { requireUser } from '@/lib/auth/guards';
+import { PaymentStore } from '@/lib/payments/store';
 
 export async function POST(req: NextRequest) {
+  const auth = await requireUser(req);
+  if (auth.response) return auth.response;
+
   try {
     const clientIp = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '127.0.0.1';
 
@@ -19,7 +24,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
+    const body = (await req.json()) as {
+      propertyId?: string;
+      planId?: string;
+      purpose?: 'new_listing' | 'renewal';
+      preferredProvider?: string;
+    };
     const { propertyId, planId = 'monthly', purpose = 'new_listing', preferredProvider } = body;
 
     if (!propertyId) {
@@ -30,11 +40,25 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanPropertyId = SecuritySanitizer.sanitizeString(propertyId);
+    const property = await PaymentStore.getProperty(cleanPropertyId);
+    if (
+      property &&
+      auth.user.role !== 'admin' &&
+      property.owner_id !== (auth.user.id || auth.user.email) &&
+      property.owner_id !== auth.user.email &&
+      property.owner_email?.toLowerCase() !== auth.user.email
+    ) {
+      return NextResponse.json(
+        { error: 'Qasja e ndaluar — nuk jeni pronari i kësaj shpalljeje.' },
+        { status: 403 }
+      );
+    }
+
     const cleanPlanId = SecuritySanitizer.sanitizeString(planId) as PricingPlanId;
     const plan = getPlanById(cleanPlanId);
-    const userId = SecuritySanitizer.sanitizeString(body.userId || 'user-erdis-001');
-    const userEmail = SecuritySanitizer.sanitizeString(body.userEmail || 'pronaxestate@outlook.com');
-    const userName = SecuritySanitizer.sanitizeString(body.userName || 'Përdorues PronaX');
+    const userId = auth.user.id || auth.user.email;
+    const userEmail = auth.user.email;
+    const userName = SecuritySanitizer.sanitizeString(auth.user.name || auth.user.email.split('@')[0]);
 
     const originUrl = req.nextUrl.origin;
 

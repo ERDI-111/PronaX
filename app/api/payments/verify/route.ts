@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PaymentService } from '@/lib/payments/service';
+import { requireUser } from '@/lib/auth/guards';
 
 export async function GET(req: NextRequest) {
+  const auth = await requireUser(req);
+  if (auth.response) return auth.response;
+
   const paymentId = req.nextUrl.searchParams.get('paymentId');
 
   if (!paymentId) {
@@ -16,6 +20,18 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       { error: 'Pagesa nuk u gjet në sistem.' },
       { status: 404 }
+    );
+  }
+
+  const callerId = auth.user.id || auth.user.email;
+  if (
+    auth.user.role !== 'admin' &&
+    result.payment.user_id !== callerId &&
+    result.payment.user_id !== auth.user.email
+  ) {
+    return NextResponse.json(
+      { error: 'Qasja e ndaluar për këtë transaksion.' },
+      { status: 403 }
     );
   }
 

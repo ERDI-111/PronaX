@@ -6,42 +6,89 @@ import { InAppNotification } from '../notifications/types';
 // Disk persistence for production & local development (data/properties.json)
 const DATA_DIR = path.join(process.cwd(), 'data');
 const PROPERTIES_FILE = path.join(DATA_DIR, 'properties.json');
+const PAYMENTS_FILE = path.join(DATA_DIR, 'payments.json');
+const EVENTS_FILE = path.join(DATA_DIR, 'payment-events.json');
+const RENEWALS_FILE = path.join(DATA_DIR, 'renewals.json');
+const NOTIFICATIONS_FILE = path.join(DATA_DIR, 'notifications.json');
+
+function ensureDataDir() {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+}
+
+function writeJsonFile(filePath: string, data: unknown) {
+  try {
+    ensureDataDir();
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+  } catch (e) {
+    console.error(`Failed to save ${path.basename(filePath)} to disk:`, e);
+  }
+}
+
+function readJsonFile<T>(filePath: string, fallback: T): T {
+  try {
+    if (fs.existsSync(filePath)) {
+      const raw = fs.readFileSync(filePath, 'utf8');
+      return JSON.parse(raw) as T;
+    }
+  } catch (e) {
+    console.error(`Failed to load ${path.basename(filePath)} from disk:`, e);
+  }
+  return fallback;
+}
 
 function saveToDisk(data: Record<string, PropertySummary>) {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    fs.writeFileSync(PROPERTIES_FILE, JSON.stringify(data, null, 2), 'utf8');
-  } catch (e) {
-    console.error('Failed to save properties to disk:', e);
-  }
+  writeJsonFile(PROPERTIES_FILE, data);
 }
 
 function loadFromDisk(): Record<string, PropertySummary> {
-  try {
-    if (fs.existsSync(PROPERTIES_FILE)) {
-      const raw = fs.readFileSync(PROPERTIES_FILE, 'utf8');
-      return JSON.parse(raw);
-    }
-  } catch (e) {
-    console.error('Failed to load properties from disk:', e);
-  }
-  return {};
+  return readJsonFile<Record<string, PropertySummary>>(PROPERTIES_FILE, {});
 }
 
-// Persistent store loaded from disk
 function getPropertiesMap(): Record<string, PropertySummary> {
   return loadFromDisk();
 }
 
-const inMemoryPayments: Record<string, PaymentRecord> = {};
+function getPaymentsMap(): Record<string, PaymentRecord> {
+  return readJsonFile<Record<string, PaymentRecord>>(PAYMENTS_FILE, {});
+}
 
-const inMemoryEvents: PaymentEventRecord[] = [];
+function savePaymentsMap(data: Record<string, PaymentRecord>) {
+  writeJsonFile(PAYMENTS_FILE, data);
+}
 
-const inMemoryRenewals: ListingRenewalRecord[] = [];
+function getEventsList(): PaymentEventRecord[] {
+  return readJsonFile<PaymentEventRecord[]>(EVENTS_FILE, []);
+}
 
-const inMemoryNotifications: InAppNotification[] = [];
+function saveEventsList(data: PaymentEventRecord[]) {
+  writeJsonFile(EVENTS_FILE, data);
+}
+
+function getRenewalsList(): ListingRenewalRecord[] {
+  return readJsonFile<ListingRenewalRecord[]>(RENEWALS_FILE, []);
+}
+
+function saveRenewalsList(data: ListingRenewalRecord[]) {
+  writeJsonFile(RENEWALS_FILE, data);
+}
+
+function getNotificationsList(): InAppNotification[] {
+  return readJsonFile<InAppNotification[]>(NOTIFICATIONS_FILE, []);
+}
+
+function saveNotificationsList(data: InAppNotification[]) {
+  writeJsonFile(NOTIFICATIONS_FILE, data);
+}
+
+async function getSupabaseAdmin() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key || url.includes('your-project')) return null;
+  const { createClient } = await import('@supabase/supabase-js');
+  return createClient(url, key);
+}
 
 export class PaymentStore {
   // Properties
@@ -219,40 +266,110 @@ export class PaymentStore {
     return prop;
   }
 
-  // Payments
-  static async createPayment(record: PaymentRecord): Promise<PaymentRecord> {
-    inMemoryPayments[record.id] = { ...record };
-    return inMemoryPayments[record.id];
+  // Payments (persisted to disk + synced to Supabase when configured)
+  static async createPayment(payment: PaymentRecord): Promise<PaymentRecord> {
+    const payments = getPaymentsMap();
+    payments[payment.id] = { ...payment };
+    savePaymentsMap(payments);
+
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        await sb.from('payments').upsert({
+          id: payment.id,
+          property_id: payment.property_id,
+          user_id: payment.user_id,
+          amount_cents: payment.amount_cents,
+          currency: payment.currency,
+          purpose: payment.purpose,
+          provider: payment.provider,
+          provider_transaction_id: payment.provider_transaction_id,
+          status: payment.status,
+          payment_method: payment.payment_method,
+          idempotency_key: payment.idempotency_key,
+          metadata: payment.metadata,
+          created_at: payment.created_at,
+          updated_at: payment.updated_at,
+        });
+      }
+    } catch (err) {
+      console.warn('Supabase payment sync warning:', err);
+    }
+
+    return payments[payment.id];
   }
 
   static async getPayment(id: string): Promise<PaymentRecord | null> {
-    return inMemoryPayments[id] || null;
+    const payments = getPaymentsMap();
+    if (payments[id]) return payments[id];
+
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        const { data } = await sb.from('payments').select('*').eq('id', id).single();
+        if (data) return data as PaymentRecord;
+      }
+    } catch {}
+    return null;
   }
 
   static async getPaymentByIdempotencyKey(key: string): Promise<PaymentRecord | null> {
-    return Object.values(inMemoryPayments).find(p => p.idempotency_key === key) || null;
+    const payments = getPaymentsMap();
+    const local = Object.values(payments).find(p => p.idempotency_key === key);
+    if (local) return local;
+
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        const { data } = await sb.from('payments').select('*').eq('idempotency_key', key).single();
+        if (data) return data as PaymentRecord;
+      }
+    } catch {}
+    return null;
   }
 
   static async updatePayment(id: string, updates: Partial<PaymentRecord>): Promise<PaymentRecord | null> {
-    const p = inMemoryPayments[id];
+    const payments = getPaymentsMap();
+    const p = payments[id];
     if (!p) return null;
 
-    inMemoryPayments[id] = {
+    const updated: PaymentRecord = {
       ...p,
       ...updates,
       updated_at: new Date().toISOString(),
     };
-    return inMemoryPayments[id];
+    payments[id] = updated;
+    savePaymentsMap(payments);
+
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        await sb.from('payments').update({
+          status: updated.status,
+          provider_transaction_id: updated.provider_transaction_id,
+          payment_method: updated.payment_method,
+          refund_reason: updated.refund_reason,
+          refunded_at: updated.refunded_at,
+          updated_at: updated.updated_at,
+        }).eq('id', id);
+      }
+    } catch (err) {
+      console.warn('Supabase payment update sync warning:', err);
+    }
+
+    return updated;
   }
 
   static async listUserPayments(userId: string): Promise<PaymentRecord[]> {
-    return Object.values(inMemoryPayments)
+    const payments = getPaymentsMap();
+    return Object.values(payments)
       .filter(p => p.user_id === userId)
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }
 
   static async listAllPayments(): Promise<PaymentRecord[]> {
-    return Object.values(inMemoryPayments)
+    const payments = getPaymentsMap();
+    return Object.values(payments)
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }
 
@@ -263,12 +380,14 @@ export class PaymentStore {
       id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       created_at: new Date().toISOString(),
     };
-    inMemoryEvents.push(record);
+    const events = getEventsList();
+    events.push(record);
+    saveEventsList(events);
     return record;
   }
 
   static async listEventsForPayment(paymentId: string): Promise<PaymentEventRecord[]> {
-    return inMemoryEvents.filter(e => e.payment_id === paymentId);
+    return getEventsList().filter(e => e.payment_id === paymentId);
   }
 
   // Renewals
@@ -278,18 +397,20 @@ export class PaymentStore {
       id: `rnw-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       created_at: new Date().toISOString(),
     };
-    inMemoryRenewals.push(record);
+    const renewals = getRenewalsList();
+    renewals.push(record);
+    saveRenewalsList(renewals);
     return record;
   }
 
   static async getRenewalsForProperty(propertyId: string): Promise<ListingRenewalRecord[]> {
-    return inMemoryRenewals
+    return getRenewalsList()
       .filter(r => r.property_id === propertyId)
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }
 
   static async getAllRenewals(): Promise<ListingRenewalRecord[]> {
-    return [...inMemoryRenewals].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    return getRenewalsList().sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }
 
   // Notifications
@@ -300,37 +421,43 @@ export class PaymentStore {
       is_read: false,
       created_at: new Date().toISOString(),
     };
-    inMemoryNotifications.unshift(record);
+    const notifications = getNotificationsList();
+    notifications.unshift(record);
+    saveNotificationsList(notifications);
     return record;
   }
 
   static async getUserNotifications(userId: string): Promise<InAppNotification[]> {
-    return inMemoryNotifications
+    return getNotificationsList()
       .filter(n => n.user_id === userId)
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }
 
   static async getUnreadNotificationCount(userId: string): Promise<number> {
-    return inMemoryNotifications.filter(n => n.user_id === userId && !n.is_read).length;
+    return getNotificationsList().filter(n => n.user_id === userId && !n.is_read).length;
   }
 
   static async markNotificationAsRead(id: string, userId: string): Promise<boolean> {
-    const notif = inMemoryNotifications.find(n => n.id === id && n.user_id === userId);
+    const notifications = getNotificationsList();
+    const notif = notifications.find(n => n.id === id && n.user_id === userId);
     if (notif) {
       notif.is_read = true;
+      saveNotificationsList(notifications);
       return true;
     }
     return false;
   }
 
   static async markAllNotificationsAsRead(userId: string): Promise<number> {
+    const notifications = getNotificationsList();
     let count = 0;
-    for (const notif of inMemoryNotifications) {
+    for (const notif of notifications) {
       if (notif.user_id === userId && !notif.is_read) {
         notif.is_read = true;
         count++;
       }
     }
+    if (count > 0) saveNotificationsList(notifications);
     return count;
   }
 }

@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PaymentStore } from '@/lib/payments/store';
+import { requireUser } from '@/lib/auth/guards';
 
 export async function GET(req: NextRequest) {
-  // In production, user_id is extracted from authenticated session
-  const userId = req.nextUrl.searchParams.get('userId') || 'user-erdis-001';
+  const auth = await requireUser(req);
+  if (auth.response) return auth.response;
+
+  const requestedUserId = req.nextUrl.searchParams.get('userId');
+  const userId =
+    auth.user.role === 'admin' && requestedUserId
+      ? requestedUserId
+      : auth.user.id || auth.user.email;
 
   try {
     const payments = await PaymentStore.listUserPayments(userId);
