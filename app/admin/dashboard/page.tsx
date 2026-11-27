@@ -106,6 +106,7 @@ export default function AdminDashboardPage() {
     };
     stats: {
       totalSent: number;
+      accepted?: number;
       delivered: number;
       simulated: number;
       failed: number;
@@ -1018,9 +1019,9 @@ export default function AdminDashboardPage() {
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                 </div>
                 <div className="text-2xl font-black text-emerald-700">
-                  {(emailData?.stats?.delivered || 0) + (emailData?.stats?.simulated || 0)}
+                  {(emailData?.stats?.accepted || 0) + (emailData?.stats?.delivered || 0) + (emailData?.stats?.simulated || 0)}
                 </div>
-                <div className="text-xs font-semibold text-slate-500 mt-0.5">Të Dorëzuara me Sukses</div>
+                <div className="text-xs font-semibold text-slate-500 mt-0.5">Të Pranuara / Simuluara</div>
               </div>
 
               <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
@@ -1075,7 +1076,7 @@ export default function AdminDashboardPage() {
                       {emailData.logs.map((log: any) => (
                         <tr key={log.id} className="hover:bg-slate-50/70 transition-colors">
                           <td className="px-5 py-3 text-slate-500 whitespace-nowrap">
-                            {new Date(log.timestamp).toLocaleTimeString('sq-AL', {
+                            {new Date(log.sentAt || log.timestamp).toLocaleTimeString('sq-AL', {
                               hour: '2-digit',
                               minute: '2-digit',
                               second: '2-digit',
@@ -1097,13 +1098,19 @@ export default function AdminDashboardPage() {
                           </td>
                           <td className="px-5 py-3 text-center">
                             <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                              log.status === 'delivered'
+                              log.status === 'delivered' || log.status === 'accepted'
                                 ? 'bg-emerald-100 text-emerald-800'
                                 : log.status === 'simulated'
                                 ? 'bg-blue-100 text-blue-800'
                                 : 'bg-rose-100 text-rose-800'
                             }`}>
-                              {log.status === 'delivered' ? '✓ Dorëzuar' : log.status === 'simulated' ? 'ℹ Simuluar' : '✗ Dështuar'}
+                              {log.status === 'delivered'
+                                ? '✓ Dorëzuar'
+                                : log.status === 'accepted'
+                                ? '✓ Pranuar'
+                                : log.status === 'simulated'
+                                ? 'ℹ Simuluar'
+                                : '✗ Dështuar'}
                             </span>
                           </td>
                           <td className="px-5 py-3 text-right">

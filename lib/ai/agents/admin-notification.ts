@@ -136,7 +136,7 @@ export class AdminNotificationAgent {
       `⚙️ Ofruesi Aktiv: **${emailStats.activeProvider.toUpperCase()}**\n\n` +
       `**Metrikat e Email-eve:**\n` +
       `• Gjithsej të Dërguar: ${emailStats.total}\n` +
-      `• Të Dorëzuar me Sukses: ${emailStats.delivered + emailStats.simulated}\n` +
+      `• Të Pranuar / Simuluar: ${emailStats.accepted + emailStats.delivered + emailStats.simulated}\n` +
       `• Dështime në Dërgim: ${emailStats.failed}\n\n` +
       `**Pasqyra e Platformës:**\n` +
       `• Shpallje Aktive (Published): ${published}\n` +

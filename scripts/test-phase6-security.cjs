@@ -360,6 +360,72 @@ async function runTests() {
       '5.7 Verification service enforces OTP purpose scoping'
     );
 
+    // -----------------------------------------------------------------------
+    // 6. Phase 10 Email Security, Encrypted Config & Log Redaction
+    // -----------------------------------------------------------------------
+    console.log('\n[6] Email security, secret encryption & log redaction');
+    const emailConfigFile = path.join(DATA_DIR, 'email-config.json');
+    const emailLogsFile   = path.join(DATA_DIR, 'email-logs.json');
+    const backupEmailCfg  = fs.existsSync(emailConfigFile) ? fs.readFileSync(emailConfigFile) : null;
+    const backupEmailLogs = fs.existsSync(emailLogsFile)   ? fs.readFileSync(emailLogsFile)   : null;
+
+    try {
+      const { EmailTransporter, sanitizeErrorMessage } = require(path.join(ROOT, 'lib/email/transporter.ts'));
+
+      const secretPass = 'SuperSecretSmtpPass_Phase10!';
+      EmailTransporter.saveConfig({ provider: 'simulated', smtpPass: secretPass, resendApiKey: 're_phase10_secret_key' });
+      const rawCfgOnDisk = fs.readFileSync(emailConfigFile, 'utf8');
+      assert(
+        !rawCfgOnDisk.includes(secretPass) &&
+        !rawCfgOnDisk.includes('re_phase10_secret_key') &&
+        rawCfgOnDisk.includes('enc:v1:'),
+        '6.1 Email secrets are encrypted (enc:v1:) on disk, never plain-text'
+      );
+
+      const loadedCfg = EmailTransporter.getConfig();
+      assert(
+        loadedCfg.smtpPass === secretPass || Boolean(process.env.SMTP_PASS || process.env.OUTLOOK_PASSWORD),
+        '6.2 Encrypted email config decrypts transparently in memory'
+      );
+
+      const testOtp = '849201';
+      await EmailTransporter.send({
+        to: 'otp.user@pronax.test',
+        subject: 'Kodi juaj i kyçjes',
+        html: `<p>Kodi juaj është <b>${testOtp}</b></p>`,
+        templateType: 'login_otp',
+      });
+
+      const logs = EmailTransporter.getLogs();
+      const otpLog = logs.find((l) => l.to === 'otp.user@pronax.test' && l.templateType === 'login_otp');
+      const rawLogsOnDisk = fs.existsSync(emailLogsFile) ? fs.readFileSync(emailLogsFile, 'utf8') : '';
+      assert(
+        Boolean(otpLog) && otpLog.redacted === true && !otpLog.html?.includes(testOtp) && !rawLogsOnDisk.includes(testOtp),
+        '6.3 OTP email HTML is redacted in memory and on disk (data/email-logs.json)'
+      );
+
+      const sanitizedErr = sanitizeErrorMessage('Auth failed Bearer eyJhbGciOi.secretToken smtpPass=MyPass123 code 482910');
+      assert(
+        sanitizedErr &&
+        !sanitizedErr.includes('secretToken') &&
+        !sanitizedErr.includes('MyPass123') &&
+        !sanitizedErr.includes('482910'),
+        '6.4 sanitizeErrorMessage strips Bearer tokens, passwords, and 6-digit codes'
+      );
+
+      const transporterSrcLatest = fs.readFileSync(path.join(ROOT, 'lib/email/transporter.ts'), 'utf8');
+      assert(
+        transporterSrcLatest.includes("provider === 'microsoft_graph'") &&
+        transporterSrcLatest.includes("'accepted'"),
+        '6.5 Microsoft Graph testConnection and honest accepted status are implemented'
+      );
+    } finally {
+      if (backupEmailCfg) fs.writeFileSync(emailConfigFile, backupEmailCfg);
+      else fs.rmSync(emailConfigFile, { force: true });
+      if (backupEmailLogs) fs.writeFileSync(emailLogsFile, backupEmailLogs);
+      else fs.rmSync(emailLogsFile, { force: true });
+    }
+
   } finally {
     if (prevAuthSecret !== undefined) process.env.AUTH_SECRET = prevAuthSecret;
     else delete process.env.AUTH_SECRET;

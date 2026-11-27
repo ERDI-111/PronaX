@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import nodemailer from 'nodemailer';
@@ -7,12 +8,26 @@ import {
   LoggedEmail,
   EmailProviderType,
   EmailQueueItem,
+  EmailTemplateType,
 } from './types';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const EMAIL_LOGS_FILE = path.join(DATA_DIR, 'email-logs.json');
 const EMAIL_QUEUE_FILE = path.join(DATA_DIR, 'email-queue.json');
 const EMAIL_CONFIG_FILE = path.join(DATA_DIR, 'email-config.json');
+
+const LOG_RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+const MAX_LOG_ENTRIES = 500;
+const ENC_PREFIX = 'enc:v1:';
+
+const SENSITIVE_TEMPLATES = new Set<EmailTemplateType>([
+  'registration_otp',
+  'login_otp',
+  'password_reset_otp',
+  'email_verify_otp',
+  'password_reset',
+  'email_verification',
+]);
 
 export interface EmailConfig {
   provider?: EmailProviderType;
@@ -40,12 +55,102 @@ function ensureDataDir() {
   }
 }
 
+function writeJsonAtomic(filePath: string, data: unknown) {
+  ensureDataDir();
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
+  fs.renameSync(tmpPath, filePath);
+}
+
+function getConfigEncryptionKey(): Buffer | null {
+  const secret = (process.env.CONFIG_ENCRYPTION_KEY || process.env.AUTH_SECRET || '').trim();
+  if (!secret || secret.length < 16) return null;
+  return crypto.createHash('sha256').update(secret).digest();
+}
+
+function encryptSecret(plain: string): string {
+  if (!plain) return '';
+  if (plain.startsWith(ENC_PREFIX)) return plain;
+  const key = getConfigEncryptionKey();
+  if (!key) {
+    if (process.env.NODE_ENV === 'production' || process.env.RENDER) {
+      throw new Error(
+        'Ruajtja e fjalëkalimeve në disk kërkon CONFIG_ENCRYPTION_KEY ose AUTH_SECRET. Përdorni variablat e mjedisit në server.'
+      );
+    }
+    return plain;
+  }
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${ENC_PREFIX}${iv.toString('base64url')}:${tag.toString('base64url')}:${encrypted.toString('base64url')}`;
+}
+
+function decryptSecret(stored: string | undefined): string {
+  if (!stored) return '';
+  if (!stored.startsWith(ENC_PREFIX)) return stored;
+  const key = getConfigEncryptionKey();
+  if (!key) return '';
+  try {
+    const parts = stored.slice(ENC_PREFIX.length).split(':');
+    if (parts.length !== 3) return '';
+    const [ivB64, tagB64, dataB64] = parts;
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivB64, 'base64url'));
+    decipher.setAuthTag(Buffer.from(tagB64, 'base64url'));
+    const decrypted = Buffer.concat([
+      decipher.update(Buffer.from(dataB64, 'base64url')),
+      decipher.final(),
+    ]);
+    return decrypted.toString('utf8');
+  } catch {
+    return '';
+  }
+}
+
+export function sanitizeErrorMessage(errMsg?: string): string | undefined {
+  if (!errMsg) return undefined;
+  return errMsg
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]')
+    .replace(/(password|pass|secret|token|api[_-]?key)\s*[:=]\s*[^\s,;]+/gi, '$1=[REDACTED]')
+    .replace(/\b\d{6}\b/g, '[CODE_REDACTED]')
+    .slice(0, 300);
+}
+
+function sanitizeLogRecord(item: LoggedEmail): LoggedEmail {
+  const isSensitive = SENSITIVE_TEMPLATES.has(item.templateType);
+  return {
+    ...item,
+    html: isSensitive
+      ? `[Përmbajtja e email-it '${item.templateType}' u redaktua për siguri]`
+      : item.html,
+    redacted: isSensitive || item.redacted,
+    error: sanitizeErrorMessage(item.error),
+  };
+}
+
+function pruneLogs(logs: LoggedEmail[]): LoggedEmail[] {
+  const cutoff = Date.now() - LOG_RETENTION_MS;
+  return logs
+    .filter((entry) => {
+      const ts = Date.parse(entry.sentAt);
+      return Number.isNaN(ts) || ts >= cutoff;
+    })
+    .slice(0, MAX_LOG_ENTRIES)
+    .map(sanitizeLogRecord);
+}
+
 function loadConfigFromDisk(): EmailConfig {
   try {
     ensureDataDir();
     if (fs.existsSync(EMAIL_CONFIG_FILE)) {
       const raw = fs.readFileSync(EMAIL_CONFIG_FILE, 'utf8');
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw) as EmailConfig;
+      return {
+        ...parsed,
+        smtpPass: decryptSecret(parsed.smtpPass),
+        resendApiKey: decryptSecret(parsed.resendApiKey),
+      };
     }
   } catch (err) {
     console.error('Failed to load email config from disk:', err);
@@ -54,12 +159,12 @@ function loadConfigFromDisk(): EmailConfig {
 }
 
 function saveConfigToDisk(config: EmailConfig) {
-  try {
-    ensureDataDir();
-    fs.writeFileSync(EMAIL_CONFIG_FILE, JSON.stringify(config, null, 2), 'utf8');
-  } catch (err) {
-    console.error('Failed to save email config to disk:', err);
-  }
+  const toPersist: EmailConfig = {
+    ...config,
+    smtpPass: config.smtpPass ? encryptSecret(config.smtpPass) : config.smtpPass,
+    resendApiKey: config.resendApiKey ? encryptSecret(config.resendApiKey) : config.resendApiKey,
+  };
+  writeJsonAtomic(EMAIL_CONFIG_FILE, toPersist);
 }
 
 function loadLogsFromDisk(): LoggedEmail[] {
@@ -67,7 +172,8 @@ function loadLogsFromDisk(): LoggedEmail[] {
     ensureDataDir();
     if (fs.existsSync(EMAIL_LOGS_FILE)) {
       const raw = fs.readFileSync(EMAIL_LOGS_FILE, 'utf8');
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? pruneLogs(parsed) : [];
     }
   } catch (err) {
     console.error('Failed to load email logs from disk:', err);
@@ -77,8 +183,8 @@ function loadLogsFromDisk(): LoggedEmail[] {
 
 function saveLogsToDisk() {
   try {
-    ensureDataDir();
-    fs.writeFileSync(EMAIL_LOGS_FILE, JSON.stringify(inMemoryLogs.slice(0, 500), null, 2), 'utf8');
+    inMemoryLogs = pruneLogs(inMemoryLogs);
+    writeJsonAtomic(EMAIL_LOGS_FILE, inMemoryLogs);
   } catch (err) {
     console.error('Failed to save email logs to disk:', err);
   }
@@ -89,7 +195,8 @@ function loadQueueFromDisk(): EmailQueueItem[] {
     ensureDataDir();
     if (fs.existsSync(EMAIL_QUEUE_FILE)) {
       const raw = fs.readFileSync(EMAIL_QUEUE_FILE, 'utf8');
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
     }
   } catch (err) {
     console.error('Failed to load email queue from disk:', err);
@@ -99,8 +206,7 @@ function loadQueueFromDisk(): EmailQueueItem[] {
 
 function saveQueueToDisk() {
   try {
-    ensureDataDir();
-    fs.writeFileSync(EMAIL_QUEUE_FILE, JSON.stringify(inMemoryQueue.slice(0, 200), null, 2), 'utf8');
+    writeJsonAtomic(EMAIL_QUEUE_FILE, inMemoryQueue.slice(0, 200));
   } catch (err) {
     console.error('Failed to save email queue to disk:', err);
   }
@@ -117,7 +223,7 @@ export class EmailTransporter {
   static getConfig(): EmailConfig {
     const disk = loadConfigFromDisk();
     return {
-      provider: (process.env.EMAIL_PROVIDER as any) || disk.provider,
+      provider: (process.env.EMAIL_PROVIDER as EmailProviderType) || disk.provider,
       smtpHost: process.env.SMTP_HOST || disk.smtpHost || 'smtp-mail.outlook.com',
       smtpPort: Number(process.env.SMTP_PORT || disk.smtpPort || 587),
       smtpUser: process.env.SMTP_USER || disk.smtpUser || process.env.EMAIL_FROM || 'pronaxestate@outlook.com',
@@ -177,8 +283,87 @@ export class EmailTransporter {
       return {
         success: false,
         provider: 'simulated',
-        message: 'Mungon fjalëkalimi i Outlook SMTP (SMTP_PASS) ose çelësi Resend. Sistemi po operon në mënyrë simulimi (nuk dërgon dot email real në Outlook).',
+        message:
+          'Mungon konfigurimi i ofruesit të email-it (SMTP_PASS, RESEND_API_KEY, ose Microsoft Graph). Sistemi po operon në mënyrë simulimi.',
       };
+    }
+
+    if (provider === 'microsoft_graph') {
+      const tenantId = process.env.MICROSOFT_TENANT_ID;
+      const clientId = process.env.MICROSOFT_CLIENT_ID;
+      const clientSecret = process.env.MICROSOFT_CLIENT_SECRET;
+      const sender = config.fromEmail || 'pronaxestate@outlook.com';
+
+      if (!tenantId || !clientId || !clientSecret) {
+        return {
+          success: false,
+          provider: 'microsoft_graph',
+          message: 'Kredencialet e Microsoft Graph (MICROSOFT_TENANT_ID / CLIENT_ID / CLIENT_SECRET) mungojnë.',
+        };
+      }
+
+      try {
+        const tokenUrl = `https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/oauth2/v2.0/token`;
+        const tokenRes = await fetch(tokenUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            client_id: clientId,
+            client_secret: clientSecret,
+            scope: 'https://graph.microsoft.com/.default',
+            grant_type: 'client_credentials',
+          }).toString(),
+          signal: AbortSignal.timeout(10000),
+        });
+
+        if (!tokenRes.ok) {
+          return {
+            success: false,
+            provider: 'microsoft_graph',
+            message: `Microsoft OAuth2 refuzoi kredencialet (status ${tokenRes.status}).`,
+          };
+        }
+
+        const tokenData = await tokenRes.json().catch(() => ({}));
+        const accessToken = tokenData.access_token;
+        if (!accessToken) {
+          return {
+            success: false,
+            provider: 'microsoft_graph',
+            message: 'Microsoft OAuth2 nuk ktheu access token të vlefshëm.',
+          };
+        }
+
+        // Verify sender mailbox existence (note: Mail.Send permission itself is verified only upon sending)
+        const userRes = await fetch(
+          `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(sender)}?$select=id,userPrincipalName`,
+          {
+            headers: { Authorization: `Bearer ${accessToken}` },
+            signal: AbortSignal.timeout(10000),
+          }
+        );
+
+        if (userRes.ok) {
+          return {
+            success: true,
+            provider: 'microsoft_graph',
+            message: `Token-i OAuth2 dhe llogaria dërguese (${sender}) u verifikuan. Shënim: leja Mail.Send konfirmohet vetëm gjatë dërgimit real.`,
+          };
+        }
+
+        return {
+          success: true,
+          provider: 'microsoft_graph',
+          message: `Token-i OAuth2 u mor me sukses, por profili i dërguesit ktheu status ${userRes.status} (leja Mail.Send dhe User.Read mund të jenë të ndara).`,
+        };
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Gabim lidhjeje me Microsoft Graph';
+        return {
+          success: false,
+          provider: 'microsoft_graph',
+          message: sanitizeErrorMessage(msg) || 'Gabim gjatë verifikimit me Microsoft Graph.',
+        };
+      }
     }
 
     if (provider === 'smtp') {
@@ -205,28 +390,50 @@ export class EmailTransporter {
         return {
           success: true,
           provider: 'smtp',
-          message: `Lidhja me serverin Outlook (${host}:${port}) si ${user} u verifikua me SUKSES!`,
+          message: `Lidhja me serverin SMTP (${host}:${port}) si ${user} u verifikua me SUKSES!`,
         };
-      } catch (err: any) {
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Gabim SMTP';
         return {
           success: false,
           provider: 'smtp',
-          message: `Dështoi vërtetimi me Outlook SMTP (${err.message}). Nëse llogaria ka 2FA, duhet të përdorni një App Password nga Llogaria Microsoft.`,
+          message: `Dështoi vërtetimi me SMTP (${sanitizeErrorMessage(msg)}).`,
         };
       }
     }
 
     if (provider === 'resend') {
+      if (!config.resendApiKey) {
+        return {
+          success: false,
+          provider: 'resend',
+          message: 'Çelësi Resend API mungon.',
+        };
+      }
       try {
-        const res = await fetch('https://api.resend.com/api-keys', {
-          headers: { 'Authorization': `Bearer ${config.resendApiKey}` },
+        const res = await fetch('https://api.resend.com/domains', {
+          headers: { Authorization: `Bearer ${config.resendApiKey}` },
+          signal: AbortSignal.timeout(10000),
         });
         if (res.ok) {
-          return { success: true, provider: 'resend', message: 'Çelësi Resend API është aktiv dhe i vlefshëm.' };
+          return {
+            success: true,
+            provider: 'resend',
+            message: 'Çelësi Resend API është aktiv dhe i vlefshëm.',
+          };
         }
-        return { success: false, provider: 'resend', message: `Resend API refuzoi çelësin: status ${res.status}` };
-      } catch (err: any) {
-        return { success: false, provider: 'resend', message: err.message };
+        return {
+          success: false,
+          provider: 'resend',
+          message: `Resend API refuzoi çelësin: status ${res.status}`,
+        };
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Gabim lidhjeje me Resend';
+        return {
+          success: false,
+          provider: 'resend',
+          message: sanitizeErrorMessage(msg) || 'Gabim gjatë lidhjes me Resend.',
+        };
       }
     }
 
@@ -234,7 +441,7 @@ export class EmailTransporter {
   }
 
   /**
-   * Sends an email using the active provider with deduplication and delivery logging.
+   * Sends an email using the active provider with deduplication and redacted delivery logging.
    */
   static async send(payload: EmailPayload): Promise<EmailDeliveryResult> {
     const now = new Date().toISOString();
@@ -272,8 +479,14 @@ export class EmailTransporter {
         break;
     }
 
-    // Log the email record
-    const logItem: LoggedEmail = {
+    // Provider handoff = 'accepted' (not falsely 'delivered' until webhook/bounce confirms delivery)
+    const status: LoggedEmail['status'] = deliveryResult.success
+      ? deliveryResult.simulated
+        ? 'simulated'
+        : 'accepted'
+      : 'failed';
+
+    const logItem = sanitizeLogRecord({
       id: deliveryResult.messageId || `msg_${Date.now()}`,
       to: payload.to,
       subject: payload.subject,
@@ -282,9 +495,9 @@ export class EmailTransporter {
       sentAt: now,
       simulated: deliveryResult.simulated,
       provider,
-      status: deliveryResult.success ? (deliveryResult.simulated ? 'simulated' : 'delivered') : 'failed',
+      status,
       error: deliveryResult.error,
-    };
+    });
 
     inMemoryLogs.unshift(logItem);
     saveLogsToDisk();
@@ -304,14 +517,23 @@ export class EmailTransporter {
    */
   private static async sendViaMicrosoftGraph(payload: EmailPayload): Promise<EmailDeliveryResult> {
     const now = new Date().toISOString();
-    const tenantId = process.env.MICROSOFT_TENANT_ID!;
-    const clientId = process.env.MICROSOFT_CLIENT_ID!;
-    const clientSecret = process.env.MICROSOFT_CLIENT_SECRET!;
+    const tenantId = process.env.MICROSOFT_TENANT_ID;
+    const clientId = process.env.MICROSOFT_CLIENT_ID;
+    const clientSecret = process.env.MICROSOFT_CLIENT_SECRET;
     const sender = process.env.EMAIL_FROM || 'pronaxestate@outlook.com';
 
+    if (!tenantId || !clientId || !clientSecret) {
+      return {
+        success: false,
+        provider: 'microsoft_graph',
+        simulated: false,
+        error: 'Kredencialet e Microsoft Graph mungojnë.',
+        timestamp: now,
+      };
+    }
+
     try {
-      // 1. Acquire Access Token
-      const tokenUrl = `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`;
+      const tokenUrl = `https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/oauth2/v2.0/token`;
       const tokenParams = new URLSearchParams({
         client_id: clientId,
         client_secret: clientSecret,
@@ -323,16 +545,16 @@ export class EmailTransporter {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: tokenParams.toString(),
+        signal: AbortSignal.timeout(10000),
       });
 
       if (!tokenRes.ok) {
         const errData = await tokenRes.json().catch(() => ({}));
-        throw new Error(`Microsoft OAuth Token dështoi: ${errData.error_description || tokenRes.statusText}`);
+        throw new Error(`Microsoft OAuth Token dështoi: ${errData.error || tokenRes.statusText}`);
       }
 
       const { access_token } = await tokenRes.json();
 
-      // 2. Send Email via Microsoft Graph API
       const sendUrl = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(sender)}/sendMail`;
       const sendBody = {
         message: {
@@ -355,15 +577,16 @@ export class EmailTransporter {
       const sendRes = await fetch(sendUrl, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${access_token}`,
+          Authorization: `Bearer ${access_token}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(sendBody),
+        signal: AbortSignal.timeout(10000),
       });
 
       if (!sendRes.ok && sendRes.status !== 202) {
         const errText = await sendRes.text().catch(() => '');
-        throw new Error(`Microsoft Graph SendMail dështoi: ${sendRes.status} ${errText}`);
+        throw new Error(`Microsoft Graph SendMail dështoi: ${sendRes.status} ${errText.slice(0, 150)}`);
       }
 
       return {
@@ -373,13 +596,14 @@ export class EmailTransporter {
         simulated: false,
         timestamp: now,
       };
-    } catch (err: any) {
-      console.error('[Microsoft Graph] Gabim gjatë dërgimit të email-it:', err);
+    } catch (err: unknown) {
+      const msg = sanitizeErrorMessage(err instanceof Error ? err.message : 'Gabim Microsoft Graph');
+      console.error('[Microsoft Graph] Gabim gjatë dërgimit të email-it:', msg);
       return {
         success: false,
         provider: 'microsoft_graph',
         simulated: false,
-        error: err.message,
+        error: msg,
         timestamp: now,
       };
     }
@@ -428,13 +652,14 @@ export class EmailTransporter {
         simulated: false,
         timestamp: now,
       };
-    } catch (err: any) {
-      console.error('[SMTP] Gabim gjatë dërgimit të email-it:', err);
+    } catch (err: unknown) {
+      const msg = sanitizeErrorMessage(err instanceof Error ? err.message : 'Gabim SMTP');
+      console.error('[SMTP] Gabim gjatë dërgimit të email-it:', msg);
       return {
         success: false,
         provider: 'smtp',
         simulated: false,
-        error: err.message,
+        error: msg,
         timestamp: now,
       };
     }
@@ -446,15 +671,25 @@ export class EmailTransporter {
   private static async sendViaResend(payload: EmailPayload): Promise<EmailDeliveryResult> {
     const now = new Date().toISOString();
     const config = this.getConfig();
-    const apiKey = config.resendApiKey || process.env.RESEND_API_KEY!;
+    const apiKey = config.resendApiKey || process.env.RESEND_API_KEY || '';
     const sender = config.fromEmail || process.env.EMAIL_FROM || 'PronaX Kosovë <onboarding@resend.dev>';
+
+    if (!apiKey) {
+      return {
+        success: false,
+        provider: 'resend',
+        simulated: false,
+        error: 'Çelësi Resend API mungon.',
+        timestamp: now,
+      };
+    }
 
     try {
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiKey}`,
+          Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
           from: sender,
@@ -462,11 +697,12 @@ export class EmailTransporter {
           subject: payload.subject,
           html: payload.html,
         }),
+        signal: AbortSignal.timeout(10000),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(data.message || 'Resend API dështoi.');
+        throw new Error(data.message || `Resend API dështoi (status ${response.status}).`);
       }
 
       return {
@@ -476,12 +712,13 @@ export class EmailTransporter {
         simulated: false,
         timestamp: now,
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const msg = sanitizeErrorMessage(err instanceof Error ? err.message : 'Gabim Resend');
       return {
         success: false,
         provider: 'resend',
         simulated: false,
-        error: err.message,
+        error: msg,
         timestamp: now,
       };
     }
@@ -490,7 +727,7 @@ export class EmailTransporter {
   /**
    * Simulation Provider (Active when no external email credentials are set)
    */
-  private static async sendSimulated(payload: EmailPayload): Promise<EmailDeliveryResult> {
+  private static async sendSimulated(_payload: EmailPayload): Promise<EmailDeliveryResult> {
     const now = new Date().toISOString();
     const simId = `sim_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     return {
@@ -505,7 +742,7 @@ export class EmailTransporter {
   // --- Queue & Management Methods ---
 
   static getLogs(): LoggedEmail[] {
-    return inMemoryLogs;
+    return inMemoryLogs.map(sanitizeLogRecord);
   }
 
   static getQueue(): EmailQueueItem[] {
@@ -514,6 +751,7 @@ export class EmailTransporter {
 
   static getStats(): {
     total: number;
+    accepted: number;
     delivered: number;
     simulated: number;
     failed: number;
@@ -522,6 +760,7 @@ export class EmailTransporter {
     const logs = inMemoryLogs;
     return {
       total: logs.length,
+      accepted: logs.filter((l) => l.status === 'accepted').length,
       delivered: logs.filter((l) => l.status === 'delivered').length,
       simulated: logs.filter((l) => l.status === 'simulated').length,
       failed: logs.filter((l) => l.status === 'failed').length,
@@ -533,6 +772,11 @@ export class EmailTransporter {
     const logItem = inMemoryLogs.find((l) => l.id === id);
     if (!logItem || logItem.status !== 'failed') return false;
 
+    // Never replay sensitive OTP or password reset emails from logs
+    if (logItem.redacted || SENSITIVE_TEMPLATES.has(logItem.templateType) || !logItem.html) {
+      return false;
+    }
+
     const result = await this.send({
       to: logItem.to,
       subject: logItem.subject,
@@ -541,7 +785,7 @@ export class EmailTransporter {
     });
 
     if (result.success) {
-      logItem.status = result.simulated ? 'simulated' : 'delivered';
+      logItem.status = result.simulated ? 'simulated' : 'accepted';
       logItem.error = undefined;
       logItem.retryCount = (logItem.retryCount || 0) + 1;
       saveLogsToDisk();

@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { EmailService } from '@/lib/email/service';
-import { EmailTransporter } from '@/lib/email/transporter';
+import { EmailTransporter, sanitizeErrorMessage } from '@/lib/email/transporter';
 import { EmailTemplateRenderer } from '@/lib/email/templates';
-import { EmailTemplateType } from '@/lib/email/types';
+import { EmailProviderType, EmailTemplateType } from '@/lib/email/types';
 import { AdminNotificationAgent } from '@/lib/ai/agents/admin-notification';
 import { requireAdmin } from '@/lib/auth/guards';
+
+const ALLOWED_PROVIDERS: EmailProviderType[] = ['microsoft_graph', 'smtp', 'resend', 'simulated'];
 
 export async function GET(req: NextRequest) {
   const auth = await requireAdmin(req);
@@ -65,13 +67,34 @@ export async function GET(req: NextRequest) {
     },
     stats: {
       totalSent: stats.total,
+      accepted: stats.accepted,
       delivered: stats.delivered,
       simulated: stats.simulated,
       failed: stats.failed,
       pendingQueue: queue.length,
     },
-    queue,
-    logs: logs.slice(0, 100),
+    queue: queue.map((q) => ({
+      id: q.id,
+      to: q.payload?.to,
+      templateType: q.payload?.templateType,
+      status: q.status,
+      attempts: q.attempts,
+      createdAt: q.createdAt,
+      lastError: sanitizeErrorMessage(q.lastError),
+    })),
+    logs: logs.slice(0, 100).map((log) => ({
+      id: log.id,
+      to: log.to,
+      subject: log.subject,
+      templateType: log.templateType,
+      sentAt: log.sentAt,
+      simulated: log.simulated,
+      provider: log.provider,
+      status: log.status,
+      error: sanitizeErrorMessage(log.error),
+      redacted: log.redacted,
+      retryCount: log.retryCount,
+    })),
   });
 }
 
@@ -80,18 +103,49 @@ export async function POST(req: NextRequest) {
   if (auth.response) return auth.response;
 
   try {
-    const body = (await req.json()) as Record<string, any>;
+    const body = (await req.json()) as Record<string, unknown>;
     const { action } = body;
 
-    // Action 0: Save Email Configuration
+    // Action 0: Save Email Configuration (strict input validation)
     if (action === 'save_config') {
-      const updates: any = {};
-      if (body.smtpPass !== undefined) updates.smtpPass = body.smtpPass.trim();
-      if (body.smtpUser !== undefined) updates.smtpUser = body.smtpUser.trim();
-      if (body.smtpHost !== undefined) updates.smtpHost = body.smtpHost.trim();
-      if (body.smtpPort !== undefined) updates.smtpPort = Number(body.smtpPort);
-      if (body.resendApiKey !== undefined) updates.resendApiKey = body.resendApiKey.trim();
-      if (body.provider !== undefined) updates.provider = body.provider;
+      const updates: Record<string, unknown> = {};
+      if (body.smtpPass !== undefined) {
+        if (typeof body.smtpPass !== 'string') {
+          return NextResponse.json({ error: 'smtpPass duhet të jetë tekst.' }, { status: 400 });
+        }
+        updates.smtpPass = body.smtpPass.trim();
+      }
+      if (body.smtpUser !== undefined) {
+        if (typeof body.smtpUser !== 'string' || body.smtpUser.trim().length > 200) {
+          return NextResponse.json({ error: 'smtpUser i pavlefshëm.' }, { status: 400 });
+        }
+        updates.smtpUser = body.smtpUser.trim();
+      }
+      if (body.smtpHost !== undefined) {
+        if (typeof body.smtpHost !== 'string' || body.smtpHost.trim().length > 200) {
+          return NextResponse.json({ error: 'smtpHost i pavlefshëm.' }, { status: 400 });
+        }
+        updates.smtpHost = body.smtpHost.trim();
+      }
+      if (body.smtpPort !== undefined) {
+        const port = Number(body.smtpPort);
+        if (!Number.isInteger(port) || port < 1 || port > 65535) {
+          return NextResponse.json({ error: 'smtpPort duhet të jetë numër i plotë (1–65535).' }, { status: 400 });
+        }
+        updates.smtpPort = port;
+      }
+      if (body.resendApiKey !== undefined) {
+        if (typeof body.resendApiKey !== 'string') {
+          return NextResponse.json({ error: 'resendApiKey duhet të jetë tekst.' }, { status: 400 });
+        }
+        updates.resendApiKey = body.resendApiKey.trim();
+      }
+      if (body.provider !== undefined) {
+        if (typeof body.provider !== 'string' || !ALLOWED_PROVIDERS.includes(body.provider as EmailProviderType)) {
+          return NextResponse.json({ error: 'Ofruesi i email-it nuk është i vlefshëm.' }, { status: 400 });
+        }
+        updates.provider = body.provider;
+      }
 
       EmailTransporter.saveConfig(updates);
       const testResult = await EmailTransporter.testConnection();
@@ -112,21 +166,21 @@ export async function POST(req: NextRequest) {
 
     // Action 1: Send Admin Test Email to pronaxestate@outlook.com
     if (action === 'send_test') {
-      const targetEmail = body.to || AdminNotificationAgent.ADMIN_EMAIL;
+      const targetEmail = typeof body.to === 'string' && body.to.trim() ? body.to.trim() : AdminNotificationAgent.ADMIN_EMAIL;
       const res = await EmailService.sendAdminTestEmail(targetEmail);
       return NextResponse.json({
         success: res.success,
         provider: res.provider,
         simulated: res.simulated,
         messageId: res.messageId,
-        error: res.error,
+        error: sanitizeErrorMessage(res.error),
         sentTo: targetEmail,
       });
     }
 
     // Action 2: Retry Failed Email
     if (action === 'retry') {
-      const emailId = body.emailId;
+      const emailId = typeof body.emailId === 'string' ? body.emailId : '';
       if (!emailId) {
         return NextResponse.json({ error: 'Mungon emailId për ripërpjekje.' }, { status: 400 });
       }
@@ -136,7 +190,9 @@ export async function POST(req: NextRequest) {
 
     // Action 3: Inbound Email Analysis (Agent 10)
     if (action === 'analyze_inbound') {
-      const { from = 'klient@shembull.com', subject = '', body: emailBody = '' } = body;
+      const from = typeof body.from === 'string' ? body.from : 'klient@shembull.com';
+      const subject = typeof body.subject === 'string' ? body.subject : '';
+      const emailBody = typeof body.body === 'string' ? body.body : '';
       const analysis = AdminNotificationAgent.analyzeInboundEmail({
         from,
         subject,
@@ -146,7 +202,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Fallback: Legacy test send
-    const { templateType = 'admin_test_email', to = AdminNotificationAgent.ADMIN_EMAIL } = body;
+    const templateType = typeof body.templateType === 'string' ? body.templateType : 'admin_test_email';
+    const to = typeof body.to === 'string' && body.to.trim() ? body.to.trim() : AdminNotificationAgent.ADMIN_EMAIL;
     let res;
     if (templateType === 'admin_test_email') {
       res = await EmailService.sendAdminTestEmail(to);
@@ -171,7 +228,8 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true, result: res });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const msg = sanitizeErrorMessage(err instanceof Error ? err.message : 'Gabim në server') || 'Gabim në server';
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

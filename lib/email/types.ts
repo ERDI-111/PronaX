@@ -55,11 +55,12 @@ export interface LoggedEmail {
   to: string;
   subject: string;
   templateType: EmailTemplateType;
-  html: string;
+  html?: string;
+  redacted?: boolean;
   sentAt: string;
   simulated: boolean;
   provider: EmailProviderType;
-  status: 'delivered' | 'simulated' | 'failed' | 'queued';
+  status: 'accepted' | 'delivered' | 'simulated' | 'failed' | 'queued';
   error?: string;
   retryCount?: number;
 }
@@ -76,7 +77,7 @@ export interface AdminNotificationPreferences {
 export interface EmailQueueItem {
   id: string;
   payload: EmailPayload;
-  status: 'queued' | 'delivered' | 'failed' | 'simulated';
+  status: 'queued' | 'accepted' | 'delivered' | 'failed' | 'simulated';
   attempts: number;
   maxAttempts: number;
   nextRetryAt: number;
