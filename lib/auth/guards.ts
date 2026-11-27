@@ -114,6 +114,10 @@ export async function requireUser(req: NextRequest): Promise<AuthGuardResult> {
       }
     }
   } catch (err) {
+    // Allow Next.js prerender bailout signals to propagate cleanly without polluting build logs
+    if (err && typeof err === 'object' && 'digest' in err && (err as { digest?: string }).digest === 'NEXT_PRERENDER_INTERRUPTED') {
+      throw err;
+    }
     // Fail-closed: any unexpected error during session verification denies access
     console.error('Auth guard verification error:', err);
   }
