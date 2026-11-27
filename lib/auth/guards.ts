@@ -43,7 +43,7 @@ export async function requireUser(req: NextRequest): Promise<AuthGuardResult> {
             email: payload.email.toLowerCase().trim(),
             role: authoritativeRole,
             name: payload.name || storedUser?.fullName,
-            provider: 'google',
+            provider: payload.provider || 'google',
           },
         };
       }

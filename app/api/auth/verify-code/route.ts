@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { VerificationService } from '@/lib/auth/verification';
 import { UserStore } from '@/lib/auth/user-store';
+import {
+  SESSION_COOKIE,
+  SESSION_MAX_AGE_SECONDS,
+  createSessionToken,
+} from '@/lib/auth/session';
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) as { email?: string; code?: string; password?: string };
     const { email, code, password } = body;
 
     if (!email || typeof email !== 'string' || !email.includes('@')) {
@@ -63,16 +68,37 @@ export async function POST(req: NextRequest) {
           });
           supabaseSession = data?.session || null;
         } catch {
-          // Fall through to success
+          // Fall through to signed session creation
         }
       }
     }
 
     const userRecord = UserStore.findByEmail(normalizedEmail);
+    const authoritativeRole = userRecord?.role || 'user';
+    const fullName = userRecord?.fullName || normalizedEmail.split('@')[0];
+
+    // 3. Issue unified HttpOnly signed session cookie
+    const sessionToken = await createSessionToken({
+      email: normalizedEmail,
+      role: authoritativeRole,
+      name: fullName,
+      provider: supabaseSession ? 'supabase' : 'password',
+    });
+
+    if (!sessionToken && !supabaseSession) {
+      return NextResponse.json(
+        {
+          error:
+            'Nuk u arrit krijimi i sesionit të sigurt (AUTH_SECRET mungon në server). Kyçja nuk u përfundua.',
+        },
+        { status: 500 }
+      );
+    }
+
     const userPayload = {
       email: normalizedEmail,
-      fullName: userRecord?.fullName || normalizedEmail.split('@')[0],
-      role: userRecord?.role || 'user',
+      fullName,
+      role: authoritativeRole,
     };
 
     const response = NextResponse.json({
@@ -80,16 +106,22 @@ export async function POST(req: NextRequest) {
       message: 'Verifikimi u krye me sukses! Po ridrejtoheni...',
       email: normalizedEmail,
       user: userPayload,
-      sessionCreated: !!supabaseSession,
+      sessionCreated: true,
     });
 
-    // Set a lightweight verification cookie to confirm 2FA completed
-    response.cookies.set('pronax_verified_login', normalizedEmail, {
-      path: '/',
-      httpOnly: false,
-      sameSite: 'lax',
-      maxAge: 60 * 60 * 24 * 7, // 7 days
-    });
+    if (sessionToken) {
+      const isSecure =
+        req.nextUrl.protocol === 'https:' ||
+        req.headers.get('x-forwarded-proto') === 'https';
+
+      response.cookies.set(SESSION_COOKIE, sessionToken, {
+        path: '/',
+        httpOnly: true,
+        secure: isSecure,
+        sameSite: 'lax',
+        maxAge: SESSION_MAX_AGE_SECONDS,
+      });
+    }
 
     return response;
   } catch (err: unknown) {

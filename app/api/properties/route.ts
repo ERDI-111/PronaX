@@ -3,6 +3,7 @@ import { PaymentStore } from '@/lib/payments/store';
 import { PropertySummary } from '@/lib/payments/types';
 import { SecuritySanitizer } from '@/lib/security/sanitize';
 import { AdminNotificationAgent } from '@/lib/ai/agents/admin-notification';
+import { requireUser } from '@/lib/auth/guards';
 import { UserStore } from '@/lib/auth/user-store';
 
 function slugify(text: string): string {
@@ -45,8 +46,16 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireUser(req);
+  if (auth.response) {
+    return NextResponse.json(
+      { error: 'Duhet të jeni i kyçur në PronaX për të publikuar shpallje. Ju lutem kyçuni ose regjistrohuni.' },
+      { status: 401 }
+    );
+  }
+
   try {
-    const body = await req.json();
+    const body = (await req.json()) as Record<string, any>;
 
     if (!body.title || !body.price || !body.municipality_id) {
       return NextResponse.json(
@@ -55,17 +64,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Require registered account to publish property
-    const cookieUser = req.cookies.get('pronax_verified_login')?.value;
-    const sellerEmail = (body.seller_email || cookieUser || '').toLowerCase().trim();
-    const registeredUser = UserStore.findByEmail(sellerEmail);
-
-    if (!cookieUser && !registeredUser && sellerEmail !== 'pronaxestate@outlook.com') {
-      return NextResponse.json(
-        { error: 'Duhet të keni një llogari të vlefshme në PronaX për të publikuar shpallje. Ju lutem kyçuni ose regjistrohuni.' },
-        { status: 401 }
-      );
-    }
+    const sellerEmail = auth.user.email;
+    const ownerId = auth.user.id || auth.user.email;
 
     const id = `prop-ks-${Date.now().toString().slice(-6)}`;
     const now = new Date();
@@ -128,10 +128,10 @@ export async function POST(req: NextRequest) {
       published_at: isFree ? now.toISOString() : null,
       expires_at: expiresAt,
       renewal_count: 0,
-      owner_id: body.owner_id || 'user-erdis-001',
-      owner_name: SecuritySanitizer.sanitizeString(body.seller_name || 'Pronari'),
+      owner_id: ownerId,
+      owner_name: SecuritySanitizer.sanitizeString(body.seller_name || auth.user.name || 'Pronari'),
       owner_phone: SecuritySanitizer.sanitizeString(body.seller_phone || ''),
-      owner_email: SecuritySanitizer.sanitizeString(body.seller_email || ''),
+      owner_email: sellerEmail,
       owner_type: body.seller_role === 'agency' ? 'agjenci' : 'privat',
       views: 0,
       lat: body.lat ? Number(body.lat) : 42.6629,

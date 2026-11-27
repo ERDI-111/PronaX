@@ -54,34 +54,33 @@ export default function PropertyPublishingWizard() {
   const [checkingAuth, setCheckingAuth] = useState(true);
 
   useEffect(() => {
-    try {
-      const rawUser = localStorage.getItem('pronax_user');
-      if (rawUser) {
-        const parsed = JSON.parse(rawUser);
-        if (parsed?.email) {
-          setCurrentUser(parsed);
-          setFormData((prev) => ({
-            ...prev,
-            seller_email: parsed.email,
-            seller_name: parsed.fullName || parsed.name || prev.seller_name,
-          }));
-        }
-      } else {
-        const hasCookie = typeof document !== 'undefined' && document.cookie.includes('pronax_verified_login');
-        if (hasCookie) {
-          const match = document.cookie.match(/pronax_verified_login=([^;]+)/);
-          if (match && match[1]) {
-            const userEmail = decodeURIComponent(match[1]);
-            setCurrentUser({ email: userEmail });
-            setFormData((prev) => ({ ...prev, seller_email: userEmail }));
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/auth/me', { cache: 'no-store' });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            authenticated?: boolean;
+            user?: { email: string; fullName?: string; name?: string } | null;
+          };
+          if (active && data.authenticated && data.user?.email) {
+            setCurrentUser({ email: data.user.email, name: data.user.fullName || data.user.name });
+            setFormData((prev) => ({
+              ...prev,
+              seller_email: data.user!.email,
+              seller_name: data.user!.fullName || data.user!.name || prev.seller_name,
+            }));
           }
         }
+      } catch (e) {
+        console.error('Auth verification check failed:', e);
+      } finally {
+        if (active) setCheckingAuth(false);
       }
-    } catch (e) {
-      console.error('Auth verification check failed:', e);
-    } finally {
-      setCheckingAuth(false);
-    }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Form State

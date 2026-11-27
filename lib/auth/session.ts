@@ -16,7 +16,7 @@ export interface SessionPayload {
   email: string;
   role: string;
   name?: string;
-  provider: 'google';
+  provider: 'google' | 'password' | 'supabase';
   iat: number;
   exp: number;
 }
@@ -70,6 +70,7 @@ export async function createSessionToken(user: {
   email: string;
   role: string;
   name?: string;
+  provider?: 'google' | 'password' | 'supabase';
 }): Promise<string | null> {
   const secret = getSigningSecret();
   if (!secret) return null;
@@ -79,7 +80,7 @@ export async function createSessionToken(user: {
     email: user.email.toLowerCase().trim(),
     role: user.role,
     name: user.name,
-    provider: 'google',
+    provider: user.provider || 'google',
     iat: now,
     exp: now + SESSION_MAX_AGE_SECONDS,
   };

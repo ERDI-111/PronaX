@@ -41,35 +41,30 @@ function HeaderContent() {
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
-    const checkAuth = () => {
+    let active = true;
+    const checkAuth = async () => {
       try {
-        const raw = localStorage.getItem('pronax_user');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed?.email) {
-            setCurrentUser(parsed);
-            return;
-          }
+        const res = await fetch('/api/auth/me', { cache: 'no-store' });
+        if (!res.ok) {
+          if (active) setCurrentUser(null);
+          return;
         }
-        if (typeof document !== 'undefined') {
-          const match = document.cookie.match(/pronax_verified_login=([^;]+)/);
-          if (match && match[1]) {
-            const email = decodeURIComponent(match[1]);
-            setCurrentUser({ email, fullName: email.split('@')[0] });
-            return;
-          }
+        const data = (await res.json()) as {
+          authenticated?: boolean;
+          user?: { email: string; fullName?: string; role?: string; avatarUrl?: string } | null;
+        };
+        if (active) {
+          setCurrentUser(data.authenticated && data.user ? data.user : null);
         }
-        setCurrentUser(null);
       } catch {
-        setCurrentUser(null);
+        if (active) setCurrentUser(null);
       }
     };
 
     checkAuth();
-    window.addEventListener('storage', checkAuth);
     window.addEventListener('pronax_auth_change', checkAuth);
     return () => {
-      window.removeEventListener('storage', checkAuth);
+      active = false;
       window.removeEventListener('pronax_auth_change', checkAuth);
     };
   }, []);

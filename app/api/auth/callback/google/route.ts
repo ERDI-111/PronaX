@@ -14,7 +14,6 @@ import {
   statesMatch,
 } from '@/lib/auth/google-oauth';
 import {
-  LOGIN_COOKIE,
   SESSION_COOKIE,
   SESSION_MAX_AGE_SECONDS,
   createSessionToken,
@@ -139,6 +138,17 @@ export async function GET(req: NextRequest) {
     const destination =
       user.role === 'admin' && redirectTo === DEFAULT_AFTER_LOGIN ? '/admin/dashboard' : redirectTo;
 
+    const sessionToken = await createSessionToken({
+      email: user.email,
+      role: user.role,
+      name: user.fullName,
+      provider: 'google',
+    });
+
+    if (!sessionToken) {
+      return fail('google_failed', 'Session signing secret is not configured');
+    }
+
     const html = renderBridgePage(
       {
         email: user.email,
@@ -157,28 +167,13 @@ export async function GET(req: NextRequest) {
 
     const secure = baseUrl.startsWith('https://');
 
-    response.cookies.set(LOGIN_COOKIE, user.email, {
-      httpOnly: false, // read by the header and the publish page
+    response.cookies.set(SESSION_COOKIE, sessionToken, {
+      httpOnly: true,
       secure,
       sameSite: 'lax',
       path: '/',
       maxAge: SESSION_MAX_AGE_SECONDS,
     });
-
-    const sessionToken = await createSessionToken({
-      email: user.email,
-      role: user.role,
-      name: user.fullName,
-    });
-    if (sessionToken) {
-      response.cookies.set(SESSION_COOKIE, sessionToken, {
-        httpOnly: true,
-        secure,
-        sameSite: 'lax',
-        path: '/',
-        maxAge: SESSION_MAX_AGE_SECONDS,
-      });
-    }
 
     clearPendingFlowCookie(response);
     return response;
