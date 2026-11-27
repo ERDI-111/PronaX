@@ -1,6 +1,6 @@
 import fs from 'fs';
-import path from 'path';
 import crypto from 'crypto';
+import { getDataFilePath, ensureDataDir } from '@/lib/storage/data-dir';
 
 export interface UserRecord {
   id: string;
@@ -17,20 +17,11 @@ export interface UserRecord {
   isVerified: boolean;
 }
 
-const DATA_DIR = path.join(process.cwd(), 'data');
-const USERS_FILE = path.join(DATA_DIR, 'users.json');
-
 let inMemoryUsers: Map<string, UserRecord> = new Map();
 let isInitialized = false;
 
-function ensureDataDir() {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-  } catch (err) {
-    console.error('Failed to create data directory:', err);
-  }
+function getUsersFile(): string {
+  return getDataFilePath('users.json');
 }
 
 function hashPassword(password: string, salt: string): string {
@@ -41,8 +32,9 @@ function loadUsersFromDisk() {
   if (isInitialized) return;
   ensureDataDir();
   try {
-    if (fs.existsSync(USERS_FILE)) {
-      const raw = fs.readFileSync(USERS_FILE, 'utf8');
+    const usersFile = getUsersFile();
+    if (fs.existsSync(usersFile)) {
+      const raw = fs.readFileSync(usersFile, 'utf8');
       const parsed: UserRecord[] = JSON.parse(raw);
       inMemoryUsers = new Map(parsed.map((u) => [u.email.toLowerCase().trim(), u]));
     }
@@ -58,8 +50,11 @@ function loadUsersFromDisk() {
 function saveUsersToDisk() {
   try {
     ensureDataDir();
+    const usersFile = getUsersFile();
     const array = Array.from(inMemoryUsers.values());
-    fs.writeFileSync(USERS_FILE, JSON.stringify(array, null, 2), 'utf8');
+    const tmpPath = `${usersFile}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(array, null, 2), 'utf8');
+    fs.renameSync(tmpPath, usersFile);
   } catch (err) {
     console.error('Failed to save users to disk:', err);
   }

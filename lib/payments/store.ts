@@ -1,21 +1,15 @@
 import fs from 'fs';
 import path from 'path';
+import { ensureDataDir, getDataFilePath } from '@/lib/storage/data-dir';
 import { PaymentRecord, PaymentEventRecord, ListingRenewalRecord, PropertySummary } from './types';
 import { InAppNotification } from '../notifications/types';
 
 // Disk persistence for production & local development (data/properties.json)
-const DATA_DIR = path.join(process.cwd(), 'data');
-const PROPERTIES_FILE = path.join(DATA_DIR, 'properties.json');
-const PAYMENTS_FILE = path.join(DATA_DIR, 'payments.json');
-const EVENTS_FILE = path.join(DATA_DIR, 'payment-events.json');
-const RENEWALS_FILE = path.join(DATA_DIR, 'renewals.json');
-const NOTIFICATIONS_FILE = path.join(DATA_DIR, 'notifications.json');
-
-function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-}
+function getPropertiesFile() { return getDataFilePath('properties.json'); }
+function getPaymentsFile() { return getDataFilePath('payments.json'); }
+function getEventsFile() { return getDataFilePath('payment-events.json'); }
+function getRenewalsFile() { return getDataFilePath('renewals.json'); }
+function getNotificationsFile() { return getDataFilePath('notifications.json'); }
 
 function writeJsonFile(filePath: string, data: unknown) {
   try {
@@ -41,11 +35,11 @@ function readJsonFile<T>(filePath: string, fallback: T): T {
 }
 
 function saveToDisk(data: Record<string, PropertySummary>) {
-  writeJsonFile(PROPERTIES_FILE, data);
+  writeJsonFile(getPropertiesFile(), data);
 }
 
 function loadFromDisk(): Record<string, PropertySummary> {
-  return readJsonFile<Record<string, PropertySummary>>(PROPERTIES_FILE, {});
+  return readJsonFile<Record<string, PropertySummary>>(getPropertiesFile(), {});
 }
 
 function getPropertiesMap(): Record<string, PropertySummary> {
@@ -53,35 +47,35 @@ function getPropertiesMap(): Record<string, PropertySummary> {
 }
 
 function getPaymentsMap(): Record<string, PaymentRecord> {
-  return readJsonFile<Record<string, PaymentRecord>>(PAYMENTS_FILE, {});
+  return readJsonFile<Record<string, PaymentRecord>>(getPaymentsFile(), {});
 }
 
 function savePaymentsMap(data: Record<string, PaymentRecord>) {
-  writeJsonFile(PAYMENTS_FILE, data);
+  writeJsonFile(getPaymentsFile(), data);
 }
 
 function getEventsList(): PaymentEventRecord[] {
-  return readJsonFile<PaymentEventRecord[]>(EVENTS_FILE, []);
+  return readJsonFile<PaymentEventRecord[]>(getEventsFile(), []);
 }
 
 function saveEventsList(data: PaymentEventRecord[]) {
-  writeJsonFile(EVENTS_FILE, data);
+  writeJsonFile(getEventsFile(), data);
 }
 
 function getRenewalsList(): ListingRenewalRecord[] {
-  return readJsonFile<ListingRenewalRecord[]>(RENEWALS_FILE, []);
+  return readJsonFile<ListingRenewalRecord[]>(getRenewalsFile(), []);
 }
 
 function saveRenewalsList(data: ListingRenewalRecord[]) {
-  writeJsonFile(RENEWALS_FILE, data);
+  writeJsonFile(getRenewalsFile(), data);
 }
 
 function getNotificationsList(): InAppNotification[] {
-  return readJsonFile<InAppNotification[]>(NOTIFICATIONS_FILE, []);
+  return readJsonFile<InAppNotification[]>(getNotificationsFile(), []);
 }
 
 function saveNotificationsList(data: InAppNotification[]) {
-  writeJsonFile(NOTIFICATIONS_FILE, data);
+  writeJsonFile(getNotificationsFile(), data);
 }
 
 async function getSupabaseAdmin() {

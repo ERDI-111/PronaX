@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
-import path from 'path';
 import nodemailer from 'nodemailer';
+import { ensureDataDir, getDataFilePath } from '@/lib/storage/data-dir';
 import {
   EmailPayload,
   EmailDeliveryResult,
@@ -11,10 +11,15 @@ import {
   EmailTemplateType,
 } from './types';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
-const EMAIL_LOGS_FILE = path.join(DATA_DIR, 'email-logs.json');
-const EMAIL_QUEUE_FILE = path.join(DATA_DIR, 'email-queue.json');
-const EMAIL_CONFIG_FILE = path.join(DATA_DIR, 'email-config.json');
+function getEmailLogsFile() {
+  return getDataFilePath('email-logs.json');
+}
+function getEmailQueueFile() {
+  return getDataFilePath('email-queue.json');
+}
+function getEmailConfigFile() {
+  return getDataFilePath('email-config.json');
+}
 
 const LOG_RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const MAX_LOG_ENTRIES = 500;
@@ -44,16 +49,6 @@ export interface EmailConfig {
 let inMemoryLogs: LoggedEmail[] = [];
 let inMemoryQueue: EmailQueueItem[] = [];
 const processedIdempotencyKeys = new Map<string, { timestamp: number; messageId: string }>();
-
-function ensureDataDir() {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-  } catch (err) {
-    console.error('Failed to create data directory:', err);
-  }
-}
 
 function writeJsonAtomic(filePath: string, data: unknown) {
   ensureDataDir();
@@ -143,8 +138,9 @@ function pruneLogs(logs: LoggedEmail[]): LoggedEmail[] {
 function loadConfigFromDisk(): EmailConfig {
   try {
     ensureDataDir();
-    if (fs.existsSync(EMAIL_CONFIG_FILE)) {
-      const raw = fs.readFileSync(EMAIL_CONFIG_FILE, 'utf8');
+    const configFile = getEmailConfigFile();
+    if (fs.existsSync(configFile)) {
+      const raw = fs.readFileSync(configFile, 'utf8');
       const parsed = JSON.parse(raw) as EmailConfig;
       return {
         ...parsed,
@@ -164,14 +160,15 @@ function saveConfigToDisk(config: EmailConfig) {
     smtpPass: config.smtpPass ? encryptSecret(config.smtpPass) : config.smtpPass,
     resendApiKey: config.resendApiKey ? encryptSecret(config.resendApiKey) : config.resendApiKey,
   };
-  writeJsonAtomic(EMAIL_CONFIG_FILE, toPersist);
+  writeJsonAtomic(getEmailConfigFile(), toPersist);
 }
 
 function loadLogsFromDisk(): LoggedEmail[] {
   try {
     ensureDataDir();
-    if (fs.existsSync(EMAIL_LOGS_FILE)) {
-      const raw = fs.readFileSync(EMAIL_LOGS_FILE, 'utf8');
+    const logsFile = getEmailLogsFile();
+    if (fs.existsSync(logsFile)) {
+      const raw = fs.readFileSync(logsFile, 'utf8');
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? pruneLogs(parsed) : [];
     }
@@ -184,7 +181,7 @@ function loadLogsFromDisk(): LoggedEmail[] {
 function saveLogsToDisk() {
   try {
     inMemoryLogs = pruneLogs(inMemoryLogs);
-    writeJsonAtomic(EMAIL_LOGS_FILE, inMemoryLogs);
+    writeJsonAtomic(getEmailLogsFile(), inMemoryLogs);
   } catch (err) {
     console.error('Failed to save email logs to disk:', err);
   }
@@ -193,8 +190,9 @@ function saveLogsToDisk() {
 function loadQueueFromDisk(): EmailQueueItem[] {
   try {
     ensureDataDir();
-    if (fs.existsSync(EMAIL_QUEUE_FILE)) {
-      const raw = fs.readFileSync(EMAIL_QUEUE_FILE, 'utf8');
+    const queueFile = getEmailQueueFile();
+    if (fs.existsSync(queueFile)) {
+      const raw = fs.readFileSync(queueFile, 'utf8');
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed : [];
     }
@@ -206,7 +204,7 @@ function loadQueueFromDisk(): EmailQueueItem[] {
 
 function saveQueueToDisk() {
   try {
-    writeJsonAtomic(EMAIL_QUEUE_FILE, inMemoryQueue.slice(0, 200));
+    writeJsonAtomic(getEmailQueueFile(), inMemoryQueue.slice(0, 200));
   } catch (err) {
     console.error('Failed to save email queue to disk:', err);
   }
