@@ -179,6 +179,24 @@ export class UserStore {
     return testHash === user.passwordHash;
   }
 
+  static updatePassword(email: string, newPassword: string): { success: boolean; error?: string } {
+    loadUsersFromDisk();
+    if (!email || !newPassword || newPassword.length < 8) {
+      return { success: false, error: 'Fjalëkalimi duhet të ketë të paktën 8 karaktere.' };
+    }
+    const normalizedEmail = email.toLowerCase().trim();
+    const existing = inMemoryUsers.get(normalizedEmail);
+    if (!existing) {
+      return { success: false, error: 'Përdoruesi nuk u gjet në depon lokale.' };
+    }
+    const salt = crypto.randomBytes(16).toString('hex');
+    existing.salt = salt;
+    existing.passwordHash = hashPassword(newPassword, salt);
+    existing.isVerified = true;
+    saveUsersToDisk();
+    return { success: true };
+  }
+
   static upsertOAuthUser(params: {
     email: string;
     fullName: string;

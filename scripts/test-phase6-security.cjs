@@ -647,6 +647,46 @@ async function runTests() {
       '10.3 Sealed OTP decrements attempts, verifies across isolated state, and blocks reuse after consumption'
     );
 
+    // Password reset APIs & UI integration checks
+    const forgotRouteSrc = fs.readFileSync(path.join(ROOT, 'app/api/auth/forgot-password/route.ts'), 'utf8');
+    const resetRouteSrc = fs.readFileSync(path.join(ROOT, 'app/api/auth/reset-password/route.ts'), 'utf8');
+    const forgotPageSrc = fs.readFileSync(path.join(ROOT, 'app/fjalekalimi-harruar/page.tsx'), 'utf8');
+    const verifyRouteSrc = fs.readFileSync(path.join(ROOT, 'app/api/auth/verify-code/route.ts'), 'utf8');
+
+    assert(
+      forgotRouteSrc.includes("'password_reset'") &&
+      resetRouteSrc.includes("'password_reset'") &&
+      verifyRouteSrc.includes("purpose !== 'login'") &&
+      forgotPageSrc.includes('/api/auth/forgot-password') &&
+      forgotPageSrc.includes('/api/auth/reset-password') &&
+      !forgotPageSrc.includes('setTimeout(() => { setLoading(false); setSent(true); }'),
+      '10.4 Real forgot/reset password APIs enforce password_reset OTP scope and login verify-code enforces login scope'
+    );
+
+    const backupUsersForReset = fs.existsSync(usersFile) ? fs.readFileSync(usersFile) : null;
+    try {
+      const { UserStore: ResetUserStore } = require(path.join(ROOT, 'lib/auth/user-store.ts'));
+      const resetEmail = `reset.${Date.now()}@pronax.test`;
+      ResetUserStore.createUser({
+        email: resetEmail,
+        password: 'OldPassword123!',
+        fullName: 'Reset Tester',
+        phone: '+38344111222',
+      });
+      const shortReject = ResetUserStore.updatePassword(resetEmail, 'short');
+      const updated = ResetUserStore.updatePassword(resetEmail, 'NewSecurePass456!');
+      assert(
+        !shortReject.success &&
+        updated.success &&
+        !ResetUserStore.verifyPassword(resetEmail, 'OldPassword123!') &&
+        ResetUserStore.verifyPassword(resetEmail, 'NewSecurePass456!'),
+        '10.5 UserStore.updatePassword enforces >= 8 chars, rotates salt/hash, and invalidates previous password'
+      );
+    } finally {
+      if (backupUsersForReset) fs.writeFileSync(usersFile, backupUsersForReset);
+      else fs.rmSync(usersFile, { force: true });
+    }
+
   } finally {
     if (prevAuthSecret !== undefined) process.env.AUTH_SECRET = prevAuthSecret;
     else delete process.env.AUTH_SECRET;

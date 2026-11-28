@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { OTP_CHALLENGE_COOKIE, VerificationService } from '@/lib/auth/verification';
 import { UserStore } from '@/lib/auth/user-store';
+import { getOtpChallengeCookieOptions } from '@/lib/auth/supabase-admin';
 import {
   SESSION_COOKIE,
   SESSION_MAX_AGE_SECONDS,
@@ -16,8 +17,14 @@ export async function POST(req: NextRequest) {
       purpose?: 'registration' | 'login' | 'password_reset' | 'email_verify';
     };
     const { email, code, password } = body;
-    const allowedPurposes = ['registration', 'login', 'password_reset', 'email_verify'] as const;
-    const purpose = allowedPurposes.includes(body.purpose as any) ? body.purpose! : 'login';
+    const purpose = body.purpose || 'login';
+
+    if (purpose !== 'login') {
+      return NextResponse.json(
+        { error: 'Ky endpoint vlen vetëm për verifikimin e hyrjes (login).' },
+        { status: 400 }
+      );
+    }
 
     if (!email || typeof email !== 'string' || !email.includes('@')) {
       return NextResponse.json(
@@ -67,21 +74,9 @@ export async function POST(req: NextRequest) {
         { status: statusCode }
       );
       if (result.updatedChallengeToken) {
-        errResp.cookies.set(OTP_CHALLENGE_COOKIE, result.updatedChallengeToken, {
-          path: '/api/auth',
-          httpOnly: true,
-          secure: isSecure,
-          sameSite: 'lax',
-          maxAge: 300,
-        });
+        errResp.cookies.set(OTP_CHALLENGE_COOKIE, result.updatedChallengeToken, getOtpChallengeCookieOptions(req, 300));
       } else if (result.clearChallenge) {
-        errResp.cookies.set(OTP_CHALLENGE_COOKIE, '', {
-          path: '/api/auth',
-          httpOnly: true,
-          secure: isSecure,
-          sameSite: 'lax',
-          maxAge: 0,
-        });
+        errResp.cookies.set(OTP_CHALLENGE_COOKIE, '', getOtpChallengeCookieOptions(req, 0));
       }
       return errResp;
     }
@@ -182,13 +177,7 @@ export async function POST(req: NextRequest) {
     });
 
     // Clear consumed OTP challenge cookie
-    response.cookies.set(OTP_CHALLENGE_COOKIE, '', {
-      path: '/api/auth',
-      httpOnly: true,
-      secure: isSecure,
-      sameSite: 'lax',
-      maxAge: 0,
-    });
+    response.cookies.set(OTP_CHALLENGE_COOKIE, '', getOtpChallengeCookieOptions(req, 0));
 
     if (sessionToken) {
       response.cookies.set(SESSION_COOKIE, sessionToken, {
