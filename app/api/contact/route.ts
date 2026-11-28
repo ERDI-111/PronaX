@@ -3,13 +3,13 @@ import { SecuritySanitizer } from '@/lib/security/sanitize';
 import { RateLimiter } from '@/lib/security/rate-limiter';
 import { MessageStore } from '@/lib/messages/store';
 import { EmailService } from '@/lib/email/service';
+import { EmailTransporter } from '@/lib/email/transporter';
 import { AdminNotificationAgent } from '@/lib/ai/agents/admin-notification';
-
-const ADMIN_EMAIL = 'pronaxestate@outlook.com';
 
 export async function POST(req: NextRequest) {
   try {
     const clientIp = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '127.0.0.1';
+    const adminEmail = EmailTransporter.getConfig().adminEmail || 'pronaxestate@outlook.com';
 
     // Rate Limiting Protection (Max 10 messages per minute per IP)
     const rateCheck = RateLimiter.check(`contact:${clientIp}`, 10, 60000);
@@ -30,16 +30,29 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const cleanName = SecuritySanitizer.sanitizeString(name);
-    const cleanEmail = SecuritySanitizer.sanitizeString(email);
-    const cleanPhone = phone ? SecuritySanitizer.sanitizeString(phone) : '';
-    const cleanSubject = subject ? SecuritySanitizer.sanitizeString(subject) : (propertyTitle ? `Pyetje për pronën: ${propertyTitle}` : 'Mesazh i ri nga forma e kontaktit');
-    const cleanMessage = SecuritySanitizer.sanitizeString(message);
-    const cleanPropertyId = propertyId ? SecuritySanitizer.sanitizeString(propertyId) : undefined;
-    const cleanPropertyTitle = propertyTitle ? SecuritySanitizer.sanitizeString(propertyTitle) : undefined;
-    const targetRecipient = recipientEmail ? SecuritySanitizer.sanitizeString(recipientEmail) : ADMIN_EMAIL;
+    const cleanName = SecuritySanitizer.cleanPropertyText(String(name), 120);
+    const cleanEmail = String(email).trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return NextResponse.json(
+        { error: 'Ju lutem shënoni një adresë të vlefshme email-i.' },
+        { status: 400 }
+      );
+    }
 
-    // 1. Store message in Database / MessageStore
+    const cleanPhone = phone ? SecuritySanitizer.cleanPropertyText(String(phone), 40) : '';
+    const cleanPropertyId = propertyId ? SecuritySanitizer.cleanPropertyText(String(propertyId), 80) : undefined;
+    const cleanPropertyTitle = propertyTitle ? SecuritySanitizer.cleanPropertyText(String(propertyTitle), 200) : undefined;
+    const cleanSubject = subject
+      ? SecuritySanitizer.cleanPropertyText(String(subject), 200)
+      : cleanPropertyTitle
+      ? `Pyetje për pronën: ${cleanPropertyTitle}`
+      : 'Mesazh i ri nga forma e kontaktit';
+    const cleanMessage = SecuritySanitizer.cleanPropertyText(String(message), 4000);
+    const targetRecipient = recipientEmail
+      ? String(recipientEmail).trim().toLowerCase()
+      : adminEmail;
+
+    // 1. Store message in Database / MessageStore (always persists locally even if email fails)
     const savedRecord = await MessageStore.addMessage({
       name: cleanName,
       email: cleanEmail,
@@ -53,7 +66,7 @@ export async function POST(req: NextRequest) {
 
     // 2. Delegate to Agent 10 (Email Management & Admin Notification Agent)
     try {
-      await AdminNotificationAgent.notifyContactFormSubmitted({
+      const adminDelivery = await AdminNotificationAgent.notifyContactFormSubmitted({
         name: cleanName,
         email: cleanEmail,
         phone: cleanPhone,
@@ -63,8 +76,19 @@ export async function POST(req: NextRequest) {
         propertyTitle: cleanPropertyTitle,
       });
 
+      const status = adminDelivery.success
+        ? adminDelivery.simulated
+          ? 'simulated'
+          : 'accepted'
+        : 'failed';
+      await MessageStore.updateDeliveryStatus(savedRecord.id, status);
+
+      if (!adminDelivery.success) {
+        console.warn('[Agent 10] Admin contact email delivery failed:', adminDelivery.error);
+      }
+
       // If this is an inquiry for a property owner different from admin, also send to owner
-      if (targetRecipient && targetRecipient !== ADMIN_EMAIL) {
+      if (targetRecipient && targetRecipient !== adminEmail.toLowerCase()) {
         await EmailService.sendNewMessageEmail({
           to: targetRecipient,
           propertyTitle: cleanPropertyTitle || 'Prona juaj në PronaX',
@@ -73,6 +97,7 @@ export async function POST(req: NextRequest) {
         });
       }
     } catch (emailErr) {
+      await MessageStore.updateDeliveryStatus(savedRecord.id, 'failed');
       console.warn('[Agent 10] Email delivery warning:', emailErr);
     }
 

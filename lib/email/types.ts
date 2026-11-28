@@ -36,6 +36,7 @@ export interface EmailPayload {
   subject: string;
   html: string;
   templateType: EmailTemplateType;
+  replyTo?: string;
   priority?: EmailPriority;
   idempotencyKey?: string;
   metadata?: Record<string, any>;
@@ -46,6 +47,7 @@ export interface EmailDeliveryResult {
   messageId?: string;
   provider?: EmailProviderType;
   simulated: boolean;
+  sandboxLimited?: boolean;
   error?: string;
   timestamp: string;
 }

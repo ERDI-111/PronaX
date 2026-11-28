@@ -28,6 +28,15 @@ function hashPassword(password: string, salt: string): string {
   return crypto.pbkdf2Sync(password, salt, 10000, 64, 'sha512').toString('hex');
 }
 
+function getBootstrapAdminEmails(): string[] {
+  if (process.env.ALLOW_ADMIN_BOOTSTRAP !== 'true') return [];
+  const raw = process.env.BOOTSTRAP_ADMIN_EMAIL || '';
+  return raw
+    .split(',')
+    .map((entry) => entry.toLowerCase().trim())
+    .filter((entry) => Boolean(entry && entry.includes('@')));
+}
+
 function loadUsersFromDisk() {
   if (isInitialized) return;
   ensureDataDir();
@@ -43,30 +52,38 @@ function loadUsersFromDisk() {
   }
 
   // Controlled one-time/container bootstrap ONLY when explicitly opted-in via environment variables.
-  // Requires ALLOW_ADMIN_BOOTSTRAP=true, valid BOOTSTRAP_ADMIN_EMAIL, and >= 12 char BOOTSTRAP_ADMIN_PASSWORD.
+  // Supports comma-separated BOOTSTRAP_ADMIN_EMAIL values; password login bootstrap requires >= 12 char BOOTSTRAP_ADMIN_PASSWORD.
   if (process.env.ALLOW_ADMIN_BOOTSTRAP === 'true') {
-    const adminEmail = (process.env.BOOTSTRAP_ADMIN_EMAIL || '').toLowerCase().trim();
+    const adminEmails = getBootstrapAdminEmails();
     const adminPass = process.env.BOOTSTRAP_ADMIN_PASSWORD || '';
     const adminName = (process.env.BOOTSTRAP_ADMIN_NAME || 'Administrator PronaX').trim();
 
-    if (adminEmail && adminEmail.includes('@') && adminPass.length >= 12) {
-      const existing = inMemoryUsers.get(adminEmail);
-      if (!existing || existing.role !== 'admin') {
-        const salt = crypto.randomBytes(16).toString('hex');
-        const passwordHash = hashPassword(adminPass, salt);
-        inMemoryUsers.set(adminEmail, {
-          id: existing?.id || `usr_admin_${Date.now().toString().slice(-6)}`,
-          email: adminEmail,
-          fullName: existing?.fullName || adminName,
-          phone: existing?.phone || '',
-          role: 'admin',
-          passwordHash,
-          salt,
-          createdAt: existing?.createdAt || new Date().toISOString(),
-          isVerified: true,
-        });
-        saveUsersToDisk();
+    if (adminPass && adminPass.length < 12) {
+      console.warn('[auth] BOOTSTRAP_ADMIN_PASSWORD must be at least 12 characters; skipping password bootstrap.');
+    }
+
+    if (adminEmails.length > 0 && adminPass.length >= 12) {
+      let changed = false;
+      for (const adminEmail of adminEmails) {
+        const existing = inMemoryUsers.get(adminEmail);
+        if (!existing || existing.role !== 'admin') {
+          const salt = crypto.randomBytes(16).toString('hex');
+          const passwordHash = hashPassword(adminPass, salt);
+          inMemoryUsers.set(adminEmail, {
+            id: existing?.id || `usr_admin_${Date.now().toString().slice(-6)}`,
+            email: adminEmail,
+            fullName: existing?.fullName || adminName,
+            phone: existing?.phone || '',
+            role: 'admin',
+            passwordHash,
+            salt,
+            createdAt: existing?.createdAt || new Date().toISOString(),
+            isVerified: true,
+          });
+          changed = true;
+        }
       }
+      if (changed) saveUsersToDisk();
     }
   }
 
@@ -166,10 +183,14 @@ export class UserStore {
     loadUsersFromDisk();
     const normalizedEmail = params.email.toLowerCase().trim();
     const existing = inMemoryUsers.get(normalizedEmail);
+    const shouldBootstrapAdmin = getBootstrapAdminEmails().includes(normalizedEmail);
 
     if (existing) {
       existing.isVerified = true;
       if (!existing.fullName && params.fullName) existing.fullName = params.fullName;
+      if (shouldBootstrapAdmin && existing.role !== 'admin') {
+        existing.role = 'admin';
+      }
       saveUsersToDisk();
       return existing;
     }
@@ -183,7 +204,7 @@ export class UserStore {
       email: normalizedEmail,
       fullName: params.fullName || normalizedEmail.split('@')[0],
       phone: '',
-      role: 'user',
+      role: shouldBootstrapAdmin ? 'admin' : 'user',
       passwordHash,
       salt,
       createdAt: new Date().toISOString(),

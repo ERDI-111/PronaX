@@ -512,6 +512,82 @@ async function runTests() {
       '8.4 Raster PNG OG/PWA icons exist and manifest.json reflects current plans'
     );
 
+    // -----------------------------------------------------------------------
+    // 9. Resend Sender Resolution, Contact Message Store & Admin Bootstrap
+    // -----------------------------------------------------------------------
+    console.log('\n[9] Resend sender fallback, contact store & controlled admin bootstrap');
+    const { EmailTransporter } = require(path.join(ROOT, 'lib/email/transporter.ts'));
+    assert(
+      EmailTransporter.resolveResendSender('pronaxestate@outlook.com').includes('onboarding@resend.dev') &&
+      EmailTransporter.resolveResendSender('user@gmail.com').includes('onboarding@resend.dev') &&
+      EmailTransporter.resolveResendSender('info@pronax-ks.com') === 'PronaX Kosovë <info@pronax-ks.com>',
+      '9.1 Resend sender safely falls back from unverified webmail to onboarding@resend.dev while keeping verified domains'
+    );
+
+    const messagesApiSrc = fs.readFileSync(path.join(ROOT, 'app/api/messages/route.ts'), 'utf8');
+    const adminMessagesApiSrc = fs.readFileSync(path.join(ROOT, 'app/api/admin/messages/route.ts'), 'utf8');
+    assert(
+      messagesApiSrc.includes('requireUser(req)') && adminMessagesApiSrc.includes('requireAdmin(req)'),
+      '9.2 /api/messages enforces requireUser and /api/admin/messages enforces requireAdmin'
+    );
+
+    const messagesFile = path.join(DATA_DIR, 'messages.json');
+    const usersFile = path.join(DATA_DIR, 'users.json');
+    const backupMsgs = fs.existsSync(messagesFile) ? fs.readFileSync(messagesFile) : null;
+    const backupUsers = fs.existsSync(usersFile) ? fs.readFileSync(usersFile) : null;
+    const prevAllowBoot = process.env.ALLOW_ADMIN_BOOTSTRAP;
+    const prevBootEmail = process.env.BOOTSTRAP_ADMIN_EMAIL;
+
+    try {
+      const { MessageStore } = require(path.join(ROOT, 'lib/messages/store.ts'));
+      const savedMsg = await MessageStore.addMessage({
+        name: 'Test Vizitor',
+        email: 'vizitor@pronax.test',
+        subject: 'Pyetje testuese',
+        message: 'Mesazh testi për persistencën.',
+      });
+      await MessageStore.updateDeliveryStatus(savedMsg.id, 'accepted');
+      await MessageStore.markAsRead(savedMsg.id);
+      const allMsgs = await MessageStore.getMessages();
+      const loadedMsg = allMsgs.find((m) => m.id === savedMsg.id);
+      assert(
+        Boolean(loadedMsg) && loadedMsg.email_delivery_status === 'accepted' && loadedMsg.is_read === true,
+        '9.3 Contact messages persist to disk with delivery status and read state'
+      );
+
+      const { UserStore } = require(path.join(ROOT, 'lib/auth/user-store.ts'));
+      delete process.env.ALLOW_ADMIN_BOOTSTRAP;
+      delete process.env.BOOTSTRAP_ADMIN_EMAIL;
+      const regularOAuth = UserStore.upsertOAuthUser({
+        email: `regular.oauth.${Date.now()}@pronax.test`,
+        fullName: 'Regular OAuth',
+        provider: 'google',
+      });
+      assert(regularOAuth.role === 'user', '9.4 OAuth user stays regular user when ALLOW_ADMIN_BOOTSTRAP is off');
+
+      process.env.ALLOW_ADMIN_BOOTSTRAP = 'true';
+      const bootTestEmail = `admin.oauth.${Date.now()}@pronax.test`;
+      process.env.BOOTSTRAP_ADMIN_EMAIL = `other@pronax.test, ${bootTestEmail}`;
+      const promotedOAuth = UserStore.upsertOAuthUser({
+        email: bootTestEmail,
+        fullName: 'Boot Admin OAuth',
+        provider: 'google',
+      });
+      assert(
+        promotedOAuth.role === 'admin',
+        '9.5 Comma-separated BOOTSTRAP_ADMIN_EMAIL promotes matching OAuth user when ALLOW_ADMIN_BOOTSTRAP=true'
+      );
+    } finally {
+      if (prevAllowBoot !== undefined) process.env.ALLOW_ADMIN_BOOTSTRAP = prevAllowBoot;
+      else delete process.env.ALLOW_ADMIN_BOOTSTRAP;
+      if (prevBootEmail !== undefined) process.env.BOOTSTRAP_ADMIN_EMAIL = prevBootEmail;
+      else delete process.env.BOOTSTRAP_ADMIN_EMAIL;
+      if (backupMsgs) fs.writeFileSync(messagesFile, backupMsgs);
+      else fs.rmSync(messagesFile, { force: true });
+      if (backupUsers) fs.writeFileSync(usersFile, backupUsers);
+      else fs.rmSync(usersFile, { force: true });
+    }
+
   } finally {
     if (prevAuthSecret !== undefined) process.env.AUTH_SECRET = prevAuthSecret;
     else delete process.env.AUTH_SECRET;

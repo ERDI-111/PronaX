@@ -17,6 +17,7 @@ export interface OtpRequestResult {
   waitSeconds?: number;
   deliveryResult?: EmailDeliveryResult;
   error?: string;
+  errorCode?: 'email_sandbox_mode' | 'email_not_configured' | 'delivery_failed';
 }
 
 export interface OtpVerifyResult {
@@ -100,15 +101,31 @@ export class AuthVerificationAgent {
     }
 
     const isSq = lang === 'sq';
+    const errorCode = !deliveryResult.success
+      ? deliveryResult.sandboxLimited
+        ? ('email_sandbox_mode' as const)
+        : ('delivery_failed' as const)
+      : deliveryResult.simulated
+      ? ('email_not_configured' as const)
+      : undefined;
+
+    const failureMessage = deliveryResult.sandboxLimited
+      ? isSq
+        ? 'Kodet me email ende nuk mund të dërgohen në adresa të jashtme (serveri i email-it është në modalitet testimi). Ju lutem përdorni "Vazhdo me Google" më lart.'
+        : 'Email codes cannot be sent to external addresses yet (email service is in testing mode). Please use "Continue with Google" above.'
+      : isSq
+      ? 'Dështoi dërgimi i email-it të verifikimit. Ju lutem provoni "Vazhdo me Google" ose provoni sërish.'
+      : 'Failed to send verification email. Please use "Continue with Google" or try again.';
+
     return {
       success: deliveryResult.success,
       message: deliveryResult.success
         ? (isSq
             ? `Kodi me 6 shifra u dërgua me sukses në ${normalizedEmail}. Vlen për 5 minuta.`
             : `A 6-digit code has been sent to ${normalizedEmail}. Valid for 5 minutes.`)
-        : (isSq
-            ? 'Dështoi dërgimi i email-it të verifikimit. Ju lutem provoni sërish.'
-            : 'Failed to send verification email. Please try again.'),
+        : failureMessage,
+      error: deliveryResult.success ? undefined : failureMessage,
+      errorCode,
       deliveryResult,
       challengeId: codeResult.challengeId,
     };

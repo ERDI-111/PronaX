@@ -115,7 +115,7 @@ function RegisterContent() {
             <p className="text-xs text-slate-500 mb-6 leading-relaxed">
               {role === 'agjenci'
                 ? 'Kërkesa juaj për regjistrim si agjenci u dërgua me sukses. Ekipi i PronaX do të verifikojë licencën tuaj ARBK dhe do t\'ju njoftojë brenda 24–48 orëve.'
-                : 'Llogaria juaj u krijua me sukses. Kontrolloni emailin tuaj për konfirmim dhe pastaj kyçuni.'}
+                : 'Llogaria juaj u krijua me sukses. Tani mund të kyçeni në PronaX.'}
             </p>
             <Link
               href="/kycu"

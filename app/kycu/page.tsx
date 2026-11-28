@@ -46,6 +46,7 @@ function LoginForm() {
   const [errorMessage, setErrorMessage] = useState(
     () => getGoogleAuthErrorMessage(searchParams.get('error')) || ''
   );
+  const [suggestGoogle, setSuggestGoogle] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
   const [remainingAttempts, setRemainingAttempts] = useState<number | null>(null);
 
@@ -104,6 +105,7 @@ function LoginForm() {
     if (loading) return;
     setLoading(true);
     setErrorMessage('');
+    setSuggestGoogle(false);
     setSuccessMessage('');
 
     try {
@@ -117,6 +119,16 @@ function LoginForm() {
 
       if (!res.ok) {
         setErrorMessage(data.error || 'Dështoi dërgimi i kodit. Ju lutem provoni përsëri.');
+        setSuggestGoogle(data.errorCode === 'email_sandbox_mode' || data.errorCode === 'delivery_failed');
+        setLoading(false);
+        return;
+      }
+
+      if (data.isSimulated) {
+        setErrorMessage(
+          'Shërbimi i email-it nuk është konfiguruar ende në server. Ju lutem kyçuni me butonin "Vazhdo me Google" më lart.'
+        );
+        setSuggestGoogle(true);
         setLoading(false);
         return;
       }
@@ -126,10 +138,6 @@ function LoginForm() {
       setCooldown(data.cooldownSeconds || 60);
       setExpirySeconds(300); // 5 minutes
       setRemainingAttempts(5);
-
-      if (data.isSimulated) {
-        setErrorMessage('Shërbimi i email-it nuk është konfiguruar në server. Ju lutem kontaktoni administratorin.');
-      }
     } catch {
       setErrorMessage('Ndodhi një gabim gjatë lidhjes. Ju lutem provoni përsëri.');
     } finally {
@@ -352,7 +360,18 @@ function LoginForm() {
                 className="mb-5 p-3 rounded-xl bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-400 text-xs flex items-start gap-2"
               >
                 <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{errorMessage}</span>
+                <div className="space-y-1.5">
+                  <p>{errorMessage}</p>
+                  {suggestGoogle && (
+                    <a
+                      href={`/api/auth/google?redirectTo=${encodeURIComponent(redirectTo)}`}
+                      className="inline-flex items-center gap-1 font-bold underline text-emerald-700 dark:text-emerald-400"
+                    >
+                      <span>Vazhdo me Google tani</span>
+                      <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
               </div>
             )}
           

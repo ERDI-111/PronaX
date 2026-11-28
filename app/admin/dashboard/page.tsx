@@ -1,17 +1,34 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import {
   LayoutDashboard, Building2, Users, ShieldCheck, CreditCard,
   TrendingUp, Clock, AlertTriangle, CheckCircle2, XCircle,
   Eye, BarChart3, ArrowRight, Settings, Activity,
-  Euro, Flag, Database, RefreshCw, Mail, Send, Inbox, RotateCw, Key, Save
+  Euro, Flag, Database, RefreshCw, Mail, Send, Inbox, RotateCw, Key, Save, MessageSquare
 } from 'lucide-react';
 
-type AdminTab = 'overview' | 'pronat' | 'perdoruesit' | 'agjencite' | 'pagesat' | 'emailet';
+type AdminTab = 'overview' | 'pronat' | 'perdoruesit' | 'agjencite' | 'pagesat' | 'mesazhet' | 'emailet';
+
+const VALID_ADMIN_TABS: AdminTab[] = ['overview', 'pronat', 'perdoruesit', 'agjencite', 'pagesat', 'mesazhet', 'emailet'];
+
+interface ContactMessageItem {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  subject?: string;
+  message: string;
+  property_id?: string;
+  property_title?: string;
+  email_delivery_status?: 'accepted' | 'simulated' | 'failed';
+  is_read: boolean;
+  created_at: string;
+}
 
 interface DashboardStats {
   totalProperties: number;
@@ -75,8 +92,14 @@ const EMPTY_STATS: DashboardStats = {
   pendingAgencies: 0, totalRevenue: 0, thisMonthRevenue: 0, totalTransactions: 0,
 };
 
-export default function AdminDashboardPage() {
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+function AdminDashboardContent() {
+  const searchParams = useSearchParams();
+  const initialTabParam = searchParams.get('tab') as AdminTab | null;
+  const [activeTab, setActiveTab] = useState<AdminTab>(
+    initialTabParam && VALID_ADMIN_TABS.includes(initialTabParam) ? initialTabParam : 'overview'
+  );
+  const [contactMessages, setContactMessages] = useState<ContactMessageItem[]>([]);
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const [propertyActions, setPropertyActions] = useState<Record<string, 'approved' | 'rejected' | null>>({});
   const [agencyActions, setAgencyActions] = useState<Record<string, 'approved' | 'rejected' | null>>({});
   const [userActions, setUserActions] = useState<Record<string, 'aktiv' | 'pezulluar'>>({});
@@ -272,9 +295,39 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const fetchMessagesData = async () => {
+    try {
+      const res = await fetch('/api/admin/messages');
+      if (res.ok) {
+        const data = await res.json();
+        setContactMessages(Array.isArray(data.messages) ? data.messages : []);
+        setUnreadMessagesCount(typeof data.unreadCount === 'number' ? data.unreadCount : 0);
+      }
+    } catch (err) {
+      console.error('Failed to load contact messages:', err);
+    }
+  };
+
+  const handleMarkMessageRead = async (id: string) => {
+    try {
+      const res = await fetch('/api/admin/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (res.ok) {
+        setContactMessages((prev) => prev.map((m) => (m.id === id ? { ...m, is_read: true } : m)));
+        setUnreadMessagesCount((prev) => Math.max(0, prev - 1));
+      }
+    } catch (err) {
+      console.error('Failed to mark message read:', err);
+    }
+  };
+
   useEffect(() => {
     fetchDashboardData();
     fetchEmailData();
+    fetchMessagesData();
   }, []);
 
   const tabs = [
@@ -283,6 +336,7 @@ export default function AdminDashboardPage() {
     { id: 'perdoruesit' as AdminTab, label: 'Përdoruesit', icon: Users },
     { id: 'agjencite' as AdminTab, label: 'Agjencitë', icon: ShieldCheck, badge: pendingAgencies.length },
     { id: 'pagesat' as AdminTab, label: 'Transaksionet', icon: CreditCard },
+    { id: 'mesazhet' as AdminTab, label: 'Mesazhet (Kontakti)', icon: MessageSquare, badge: unreadMessagesCount || undefined },
     { id: 'emailet' as AdminTab, label: 'Menaxhimi i Email-eve', icon: Mail, badge: emailData?.stats?.failed ? emailData.stats.failed : undefined },
   ];
 
@@ -822,6 +876,114 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
+        {/* =============================== CONTACT MESSAGES INBOX =============================== */}
+        {!loading && activeTab === 'mesazhet' && (
+          <div className="space-y-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Mesazhet nga Kontakti &amp; Pyetjet
+                  <span className="ml-2 text-sm text-emerald-600 font-black">({contactMessages.length})</span>
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Të gjitha kërkesat e dërguara nga vizitorët në <code>/kontakti</code> ruhen këtu automatikisht, edhe nëse email-i dështon.
+                </p>
+              </div>
+              <button
+                onClick={fetchMessagesData}
+                className="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                <span>Rifresko</span>
+              </button>
+            </div>
+
+            {contactMessages.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
+                <MessageSquare className="w-10 h-10 text-slate-300 mx-auto mb-3" />
+                <p className="font-bold text-slate-700">Asnjë mesazh kontakti ende</p>
+                <p className="text-xs text-slate-400 mt-1">
+                  Kur vizitorët plotësojnë formularin te Kontakti &amp; Ndihma, mesazhet do të shfaqen këtu.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {contactMessages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={`bg-white rounded-2xl border p-5 shadow-xs transition-all ${
+                      msg.is_read ? 'border-slate-200' : 'border-emerald-300 bg-emerald-50/20'
+                    }`}
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-3">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
+                          {!msg.is_read && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">
+                              I RI
+                            </span>
+                          )}
+                          <span className="font-bold text-slate-900 text-sm">{msg.name}</span>
+                          <a href={`mailto:${msg.email}`} className="text-xs font-semibold text-emerald-700 hover:underline">
+                            {msg.email}
+                          </a>
+                          {msg.phone && (
+                            <span className="text-xs text-slate-500">· {msg.phone}</span>
+                          )}
+                        </div>
+                        <h3 className="text-xs font-bold text-slate-700">
+                          {msg.subject || 'Pa subjekt'}
+                          {msg.property_title ? ` — ${msg.property_title}` : ''}
+                        </h3>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                          msg.email_delivery_status === 'accepted'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : msg.email_delivery_status === 'failed'
+                            ? 'bg-rose-100 text-rose-800'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}>
+                          {msg.email_delivery_status === 'accepted'
+                            ? '✓ Email u dërgua'
+                            : msg.email_delivery_status === 'failed'
+                            ? '✗ Email dështoi'
+                            : 'ℹ Vetëm në sistem'}
+                        </span>
+                        <span className="text-[11px] text-slate-400">
+                          {new Date(msg.created_at).toLocaleString('sq-AL')}
+                        </span>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-slate-700 bg-slate-50 border border-slate-100 rounded-xl p-3.5 whitespace-pre-wrap leading-relaxed mb-3">
+                      {msg.message}
+                    </p>
+
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={`mailto:${msg.email}?subject=${encodeURIComponent(`Re: ${msg.subject || 'PronaX Kontakt'}`)}`}
+                        className="px-3.5 py-1.5 bg-[#0B192C] hover:bg-slate-800 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        <span>Përgjigju me Email</span>
+                      </a>
+                      {!msg.is_read && (
+                        <button
+                          onClick={() => handleMarkMessageRead(msg.id)}
+                          className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold"
+                        >
+                          Shëno si të lexuar
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* =============================== EMAIL MANAGEMENT (AGENTS 9 & 10) =============================== */}
         {!loading && activeTab === 'emailet' && (
           <div className="space-y-6">
@@ -897,11 +1059,17 @@ export default function AdminDashboardPage() {
                 </div>
                 <div>
                   <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
-                    emailData?.activeProvider === 'smtp'
+                    emailData?.activeProvider && emailData.activeProvider !== 'simulated'
                       ? 'bg-emerald-100 text-emerald-800'
                       : 'bg-amber-100 text-amber-800'
                   }`}>
-                    {emailData?.activeProvider === 'smtp' ? '✅ Outlook SMTP Aktiv' : '⚠️ Mënyra Simulim (Mungon Fjalëkalimi)'}
+                    {emailData?.activeProvider === 'smtp'
+                      ? '✅ Outlook SMTP Aktiv'
+                      : emailData?.activeProvider === 'resend'
+                      ? '✅ Resend API Aktiv'
+                      : emailData?.activeProvider === 'microsoft_graph'
+                      ? '✅ Microsoft Graph Aktiv'
+                      : '⚠️ Mënyra Simulim (Pa Ofrues Email)'}
                   </span>
                 </div>
               </div>
@@ -1155,5 +1323,19 @@ export default function AdminDashboardPage() {
 
       <Footer />
     </div>
+  );
+}
+
+export default function AdminDashboardPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-slate-50">
+          <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <AdminDashboardContent />
+    </Suspense>
   );
 }

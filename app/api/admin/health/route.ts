@@ -4,6 +4,7 @@ import { PronaXTestSuite } from '@/lib/testing/suite';
 import { PaymentAdapterFactory } from '@/lib/payments/factory';
 import { requireAdmin } from '@/lib/auth/guards';
 import { ensureDataDir } from '@/lib/storage/data-dir';
+import { EmailTransporter } from '@/lib/email/transporter';
 
 function isConfiguredEnv(name: string): boolean {
   const val = (process.env[name] || '').trim();
@@ -64,7 +65,10 @@ export async function GET(req: NextRequest) {
         },
         emailService: {
           status: 'operational',
-          mode: Boolean(process.env.RESEND_API_KEY) ? 'resend_live' : 'simulation_preview_mode',
+          mode: (() => {
+            const p = EmailTransporter.getActiveProvider();
+            return p === 'simulated' ? 'simulation_preview_mode' : `${p}_live`;
+          })(),
           templatesCount: 12,
         },
         securityLayer: {

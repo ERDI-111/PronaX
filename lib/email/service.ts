@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { EmailPayload, EmailDeliveryResult, LoggedEmail } from './types';
 import { EmailTemplateRenderer } from './templates';
 import { EmailTransporter } from './transporter';
@@ -5,6 +6,10 @@ import { EmailTransporter } from './transporter';
 export class EmailService {
   public static readonly SENDER = EmailTransporter.DEFAULT_SENDER;
   public static readonly ADMIN_EMAIL = EmailTransporter.ADMIN_EMAIL;
+
+  private static getAdminEmail(): string {
+    return EmailTransporter.getConfig().adminEmail || this.ADMIN_EMAIL;
+  }
 
   /**
    * Sends an email via the active transporter (Microsoft Graph, SMTP, Resend, or Simulation).
@@ -59,13 +64,19 @@ export class EmailService {
       ...data,
       timestamp: new Date().toLocaleString('sq-AL'),
     });
+    const dedupDigest = crypto
+      .createHash('sha256')
+      .update(`${data.email.toLowerCase().trim()}|${data.subject || ''}|${data.message.trim()}|${Math.floor(Date.now() / 5000)}`)
+      .digest('hex')
+      .slice(0, 16);
     return this.sendEmail({
-      to: this.ADMIN_EMAIL,
+      to: this.getAdminEmail(),
+      replyTo: data.email,
       subject,
       html,
       templateType: 'admin_contact_form',
       priority: 'high',
-      idempotencyKey: `contact-${data.email}-${Date.now().toString().slice(0, 8)}`,
+      idempotencyKey: `contact-${dedupDigest}`,
     });
   }
 
@@ -84,7 +95,8 @@ export class EmailService {
       timestamp: new Date().toLocaleString('sq-AL'),
     });
     return this.sendEmail({
-      to: this.ADMIN_EMAIL,
+      to: this.getAdminEmail(),
+      replyTo: data.email,
       subject,
       html,
       templateType: 'admin_support_request',
@@ -111,7 +123,7 @@ export class EmailService {
       timestamp: new Date().toLocaleString('sq-AL'),
     });
     return this.sendEmail({
-      to: this.ADMIN_EMAIL,
+      to: this.getAdminEmail(),
       subject,
       html,
       templateType: 'admin_new_property',
@@ -138,7 +150,7 @@ export class EmailService {
       timestamp: new Date().toLocaleString('sq-AL'),
     });
     return this.sendEmail({
-      to: this.ADMIN_EMAIL,
+      to: this.getAdminEmail(),
       subject,
       html,
       templateType: 'admin_payment_event',
@@ -159,7 +171,7 @@ export class EmailService {
       timestamp: new Date().toLocaleString('sq-AL'),
     });
     return this.sendEmail({
-      to: this.ADMIN_EMAIL,
+      to: this.getAdminEmail(),
       subject,
       html,
       templateType: 'admin_security_alert',
@@ -167,7 +179,7 @@ export class EmailService {
     });
   }
 
-  static async sendAdminTestEmail(adminEmail: string = this.ADMIN_EMAIL) {
+  static async sendAdminTestEmail(adminEmail: string = this.getAdminEmail()) {
     const provider = EmailTransporter.getActiveProvider();
     const { subject, html } = EmailTemplateRenderer.render('admin_test_email', {
       adminEmail,

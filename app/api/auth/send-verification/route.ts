@@ -89,12 +89,18 @@ export async function POST(req: NextRequest) {
     });
 
     if (!otpResult.success) {
+      const status = otpResult.waitSeconds
+        ? 429
+        : otpResult.errorCode === 'email_sandbox_mode'
+        ? 503
+        : 500;
       return NextResponse.json(
         {
           error: otpResult.error || otpResult.message,
+          errorCode: otpResult.errorCode,
           waitSeconds: otpResult.waitSeconds,
         },
-        { status: otpResult.waitSeconds ? 429 : 500 }
+        { status }
       );
     }
 
@@ -105,6 +111,7 @@ export async function POST(req: NextRequest) {
       cooldownSeconds: 60,
       deliveryResult: otpResult.deliveryResult,
       isSimulated: otpResult.deliveryResult?.simulated,
+      errorCode: otpResult.errorCode,
     });
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : 'Dështoi dërgimi i kodit të verifikimit.';

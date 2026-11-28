@@ -1,5 +1,15 @@
 import { EmailTemplateType } from '../types';
 
+function escapeEmailHtml(val: unknown): string {
+  if (val === null || val === undefined) return '';
+  return String(val)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /**
  * Base wrapper for all PronaX HTML emails.
  * Styled with PronaX Navy & Emerald colors, mobile responsive layout.
@@ -233,9 +243,9 @@ export class EmailTemplateRenderer {
         const subject = `Keni një mesazh të ri për pronën "${data.propertyTitle}"`;
         const html = wrapEmail(`
           <h1>Mesazh i Ri nga një Blerës Potencial</h1>
-          <p>Keni pranuar një mesazh të ri nga <strong>${data.senderName || 'Një përdorues i interesuar'}</strong> në lidhje me pronën tuaj <strong>"${data.propertyTitle}"</strong>.</p>
+          <p>Keni pranuar një mesazh të ri nga <strong>${escapeEmailHtml(data.senderName) || 'Një përdorues i interesuar'}</strong> në lidhje me pronën tuaj <strong>"${escapeEmailHtml(data.propertyTitle)}"</strong>.</p>
           <div class="info-card" style="font-style: italic; background-color: #f8fafc;">
-            "${data.messagePreview || 'Përshëndetje, jam i interesuar të shikoj pronën nga afër. A është e lirë për vizitë këtë fundjavë?'}"
+            "${escapeEmailHtml(data.messagePreview) || 'Përshëndetje, jam i interesuar të shikoj pronën nga afër. A është e lirë për vizitë këtë fundjavë?'}"
           </div>
           <a href="${baseUrl}/dashboard/mesazhet" class="cta-btn">Përgjigju Mesazhit</a>
         `, 'Mesazh i ri në PronaX');
@@ -457,6 +467,12 @@ export class EmailTemplateRenderer {
       // ==============================================================================
 
       case 'admin_contact_form': {
+        const safeName = escapeEmailHtml(data.name) || 'Anonim';
+        const safeEmail = escapeEmailHtml(data.email);
+        const safePhone = escapeEmailHtml(data.phone);
+        const safeSubject = escapeEmailHtml(data.subject) || 'Pa subjekt';
+        const safeMessage = escapeEmailHtml(data.message);
+        const safePropRef = escapeEmailHtml(data.propertyTitle || data.propertyId);
         const subject = `📬 [PronaX Kontakt] ${data.subject || 'Mesazh i ri nga vizitori'} – ${data.name || 'Anonim'}`;
         const adminUrl = `${baseUrl}/admin/dashboard?tab=mesazhet`;
         const html = wrapEmail(`
@@ -468,52 +484,56 @@ export class EmailTemplateRenderer {
           </div>
 
           <div class="info-card">
-            <div class="info-row"><strong>Dërguesi:</strong> <span>${data.name}</span></div>
-            <div class="info-row"><strong>Email:</strong> <a href="mailto:${data.email}">${data.email}</a></div>
-            ${data.phone ? `<div class="info-row"><strong>Telefoni:</strong> <span>${data.phone}</span></div>` : ''}
-            <div class="info-row"><strong>Subjekti:</strong> <span>${data.subject || 'Pa subjekt'}</span></div>
-            <div class="info-row"><strong>Data & Koha:</strong> <span>${data.timestamp || new Date().toLocaleString('sq-AL')}</span></div>
-            ${data.propertyId ? `<div class="info-row"><strong>Pronë Reference:</strong> <span>${data.propertyTitle || data.propertyId}</span></div>` : ''}
+            <div class="info-row"><strong>Dërguesi:</strong> <span>${safeName}</span></div>
+            <div class="info-row"><strong>Email:</strong> <a href="mailto:${safeEmail}">${safeEmail}</a></div>
+            ${safePhone ? `<div class="info-row"><strong>Telefoni:</strong> <span>${safePhone}</span></div>` : ''}
+            <div class="info-row"><strong>Subjekti:</strong> <span>${safeSubject}</span></div>
+            <div class="info-row"><strong>Data & Koha:</strong> <span>${escapeEmailHtml(data.timestamp) || new Date().toLocaleString('sq-AL')}</span></div>
+            ${safePropRef ? `<div class="info-row"><strong>Pronë Reference:</strong> <span>${safePropRef}</span></div>` : ''}
           </div>
 
           <div style="background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px; margin: 20px 0;">
             <div style="font-weight: 700; color: #0B192C; font-size: 13px; margin-bottom: 8px;">Përmbajtja e Plotë e Mesazhit:</div>
-            <div style="color: #334155; font-size: 14px; line-height: 1.6; white-space: pre-wrap;">${data.message}</div>
+            <div style="color: #334155; font-size: 14px; line-height: 1.6; white-space: pre-wrap;">${safeMessage}</div>
           </div>
 
           <a href="${adminUrl}" class="cta-btn">Hap Panelin e Administratorit</a>
-        `, `Mesazh i ri nga ${data.name}: ${data.subject || ''}`);
+        `, `Mesazh i ri nga ${safeName}: ${safeSubject}`);
         return { subject, html };
       }
 
       case 'admin_support_request': {
         const ref = data.referenceId || `REF-${Date.now().toString().slice(-6)}`;
+        const safeName = escapeEmailHtml(data.name) || 'Përdorues';
+        const safeEmail = escapeEmailHtml(data.email);
+        const safeCategory = escapeEmailHtml(data.category);
+        const safeRequest = escapeEmailHtml(data.request);
         const subject = `🆘 [PronaX Mbështetje ${ref}] ${data.category || 'Kërkesë e përgjithshme'} – ${data.name || 'Përdorues'}`;
-        const adminUrl = `${baseUrl}/admin/dashboard?tab=mbeshtetja`;
+        const adminUrl = `${baseUrl}/admin/dashboard?tab=mesazhet`;
         const html = wrapEmail(`
           <div style="border-bottom: 2px solid #2563eb; padding-bottom: 12px; margin-bottom: 20px;">
             <span style="background-color: #eff6ff; color: #2563eb; font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 6px; text-transform: uppercase;">
-              Kërkesë Mbështetjeje #${ref}
+              Kërkesë Mbështetjeje #${escapeEmailHtml(ref)}
             </span>
             <h1 style="color: #0B192C; font-size: 20px; font-weight: 800; margin: 8px 0 0 0;">Tiketë e Re Mbështetjeje</h1>
           </div>
 
           <div class="info-card">
-            <div class="info-row"><strong>Numri Referencës:</strong> <span>${ref}</span></div>
-            <div class="info-row"><strong>Përdoruesi:</strong> <span>${data.name}</span></div>
-            <div class="info-row"><strong>Email-i i Regjistruar:</strong> <a href="mailto:${data.email}">${data.email}</a></div>
-            <div class="info-row"><strong>Kategoria:</strong> <span>${data.category}</span></div>
-            <div class="info-row"><strong>Urgjenca:</strong> <span style="font-weight: bold; color: ${data.urgency === 'high' ? '#dc2626' : '#2563eb'};">${(data.urgency || 'normale').toUpperCase()}</span></div>
-            <div class="info-row"><strong>Koha e Dorëzimit:</strong> <span>${data.timestamp || new Date().toLocaleString('sq-AL')}</span></div>
+            <div class="info-row"><strong>Numri Referencës:</strong> <span>${escapeEmailHtml(ref)}</span></div>
+            <div class="info-row"><strong>Përdoruesi:</strong> <span>${safeName}</span></div>
+            <div class="info-row"><strong>Email-i i Regjistruar:</strong> <a href="mailto:${safeEmail}">${safeEmail}</a></div>
+            <div class="info-row"><strong>Kategoria:</strong> <span>${safeCategory}</span></div>
+            <div class="info-row"><strong>Urgjenca:</strong> <span style="font-weight: bold; color: ${data.urgency === 'high' ? '#dc2626' : '#2563eb'};">${escapeEmailHtml((data.urgency || 'normale').toUpperCase())}</span></div>
+            <div class="info-row"><strong>Koha e Dorëzimit:</strong> <span>${escapeEmailHtml(data.timestamp) || new Date().toLocaleString('sq-AL')}</span></div>
           </div>
 
           <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; margin: 20px 0;">
             <div style="font-weight: 700; color: #0B192C; font-size: 13px; margin-bottom: 8px;">Kërkesa e Plotë:</div>
-            <div style="color: #334155; font-size: 14px; line-height: 1.6; white-space: pre-wrap;">${data.request}</div>
+            <div style="color: #334155; font-size: 14px; line-height: 1.6; white-space: pre-wrap;">${safeRequest}</div>
           </div>
 
           <a href="${adminUrl}" class="cta-btn" style="background-color: #2563eb;">Shiko Tiketën në Panel</a>
-        `, `Kërkesë mbështetjeje nga ${data.name} [${ref}]`);
+        `, `Kërkesë mbështetjeje nga ${safeName} [${escapeEmailHtml(ref)}]`);
         return { subject, html };
       }
 

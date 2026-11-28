@@ -210,6 +210,62 @@ function saveQueueToDisk() {
   }
 }
 
+const UNVERIFIABLE_WEBMAIL_DOMAINS = new Set([
+  'outlook.com',
+  'hotmail.com',
+  'live.com',
+  'msn.com',
+  'gmail.com',
+  'googlemail.com',
+  'yahoo.com',
+  'ymail.com',
+  'icloud.com',
+  'me.com',
+  'aol.com',
+  'proton.me',
+  'protonmail.com',
+]);
+
+function getMicrosoftDelegatedConfig() {
+  const refreshToken = (process.env.MICROSOFT_REFRESH_TOKEN || '').trim();
+  const clientId = (process.env.MICROSOFT_OAUTH_CLIENT_ID || process.env.MICROSOFT_CLIENT_ID || '').trim();
+  const clientSecret = (process.env.MICROSOFT_OAUTH_CLIENT_SECRET || process.env.MICROSOFT_CLIENT_SECRET || '').trim();
+  if (!refreshToken || !clientId) return null;
+  return { refreshToken, clientId, clientSecret };
+}
+
+async function fetchDelegatedMicrosoftAccessToken(cfg: {
+  refreshToken: string;
+  clientId: string;
+  clientSecret: string;
+}): Promise<string> {
+  const params = new URLSearchParams({
+    client_id: cfg.clientId,
+    refresh_token: cfg.refreshToken,
+    grant_type: 'refresh_token',
+    scope: 'https://graph.microsoft.com/Mail.Send offline_access',
+  });
+  if (cfg.clientSecret) {
+    params.set('client_secret', cfg.clientSecret);
+  }
+  const tokenRes = await fetch('https://login.microsoftonline.com/common/oauth2/v2.0/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params.toString(),
+    signal: AbortSignal.timeout(10000),
+  });
+  const tokenData = await tokenRes.json().catch(() => ({}));
+  if (!tokenRes.ok || !tokenData.access_token) {
+    throw new Error(`Microsoft OAuth2 refresh dështoi: ${tokenData.error || tokenRes.status}`);
+  }
+  return tokenData.access_token as string;
+}
+
+function isResendSandboxError(msg: string): boolean {
+  const lower = msg.toLowerCase();
+  return lower.includes('only send testing emails') || lower.includes('verify a domain');
+}
+
 // Initialize from disk
 inMemoryLogs = loadLogsFromDisk();
 inMemoryQueue = loadQueueFromDisk();
@@ -217,6 +273,24 @@ inMemoryQueue = loadQueueFromDisk();
 export class EmailTransporter {
   public static readonly DEFAULT_SENDER = process.env.EMAIL_FROM || 'pronaxestate@outlook.com';
   public static readonly ADMIN_EMAIL = process.env.ADMIN_NOTIFICATION_EMAIL || 'pronaxestate@outlook.com';
+
+  /**
+   * Resolves a Resend-compatible `from` address: public webmail domains (outlook.com, gmail.com, etc.)
+   * cannot be DNS-verified on Resend and would be rejected, so we fall back to Resend's onboarding sender.
+   */
+  static resolveResendSender(rawFrom?: string): string {
+    const trimmed = (rawFrom || '').trim();
+    if (!trimmed) return 'PronaX Kosovë <onboarding@resend.dev>';
+    const angleMatch = trimmed.match(/<([^>]+)>/);
+    const emailPart = (angleMatch ? angleMatch[1] : trimmed).trim().toLowerCase();
+    const atIdx = emailPart.lastIndexOf('@');
+    if (atIdx === -1) return 'PronaX Kosovë <onboarding@resend.dev>';
+    const domain = emailPart.slice(atIdx + 1);
+    if (!domain || UNVERIFIABLE_WEBMAIL_DOMAINS.has(domain)) {
+      return 'PronaX Kosovë <onboarding@resend.dev>';
+    }
+    return trimmed.includes('<') ? trimmed : `PronaX Kosovë <${emailPart}>`;
+  }
 
   static getConfig(): EmailConfig {
     const disk = loadConfigFromDisk();
@@ -248,11 +322,12 @@ export class EmailTransporter {
       return config.provider;
     }
 
-    // 1. Microsoft Graph API
+    // 1. Microsoft Graph API (Organization Client Credentials OR Personal Outlook Delegated OAuth2)
     if (
-      process.env.MICROSOFT_CLIENT_ID &&
-      process.env.MICROSOFT_CLIENT_SECRET &&
-      process.env.MICROSOFT_TENANT_ID
+      (process.env.MICROSOFT_CLIENT_ID &&
+        process.env.MICROSOFT_CLIENT_SECRET &&
+        process.env.MICROSOFT_TENANT_ID) ||
+      getMicrosoftDelegatedConfig()
     ) {
       return 'microsoft_graph';
     }
@@ -287,6 +362,31 @@ export class EmailTransporter {
     }
 
     if (provider === 'microsoft_graph') {
+      const delegated = getMicrosoftDelegatedConfig();
+      if (delegated) {
+        try {
+          const accessToken = await fetchDelegatedMicrosoftAccessToken(delegated);
+          const meRes = await fetch('https://graph.microsoft.com/v1.0/me?$select=mail,userPrincipalName', {
+            headers: { Authorization: `Bearer ${accessToken}` },
+            signal: AbortSignal.timeout(10000),
+          });
+          const meData = await meRes.json().catch(() => ({}));
+          const acct = meData.mail || meData.userPrincipalName || 'Outlook';
+          return {
+            success: true,
+            provider: 'microsoft_graph',
+            message: `Llogaria Outlook (${acct}) është e lidhur me Microsoft Graph OAuth2.`,
+          };
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : 'Gabim Microsoft OAuth2';
+          return {
+            success: false,
+            provider: 'microsoft_graph',
+            message: sanitizeErrorMessage(msg) || 'Gabim gjatë verifikimit me Microsoft OAuth2.',
+          };
+        }
+      }
+
       const tenantId = process.env.MICROSOFT_TENANT_ID;
       const clientId = process.env.MICROSOFT_CLIENT_ID;
       const clientSecret = process.env.MICROSOFT_CLIENT_SECRET;
@@ -296,7 +396,7 @@ export class EmailTransporter {
         return {
           success: false,
           provider: 'microsoft_graph',
-          message: 'Kredencialet e Microsoft Graph (MICROSOFT_TENANT_ID / CLIENT_ID / CLIENT_SECRET) mungojnë.',
+          message: 'Kredencialet e Microsoft Graph (MICROSOFT_TENANT_ID / CLIENT_ID / CLIENT_SECRET ose MICROSOFT_REFRESH_TOKEN) mungojnë.',
         };
       }
 
@@ -414,10 +514,22 @@ export class EmailTransporter {
           signal: AbortSignal.timeout(10000),
         });
         if (res.ok) {
+          const domainsPayload = (await res.json().catch(() => ({}))) as {
+            data?: Array<{ name?: string; status?: string }>;
+          };
+          const verifiedDomains = (domainsPayload.data || []).filter((d) => d.status === 'verified');
+          if (verifiedDomains.length > 0) {
+            return {
+              success: true,
+              provider: 'resend',
+              message: `Resend API është aktiv me domain të verifikuar (${verifiedDomains.map((d) => d.name).join(', ')}). Dërgon te çdo përdorues!`,
+            };
+          }
           return {
             success: true,
             provider: 'resend',
-            message: 'Çelësi Resend API është aktiv dhe i vlefshëm.',
+            message:
+              'Resend API është aktiv (modalitet testimi: dërgon te adresa e adminit/llogarisë Resend si pronaxestate@outlook.com; verifikoni një domain te resend.com/domains për përdoruesit e jashtëm).',
           };
         }
         return {
@@ -511,16 +623,17 @@ export class EmailTransporter {
   }
 
   /**
-   * Microsoft Graph API Provider via OAuth2 Client Credentials
+   * Microsoft Graph API Provider (Supports Organization Client Credentials and Personal Outlook OAuth2 Refresh Token)
    */
   private static async sendViaMicrosoftGraph(payload: EmailPayload): Promise<EmailDeliveryResult> {
     const now = new Date().toISOString();
+    const delegated = getMicrosoftDelegatedConfig();
     const tenantId = process.env.MICROSOFT_TENANT_ID;
     const clientId = process.env.MICROSOFT_CLIENT_ID;
     const clientSecret = process.env.MICROSOFT_CLIENT_SECRET;
     const sender = process.env.EMAIL_FROM || 'pronaxestate@outlook.com';
 
-    if (!tenantId || !clientId || !clientSecret) {
+    if (!delegated && (!tenantId || !clientId || !clientSecret)) {
       return {
         success: false,
         provider: 'microsoft_graph',
@@ -531,51 +644,66 @@ export class EmailTransporter {
     }
 
     try {
-      const tokenUrl = `https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/oauth2/v2.0/token`;
-      const tokenParams = new URLSearchParams({
-        client_id: clientId,
-        client_secret: clientSecret,
-        scope: 'https://graph.microsoft.com/.default',
-        grant_type: 'client_credentials',
-      });
+      let accessToken: string;
+      let sendUrl: string;
 
-      const tokenRes = await fetch(tokenUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: tokenParams.toString(),
-        signal: AbortSignal.timeout(10000),
-      });
+      if (delegated) {
+        accessToken = await fetchDelegatedMicrosoftAccessToken(delegated);
+        sendUrl = 'https://graph.microsoft.com/v1.0/me/sendMail';
+      } else {
+        const tokenUrl = `https://login.microsoftonline.com/${encodeURIComponent(tenantId!)}/oauth2/v2.0/token`;
+        const tokenParams = new URLSearchParams({
+          client_id: clientId!,
+          client_secret: clientSecret!,
+          scope: 'https://graph.microsoft.com/.default',
+          grant_type: 'client_credentials',
+        });
 
-      if (!tokenRes.ok) {
-        const errData = await tokenRes.json().catch(() => ({}));
-        throw new Error(`Microsoft OAuth Token dështoi: ${errData.error || tokenRes.statusText}`);
+        const tokenRes = await fetch(tokenUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: tokenParams.toString(),
+          signal: AbortSignal.timeout(10000),
+        });
+
+        if (!tokenRes.ok) {
+          const errData = await tokenRes.json().catch(() => ({}));
+          throw new Error(`Microsoft OAuth Token dështoi: ${errData.error || tokenRes.statusText}`);
+        }
+
+        const tokenJson = await tokenRes.json();
+        accessToken = tokenJson.access_token;
+        sendUrl = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(sender)}/sendMail`;
       }
 
-      const { access_token } = await tokenRes.json();
-
-      const sendUrl = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(sender)}/sendMail`;
-      const sendBody = {
-        message: {
-          subject: payload.subject,
-          body: {
-            contentType: 'HTML',
-            content: payload.html,
-          },
-          toRecipients: [
-            {
-              emailAddress: {
-                address: payload.to,
-              },
-            },
-          ],
+      const message: Record<string, unknown> = {
+        subject: payload.subject,
+        body: {
+          contentType: 'HTML',
+          content: payload.html,
         },
-        saveToSentItems: 'true',
+        toRecipients: [
+          {
+            emailAddress: {
+              address: payload.to,
+            },
+          },
+        ],
+      };
+
+      if (payload.replyTo && payload.replyTo.includes('@')) {
+        message.replyTo = [{ emailAddress: { address: payload.replyTo } }];
+      }
+
+      const sendBody = {
+        message,
+        saveToSentItems: true,
       };
 
       const sendRes = await fetch(sendUrl, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${access_token}`,
+          Authorization: `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(sendBody),
@@ -639,6 +767,7 @@ export class EmailTransporter {
       const info = await transporter.sendMail({
         from: `PronaX Kosovë <${user}>`,
         to: payload.to,
+        ...(payload.replyTo ? { replyTo: payload.replyTo } : {}),
         subject: payload.subject,
         html: payload.html,
       });
@@ -670,7 +799,7 @@ export class EmailTransporter {
     const now = new Date().toISOString();
     const config = this.getConfig();
     const apiKey = config.resendApiKey || process.env.RESEND_API_KEY || '';
-    const sender = config.fromEmail || process.env.EMAIL_FROM || 'PronaX Kosovë <onboarding@resend.dev>';
+    const sender = this.resolveResendSender(process.env.EMAIL_FROM || config.fromEmail);
 
     if (!apiKey) {
       return {
@@ -692,6 +821,7 @@ export class EmailTransporter {
         body: JSON.stringify({
           from: sender,
           to: payload.to,
+          ...(payload.replyTo ? { reply_to: payload.replyTo } : {}),
           subject: payload.subject,
           html: payload.html,
         }),
@@ -711,11 +841,13 @@ export class EmailTransporter {
         timestamp: now,
       };
     } catch (err: unknown) {
-      const msg = sanitizeErrorMessage(err instanceof Error ? err.message : 'Gabim Resend');
+      const rawMsg = err instanceof Error ? err.message : 'Gabim Resend';
+      const msg = sanitizeErrorMessage(rawMsg);
       return {
         success: false,
         provider: 'resend',
         simulated: false,
+        sandboxLimited: isResendSandboxError(rawMsg),
         error: msg,
         timestamp: now,
       };
