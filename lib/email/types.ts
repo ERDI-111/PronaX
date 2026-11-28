@@ -27,7 +27,7 @@ export type EmailTemplateType =
   | 'admin_platform_digest'
   | 'admin_test_email';
 
-export type EmailProviderType = 'microsoft_graph' | 'smtp' | 'resend' | 'simulated';
+export type EmailProviderType = 'microsoft_graph' | 'smtp' | 'resend' | 'mailersend' | 'simulated';
 
 export type EmailPriority = 'critical' | 'high' | 'normal';
 

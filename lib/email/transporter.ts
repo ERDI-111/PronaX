@@ -41,6 +41,7 @@ export interface EmailConfig {
   smtpUser?: string;
   smtpPass?: string;
   resendApiKey?: string;
+  mailerSendApiKey?: string;
   fromEmail?: string;
   adminEmail?: string;
 }
@@ -146,6 +147,7 @@ function loadConfigFromDisk(): EmailConfig {
         ...parsed,
         smtpPass: decryptSecret(parsed.smtpPass),
         resendApiKey: decryptSecret(parsed.resendApiKey),
+        mailerSendApiKey: decryptSecret(parsed.mailerSendApiKey),
       };
     }
   } catch (err) {
@@ -159,6 +161,7 @@ function saveConfigToDisk(config: EmailConfig) {
     ...config,
     smtpPass: config.smtpPass ? encryptSecret(config.smtpPass) : config.smtpPass,
     resendApiKey: config.resendApiKey ? encryptSecret(config.resendApiKey) : config.resendApiKey,
+    mailerSendApiKey: config.mailerSendApiKey ? encryptSecret(config.mailerSendApiKey) : config.mailerSendApiKey,
   };
   writeJsonAtomic(getEmailConfigFile(), toPersist);
 }
@@ -301,6 +304,7 @@ export class EmailTransporter {
       smtpUser: process.env.SMTP_USER || disk.smtpUser || process.env.EMAIL_FROM || 'pronaxestate@outlook.com',
       smtpPass: process.env.SMTP_PASS || process.env.OUTLOOK_PASSWORD || disk.smtpPass || '',
       resendApiKey: process.env.RESEND_API_KEY || disk.resendApiKey || '',
+      mailerSendApiKey: process.env.MAILERSEND_API_KEY || disk.mailerSendApiKey || '',
       fromEmail: process.env.EMAIL_FROM || disk.fromEmail || 'pronaxestate@outlook.com',
       adminEmail: process.env.ADMIN_NOTIFICATION_EMAIL || disk.adminEmail || 'pronaxestate@outlook.com',
     };
@@ -318,7 +322,7 @@ export class EmailTransporter {
    */
   static getActiveProvider(): EmailProviderType {
     const config = this.getConfig();
-    if (config.provider && ['microsoft_graph', 'smtp', 'resend', 'simulated'].includes(config.provider)) {
+    if (config.provider && ['microsoft_graph', 'smtp', 'resend', 'mailersend', 'simulated'].includes(config.provider)) {
       return config.provider;
     }
 
@@ -340,6 +344,11 @@ export class EmailTransporter {
     // 3. Resend
     if (config.resendApiKey && config.resendApiKey.startsWith('re_')) {
       return 'resend';
+    }
+
+    // 4. MailerSend
+    if (config.mailerSendApiKey && config.mailerSendApiKey.startsWith('mlsn.')) {
+      return 'mailersend';
     }
 
     return 'simulated';
@@ -547,6 +556,50 @@ export class EmailTransporter {
       }
     }
 
+    if (provider === 'mailersend') {
+      const msApiKey = config.mailerSendApiKey || process.env.MAILERSEND_API_KEY || '';
+      if (!msApiKey) {
+        return {
+          success: false,
+          provider: 'mailersend',
+          message: 'Çelësi MailerSend API (MAILERSEND_API_KEY) mungon.',
+        };
+      }
+      try {
+        const res = await fetch('https://api.mailersend.com/v1/domains', {
+          headers: {
+            Authorization: `Bearer ${msApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          signal: AbortSignal.timeout(10000),
+        });
+        if (res.ok) {
+          const resPayload = (await res.json().catch(() => ({}))) as {
+            data?: Array<{ name?: string }>;
+          };
+          const domains = resPayload.data || [];
+          const names = domains.map((d) => d.name || '').filter(Boolean);
+          return {
+            success: true,
+            provider: 'mailersend',
+            message: `MailerSend API aktiv${names.length ? ` me domain: ${names.join(', ')}` : ' (test domain)'} — dërgon te ÇDOKUSH pa verifikuar domain!`,
+          };
+        }
+        return {
+          success: false,
+          provider: 'mailersend',
+          message: `MailerSend API refuzoi çelësin: status ${res.status}`,
+        };
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Gabim lidhjeje me MailerSend';
+        return {
+          success: false,
+          provider: 'mailersend',
+          message: sanitizeErrorMessage(msg) || 'Gabim gjatë lidhjes me MailerSend.',
+        };
+      }
+    }
+
     return { success: false, provider, message: 'Ofruesi i panjohur' };
   }
 
@@ -582,6 +635,9 @@ export class EmailTransporter {
         break;
       case 'resend':
         deliveryResult = await this.sendViaResend(payload);
+        break;
+      case 'mailersend':
+        deliveryResult = await this.sendViaMailerSend(payload);
         break;
       case 'simulated':
       default:
@@ -848,6 +904,85 @@ export class EmailTransporter {
         provider: 'resend',
         simulated: false,
         sandboxLimited: isResendSandboxError(rawMsg),
+        error: msg,
+        timestamp: now,
+      };
+    }
+  }
+
+  /**
+   * MailerSend Provider (REST API — sends to anyone even with free test domain)
+   */
+  private static async sendViaMailerSend(payload: EmailPayload): Promise<EmailDeliveryResult> {
+    const now = new Date().toISOString();
+    const config = this.getConfig();
+    const apiKey = config.mailerSendApiKey || process.env.MAILERSEND_API_KEY || '';
+
+    if (!apiKey) {
+      return {
+        success: false,
+        provider: 'mailersend',
+        simulated: false,
+        error: 'Çelësi MailerSend API (MAILERSEND_API_KEY) mungon.',
+        timestamp: now,
+      };
+    }
+
+    // Build sender: use configured from or the test domain sender
+    const rawFrom = process.env.EMAIL_FROM || config.fromEmail || '';
+    const fromEmail =
+      rawFrom && !rawFrom.includes('outlook.com') && !rawFrom.includes('gmail.com')
+        ? rawFrom
+        : `MS_testdomain@${process.env.MAILERSEND_TEST_DOMAIN || 'test-r9084zv25wjgw63d.mlsender.net'}`;
+    const fromName = 'PronaX Kosovë';
+
+    try {
+      const body: Record<string, unknown> = {
+        from: { email: fromEmail, name: fromName },
+        to: [{ email: payload.to }],
+        subject: payload.subject,
+        html: payload.html,
+      };
+
+      if (payload.replyTo && payload.replyTo.includes('@')) {
+        body.reply_to = { email: payload.replyTo };
+      }
+
+      const response = await fetch('https://api.mailersend.com/v1/email', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(10000),
+      });
+
+      // MailerSend returns 202 Accepted on success (no body)
+      if (response.ok || response.status === 202) {
+        const msgId = response.headers.get('X-Message-Id') || `ms_${Date.now()}`;
+        return {
+          success: true,
+          messageId: msgId,
+          provider: 'mailersend',
+          simulated: false,
+          timestamp: now,
+        };
+      }
+
+      const errData = (await response.json().catch(() => ({}))) as {
+        message?: string;
+        errors?: Record<string, string[]>;
+      };
+      const errMsg = errData.message || `MailerSend API dështoi (status ${response.status}).`;
+      throw new Error(errMsg);
+    } catch (err: unknown) {
+      const msg = sanitizeErrorMessage(err instanceof Error ? err.message : 'Gabim MailerSend');
+      console.error('[MailerSend] Gabim gjatë dërgimit të email-it:', msg);
+      return {
+        success: false,
+        provider: 'mailersend',
+        simulated: false,
         error: msg,
         timestamp: now,
       };
