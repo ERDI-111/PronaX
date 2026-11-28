@@ -36,6 +36,8 @@ export async function GET(
     return NextResponse.json({
       property: {
         ...prop,
+        municipality_name: prop.municipality_id,
+        settlement_name: prop.settlement_id || '',
         views: updatedViews,
       },
       source: 'store',

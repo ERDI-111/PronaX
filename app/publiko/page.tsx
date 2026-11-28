@@ -12,6 +12,7 @@ import {
 } from '@/lib/locations/kosovo-data';
 import { SecuritySanitizer } from '@/lib/security/sanitize';
 import { AIListingAssistantModal } from '@/components/ai';
+import PropertyVideoSection from '@/components/PropertyVideoSection';
 import { 
   Building2, 
   Home, 
@@ -48,6 +49,10 @@ export default function PropertyPublishingWizard() {
   const [selectedPlanId, setSelectedPlanId] = useState<PricingPlanId>('monthly');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [videoUploadError, setVideoUploadError] = useState<string | null>(null);
+  const [videoLocalPreview, setVideoLocalPreview] = useState('');
+  const settlementListId = useId();
 
   // User Authentication State
   const [currentUser, setCurrentUser] = useState<{ email: string; name?: string } | null>(null);
@@ -97,7 +102,7 @@ export default function PropertyPublishingWizard() {
     price: '',
     currency: 'EUR',
     municipality_id: 'Prishtinë',
-    settlement_id: 'Bregu i Diellit',
+    settlement_id: '',
     address: '',
     area_m2: '',
 
@@ -150,12 +155,11 @@ export default function PropertyPublishingWizard() {
   };
 
   const handleMunicipalityChange = (municipalityName: string) => {
-    const mun = getMunicipality(municipalityName);
-    const firstSettlement = mun?.settlements[0]?.name || 'Qendra';
+    const prevPresets = new Set(selectedMunicipality.settlements.map((s) => s.name.toLowerCase()));
     setFormData((prev) => ({
       ...prev,
       municipality_id: municipalityName,
-      settlement_id: firstSettlement,
+      settlement_id: prevPresets.has(prev.settlement_id.trim().toLowerCase()) ? '' : prev.settlement_id,
     }));
   };
 
@@ -211,23 +215,92 @@ export default function PropertyPublishingWizard() {
     videoInputRef.current?.click();
   };
 
-  const handleVideoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    if (e.target) e.target.value = '';
     if (!file) return;
 
-    if (file.size > 100 * 1024 * 1024) {
-      alert('Video është më e madhe se 100 MB. Ju lutem ngarkoni një video më të vogël ose përdorni lidhje të YouTube.');
+    if (file.size > 50 * 1024 * 1024) {
+      setVideoUploadError('Video është më e madhe se 50 MB. Ju lutem ngarkoni një video më të vogël ose përdorni lidhje YouTube/Vimeo.');
       return;
     }
 
-    const videoPreviewUrl = URL.createObjectURL(file);
-    updateField('video_file_name', file.name);
-    updateField('video_file_url', videoPreviewUrl);
+    if (videoLocalPreview) {
+      URL.revokeObjectURL(videoLocalPreview);
+    }
+    const localUrl = URL.createObjectURL(file);
+    setVideoLocalPreview(localUrl);
+    setVideoUploadError(null);
+    setUploadingVideo(true);
 
-    if (e.target) e.target.value = '';
+    try {
+      const prepRes = await fetch('/api/properties/upload-video', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          filename: file.name,
+          contentType: file.type || 'video/mp4',
+          size: file.size,
+        }),
+      });
+      const prep = await prepRes.json();
+      if (!prepRes.ok || !prep.success) {
+        throw new Error(prep.error || 'Dështoi përgatitja e ngarkimit të videos.');
+      }
+
+      if (prep.mode === 'supabase_signed_upload' && prep.publicUrl && prep.token && prep.path) {
+        const { createClient } = await import('@supabase/supabase-js');
+        const sb = createClient(prep.supabaseUrl, prep.anonKey);
+        const { error: uploadErr } = await sb.storage
+          .from(prep.bucket)
+          .uploadToSignedUrl(prep.path, prep.token, file, {
+            contentType: file.type || 'video/mp4',
+          });
+        if (uploadErr) {
+          throw new Error(uploadErr.message || 'Ngarkimi në Supabase Storage dështoi.');
+        }
+        updateField('video_file_name', file.name);
+        updateField('video_file_url', prep.publicUrl);
+      } else if (prep.mode === 'local_upload') {
+        const fd = new FormData();
+        fd.append('file', file);
+        const upRes = await fetch('/api/properties/upload-video', { method: 'POST', body: fd });
+        const upData = await upRes.json();
+        if (!upRes.ok || !upData.publicUrl) {
+          throw new Error(upData.error || 'Dështoi ngarkimi lokal i videos.');
+        }
+        updateField('video_file_name', file.name);
+        updateField('video_file_url', upData.publicUrl);
+      } else if (prep.mode === 'inline_small_video' && file.size <= (prep.maxInlineBytes || 2.5 * 1024 * 1024)) {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () =>
+            typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Dështoi leximi i videos.'));
+          reader.onerror = () => reject(new Error('Dështoi leximi i videos.'));
+          reader.readAsDataURL(file);
+        });
+        updateField('video_file_name', file.name);
+        updateField('video_file_url', dataUrl);
+      } else {
+        throw new Error('Për video mbi 2.5 MB pa storage aktiv, ju lutem përdorni link të YouTube/Vimeo.');
+      }
+    } catch (err: unknown) {
+      URL.revokeObjectURL(localUrl);
+      setVideoLocalPreview('');
+      updateField('video_file_name', '');
+      updateField('video_file_url', '');
+      setVideoUploadError(err instanceof Error ? err.message : 'Ngarkimi i videos dështoi.');
+    } finally {
+      setUploadingVideo(false);
+    }
   };
 
   const handleRemoveVideo = () => {
+    if (videoLocalPreview) {
+      URL.revokeObjectURL(videoLocalPreview);
+    }
+    setVideoLocalPreview('');
+    setVideoUploadError(null);
     updateField('video_file_name', '');
     updateField('video_file_url', '');
   };
@@ -255,8 +328,16 @@ export default function PropertyPublishingWizard() {
         setError('Ju lutem vendosni sipërfaqen në m².');
         return false;
       }
+      if (!formData.settlement_id.trim()) {
+        setError('Ju lutem shkruani vendbanimin ose lagjen.');
+        return false;
+      }
     }
     if (step === 5) {
+      if (uploadingVideo) {
+        setError('Ju lutem prisni derisa videoja të përfundojë ngarkimin.');
+        return false;
+      }
       if (formData.images.length === 0) {
         setError('Ju lutem ngarkoni të paktën 1 fotografi të pronës.');
         return false;
@@ -586,18 +667,23 @@ export default function PropertyPublishingWizard() {
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Vendbanimi / Lagjja *</label>
-                  <select
+                  <label htmlFor="publiko-settlement" className="font-bold text-slate-700 block mb-1">
+                    Vendbanimi / Lagjja *
+                  </label>
+                  <input
+                    id="publiko-settlement"
+                    type="text"
+                    list={settlementListId}
                     value={formData.settlement_id}
                     onChange={(e) => updateField('settlement_id', e.target.value)}
+                    placeholder="Shkruani lagjen ose fshatin (p.sh. Bregu i Diellit, Vitomiricë)..."
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
-                  >
+                  />
+                  <datalist id={settlementListId}>
                     {selectedMunicipality.settlements.map((s) => (
-                      <option key={s.id} value={s.name}>
-                        {s.name}
-                      </option>
+                      <option key={s.id} value={s.name} />
                     ))}
-                  </select>
+                  </datalist>
                 </div>
               </div>
 
@@ -952,12 +1038,38 @@ export default function PropertyPublishingWizard() {
                     )}
                   </div>
 
-                  {formData.video_file_url ? (
-                    <div className="flex items-center gap-3 p-3 bg-white rounded-xl border border-emerald-200">
-                      <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                  {videoUploadError && (
+                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{videoUploadError}</span>
+                    </div>
+                  )}
+
+                  {uploadingVideo ? (
+                    <div className="flex items-center gap-3 p-4 bg-white rounded-xl border border-emerald-200">
+                      <div className="w-5 h-5 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin shrink-0" />
                       <div className="flex-1 min-w-0">
-                        <div className="font-bold text-slate-800 truncate">{formData.video_file_name}</div>
-                        <div className="text-[10px] text-slate-400">Video u ngarkua me sukses nga pajisja</div>
+                        <div className="font-bold text-slate-800">Duke ngarkuar videon në server...</div>
+                        <div className="text-[10px] text-slate-500">Ju lutem prisni derisa ngarkimi të përfundojë</div>
+                      </div>
+                    </div>
+                  ) : formData.video_file_url ? (
+                    <div className="space-y-2.5">
+                      <div className="flex items-center gap-3 p-3 bg-white rounded-xl border border-emerald-200">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <div className="font-bold text-slate-800 truncate">{formData.video_file_name}</div>
+                          <div className="text-[10px] text-emerald-700">Video u ruajt dhe do të shfaqet publikisht pas publikimit</div>
+                        </div>
+                      </div>
+                      <div className="rounded-xl overflow-hidden bg-black aspect-video border border-slate-200">
+                        <video
+                          src={videoLocalPreview || formData.video_file_url}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          className="w-full h-full object-contain"
+                        />
                       </div>
                     </div>
                   ) : (
@@ -1131,6 +1243,13 @@ export default function PropertyPublishingWizard() {
                   </p>
                 </div>
               </div>
+
+              <PropertyVideoSection
+                videoFileUrl={formData.video_file_url || videoLocalPreview}
+                videoUrl={formData.video_url}
+                allowBlobPreview
+                title="Video Prezantimi (Pamje)"
+              />
             </div>
           )}
 

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useCompare } from '@/lib/compare/CompareContext';
 import { AIMarketInsightsCard } from '@/components/ai';
+import PropertyVideoSection from '@/components/PropertyVideoSection';
 
 const MOCK_PROPERTIES: Record<string, any> = {};
 
@@ -271,7 +272,7 @@ function PropertyDetailContent() {
             <ChevronRight className="w-3 h-3" />
             <Link href="/prona" className="hover:text-emerald-600 transition-colors">Prona</Link>
             <ChevronRight className="w-3 h-3" />
-            <Link href={`/prona?komuna=${encodeURIComponent(property.municipality_name)}`} className="hover:text-emerald-600 transition-colors">{property.municipality_name}</Link>
+            <Link href={`/prona?komuna=${encodeURIComponent(property.municipality_name || property.municipality_id || '')}`} className="hover:text-emerald-600 transition-colors">{property.municipality_name || property.municipality_id}</Link>
             <ChevronRight className="w-3 h-3" />
             <span className="text-slate-800 dark:text-slate-200 font-medium truncate max-w-[180px]">{property.title}</span>
           </nav>
@@ -355,6 +356,12 @@ function PropertyDetailContent() {
                 )}
               </div>
 
+              {/* Property Video Presentation */}
+              <PropertyVideoSection
+                videoFileUrl={property.video_file_url}
+                videoUrl={property.video_url}
+              />
+
               {/* Title & Price */}
               <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-xs">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -365,7 +372,10 @@ function PropertyDetailContent() {
                     <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
                       <span className="flex items-center gap-1.5">
                         <MapPin className="w-4 h-4 text-emerald-500" />
-                        <span>{property.settlement_name && `${property.settlement_name}, `}{property.municipality_name}</span>
+                        <span>
+                          {(property.settlement_name || property.settlement_id) ? `${property.settlement_name || property.settlement_id}, ` : ''}
+                          {property.municipality_name || property.municipality_id}
+                        </span>
                       </span>
                       {property.address && (
                         <span className="flex items-center gap-1.5">
@@ -591,8 +601,10 @@ function PropertyDetailContent() {
                     <div className="w-10 h-10 bg-emerald-500 rounded-full border-4 border-white shadow-lg mx-auto mb-3 flex items-center justify-center">
                       <MapPin className="w-5 h-5 text-white" />
                     </div>
-                    <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{property.municipality_name}</p>
-                    {property.settlement_name && <p className="text-xs text-slate-500 dark:text-slate-400">{property.settlement_name}</p>}
+                    <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{property.municipality_name || property.municipality_id}</p>
+                    {(property.settlement_name || property.settlement_id) && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{property.settlement_name || property.settlement_id}</p>
+                    )}
                     <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">Harta interaktive kërkon Google Maps API Key</p>
                     {property.lat && property.lng && (
                       <a

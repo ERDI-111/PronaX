@@ -195,6 +195,10 @@ export class PaymentStore {
     if (params.komuna && params.komuna !== 'te-gjitha') {
       list = list.filter(p => p.municipality_id === params.komuna);
     }
+    if (params.vendbanimi) {
+      const v = params.vendbanimi.toLowerCase().trim();
+      list = list.filter(p => (p.settlement_id || '').toLowerCase().includes(v));
+    }
     if (params.cmimi_min) {
       list = list.filter(p => p.price >= params.cmimi_min!);
     }

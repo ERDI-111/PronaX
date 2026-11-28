@@ -5,6 +5,7 @@ import { SecuritySanitizer } from '@/lib/security/sanitize';
 import { AdminNotificationAgent } from '@/lib/ai/agents/admin-notification';
 import { requireUser } from '@/lib/auth/guards';
 import { UserStore } from '@/lib/auth/user-store';
+import { getVideoEmbedUrl, isPlayableUploadedVideoUrl } from '@/lib/media/video';
 
 function slugify(text: string): string {
   return text
@@ -77,6 +78,7 @@ export async function POST(req: NextRequest) {
     const mun = (body.municipality_id || 'Prishtinë').toLowerCase();
     const defaultCityPhoto = mun.includes('prizren') ? '/images/cities/prizren.jpg'
       : mun.includes('pej') ? '/images/cities/peje.jpg'
+      : mun.includes('gjakov') ? '/images/cities/gjakove.jpg'
       : mun.includes('ferizaj') ? '/images/cities/ferizaj.jpg'
       : mun.includes('gjilan') ? '/images/cities/gjilan.jpg'
       : mun.includes('mitrovic') ? '/images/cities/mitrovice.jpg'
@@ -104,7 +106,7 @@ export async function POST(req: NextRequest) {
       property_type: body.property_type || 'Banesë',
       listing_type: body.listing_type || 'shitje',
       municipality_id: body.municipality_id || 'Prishtinë',
-      settlement_id: body.settlement_id || '',
+      settlement_id: SecuritySanitizer.sanitizeString(body.settlement_id || ''),
       address: SecuritySanitizer.sanitizeString(body.address || ''),
       area_m2: Number(body.area_m2) || 0,
       bedrooms: body.bedrooms ? Number(body.bedrooms) : null,
@@ -121,8 +123,15 @@ export async function POST(req: NextRequest) {
       has_ac: Boolean(body.air_conditioning),
       cover_image: coverImage,
       images,
-      video_url: body.video_url || '',
-      video_file_url: body.video_file_url || '',
+      video_url:
+        typeof body.video_url === 'string' &&
+        (getVideoEmbedUrl(body.video_url) || isPlayableUploadedVideoUrl(body.video_url))
+          ? body.video_url.trim()
+          : '',
+      video_file_url:
+        typeof body.video_file_url === 'string' && isPlayableUploadedVideoUrl(body.video_file_url)
+          ? body.video_file_url.trim()
+          : '',
       status,
       plan_id: planId,
       published_at: isFree ? now.toISOString() : null,
