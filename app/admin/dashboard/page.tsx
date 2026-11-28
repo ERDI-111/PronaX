@@ -1067,6 +1067,8 @@ function AdminDashboardContent() {
                       ? '✅ Outlook SMTP Aktiv'
                       : emailData?.activeProvider === 'resend'
                       ? '✅ Resend API Aktiv'
+                      : emailData?.activeProvider === 'mailersend'
+                      ? '✅ MailerSend API Aktiv'
                       : emailData?.activeProvider === 'microsoft_graph'
                       ? '✅ Microsoft Graph Aktiv'
                       : '⚠️ Mënyra Simulim (Pa Ofrues Email)'}

@@ -104,6 +104,11 @@ function saveUsersToDisk() {
 }
 
 export class UserStore {
+  static isBootstrapAdminEmail(email: string): boolean {
+    if (!email) return false;
+    return getBootstrapAdminEmails().includes(email.toLowerCase().trim());
+  }
+
   static getAll(): UserRecord[] {
     loadUsersFromDisk();
     return Array.from(inMemoryUsers.values());

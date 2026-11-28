@@ -6,7 +6,7 @@ import { EmailProviderType, EmailTemplateType } from '@/lib/email/types';
 import { AdminNotificationAgent } from '@/lib/ai/agents/admin-notification';
 import { requireAdmin } from '@/lib/auth/guards';
 
-const ALLOWED_PROVIDERS: EmailProviderType[] = ['microsoft_graph', 'smtp', 'resend', 'simulated'];
+const ALLOWED_PROVIDERS: EmailProviderType[] = ['microsoft_graph', 'smtp', 'resend', 'mailersend', 'simulated'];
 
 export async function GET(req: NextRequest) {
   const auth = await requireAdmin(req);
@@ -62,6 +62,7 @@ export async function GET(req: NextRequest) {
       smtpUser: config.smtpUser,
       hasSmtpPass: Boolean(config.smtpPass),
       hasResendKey: Boolean(config.resendApiKey),
+      hasMailerSendKey: Boolean(config.mailerSendApiKey),
       fromEmail: config.fromEmail,
       adminEmail: config.adminEmail,
     },

@@ -266,8 +266,34 @@ async function fetchDelegatedMicrosoftAccessToken(cfg: {
 
 function isResendSandboxError(msg: string): boolean {
   const lower = msg.toLowerCase();
-  return lower.includes('only send testing emails') || lower.includes('verify a domain');
+  return lower.includes('only send testing emails') || lower.includes('verify a domain') || lower.includes('domain is not verified');
 }
+
+function isMailerSendDomainError(msg: string): boolean {
+  const lower = msg.toLowerCase();
+  return (
+    lower.includes('domain must be verified') ||
+    lower.includes('domain is not verified') ||
+    lower.includes('unverified') ||
+    lower.includes('from.email')
+  );
+}
+
+function isMailerSendSandboxError(msg: string): boolean {
+  const lower = msg.toLowerCase();
+  return (
+    lower.includes('sandbox') ||
+    lower.includes('trial') ||
+    lower.includes('administrator') ||
+    lower.includes('approved recipient') ||
+    lower.includes('verified recipient') ||
+    lower.includes('unique recipient') ||
+    lower.includes('domain must be verified')
+  );
+}
+
+const DEFAULT_RESEND_SANDBOX_SENDER = 'PronaX Kosovë <onboarding@resend.dev>';
+const DEFAULT_MAILERSEND_TEST_DOMAIN = 'test-r9084zv25wjgw63d.mlsender.net';
 
 // Initialize from disk
 inMemoryLogs = loadLogsFromDisk();
@@ -278,21 +304,56 @@ export class EmailTransporter {
   public static readonly ADMIN_EMAIL = process.env.ADMIN_NOTIFICATION_EMAIL || 'pronaxestate@outlook.com';
 
   /**
+   * Parses `"Display Name <email@domain>"` or `"email@domain"` into bare email, display name, and domain.
+   */
+  static parseSenderAddress(rawFrom?: string): { email: string; name: string; domain: string } | null {
+    const trimmed = (rawFrom || '').trim();
+    if (!trimmed) return null;
+    const angleMatch = trimmed.match(/^(.*)<([^>]+)>\s*$/);
+    const email = (angleMatch ? angleMatch[2] : trimmed).trim().toLowerCase();
+    const rawName = (angleMatch ? angleMatch[1] : '').trim().replace(/^["']|["']$/g, '');
+    const atIdx = email.lastIndexOf('@');
+    if (atIdx <= 0 || atIdx === email.length - 1 || /\s/.test(email)) return null;
+    const domain = email.slice(atIdx + 1);
+    if (!domain || !domain.includes('.')) return null;
+    return {
+      email,
+      name: rawName || 'PronaX Kosovë',
+      domain,
+    };
+  }
+
+  /**
    * Resolves a Resend-compatible `from` address: public webmail domains (outlook.com, gmail.com, etc.)
    * cannot be DNS-verified on Resend and would be rejected, so we fall back to Resend's onboarding sender.
    */
   static resolveResendSender(rawFrom?: string): string {
-    const trimmed = (rawFrom || '').trim();
-    if (!trimmed) return 'PronaX Kosovë <onboarding@resend.dev>';
-    const angleMatch = trimmed.match(/<([^>]+)>/);
-    const emailPart = (angleMatch ? angleMatch[1] : trimmed).trim().toLowerCase();
-    const atIdx = emailPart.lastIndexOf('@');
-    if (atIdx === -1) return 'PronaX Kosovë <onboarding@resend.dev>';
-    const domain = emailPart.slice(atIdx + 1);
-    if (!domain || UNVERIFIABLE_WEBMAIL_DOMAINS.has(domain)) {
-      return 'PronaX Kosovë <onboarding@resend.dev>';
+    const parsed = this.parseSenderAddress(rawFrom);
+    if (!parsed || UNVERIFIABLE_WEBMAIL_DOMAINS.has(parsed.domain)) {
+      return DEFAULT_RESEND_SANDBOX_SENDER;
     }
-    return trimmed.includes('<') ? trimmed : `PronaX Kosovë <${emailPart}>`;
+    return `${parsed.name} <${parsed.email}>`;
+  }
+
+  static getMailerSendFallbackSender(): { email: string; name: string } {
+    const testDomain = (process.env.MAILERSEND_TEST_DOMAIN || DEFAULT_MAILERSEND_TEST_DOMAIN).trim();
+    const customTestFrom = (process.env.MAILERSEND_TEST_FROM || '').trim();
+    return {
+      email: customTestFrom && customTestFrom.includes('@') ? customTestFrom : `MS_testdomain@${testDomain}`,
+      name: 'PronaX Kosovë',
+    };
+  }
+
+  /**
+   * Resolves a MailerSend-compatible sender `{ email, name }`: strips any display wrapper (`Name <...>`)
+   * required by MailerSend's JSON schema, and falls back to the MailerSend test domain for webmail addresses.
+   */
+  static resolveMailerSendSender(rawFrom?: string): { email: string; name: string } {
+    const parsed = this.parseSenderAddress(rawFrom);
+    if (!parsed || UNVERIFIABLE_WEBMAIL_DOMAINS.has(parsed.domain)) {
+      return this.getMailerSendFallbackSender();
+    }
+    return { email: parsed.email, name: parsed.name };
   }
 
   static getConfig(): EmailConfig {
@@ -582,7 +643,15 @@ export class EmailTransporter {
           return {
             success: true,
             provider: 'mailersend',
-            message: `MailerSend API aktiv${names.length ? ` me domain: ${names.join(', ')}` : ' (test domain)'} — dërgon te ÇDOKUSH pa verifikuar domain!`,
+            message: `MailerSend API aktiv${names.length ? ` me domain: ${names.join(', ')}` : ' (test domain)'}.`,
+          };
+        }
+        if (res.status === 403) {
+          return {
+            success: true,
+            provider: 'mailersend',
+            message:
+              'Çelësi MailerSend është aktiv me leje "Sending access" (nuk ka qasje te /v1/domains, por mund të dërgojë email).',
           };
         }
         return {
@@ -848,6 +917,38 @@ export class EmailTransporter {
     }
   }
 
+  private static async postResendEmail(
+    apiKey: string,
+    from: string,
+    payload: EmailPayload
+  ): Promise<{ ok: boolean; status: number; messageId?: string; rawMsg?: string }> {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        from,
+        to: payload.to,
+        ...(payload.replyTo ? { reply_to: payload.replyTo } : {}),
+        subject: payload.subject,
+        html: payload.html,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    const data = (await response.json().catch(() => ({}))) as { id?: string; message?: string };
+    if (response.ok) {
+      return { ok: true, status: response.status, messageId: data.id };
+    }
+    return {
+      ok: false,
+      status: response.status,
+      rawMsg: data.message || `Resend API dështoi (status ${response.status}).`,
+    };
+  }
+
   /**
    * Resend Provider
    */
@@ -868,30 +969,24 @@ export class EmailTransporter {
     }
 
     try {
-      const response = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          from: sender,
-          to: payload.to,
-          ...(payload.replyTo ? { reply_to: payload.replyTo } : {}),
-          subject: payload.subject,
-          html: payload.html,
-        }),
-        signal: AbortSignal.timeout(10000),
-      });
+      let attempt = await this.postResendEmail(apiKey, sender, payload);
 
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(data.message || `Resend API dështoi (status ${response.status}).`);
+      // If custom EMAIL_FROM domain is not yet verified in Resend, fall back once to onboarding sender
+      if (
+        !attempt.ok &&
+        sender !== DEFAULT_RESEND_SANDBOX_SENDER &&
+        isResendSandboxError(attempt.rawMsg || '')
+      ) {
+        attempt = await this.postResendEmail(apiKey, DEFAULT_RESEND_SANDBOX_SENDER, payload);
+      }
+
+      if (!attempt.ok) {
+        throw new Error(attempt.rawMsg || `Resend API dështoi (status ${attempt.status}).`);
       }
 
       return {
         success: true,
-        messageId: data.id,
+        messageId: attempt.messageId,
         provider: 'resend',
         simulated: false,
         timestamp: now,
@@ -899,6 +994,7 @@ export class EmailTransporter {
     } catch (err: unknown) {
       const rawMsg = err instanceof Error ? err.message : 'Gabim Resend';
       const msg = sanitizeErrorMessage(rawMsg);
+      console.error('[Resend] Gabim gjatë dërgimit të email-it:', msg);
       return {
         success: false,
         provider: 'resend',
@@ -910,8 +1006,58 @@ export class EmailTransporter {
     }
   }
 
+  private static async postMailerSendEmail(
+    apiKey: string,
+    from: { email: string; name: string },
+    payload: EmailPayload
+  ): Promise<{ ok: boolean; status: number; messageId?: string; rawMsg?: string }> {
+    const body: Record<string, unknown> = {
+      from,
+      to: [{ email: payload.to }],
+      subject: payload.subject,
+      html: payload.html,
+    };
+
+    if (payload.replyTo && payload.replyTo.includes('@')) {
+      body.reply_to = { email: payload.replyTo };
+    }
+
+    const response = await fetch('https://api.mailersend.com/v1/email', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (response.ok || response.status === 202) {
+      return {
+        ok: true,
+        status: response.status,
+        messageId: response.headers.get('X-Message-Id') || `ms_${Date.now()}`,
+      };
+    }
+
+    const errData = (await response.json().catch(() => ({}))) as {
+      message?: string;
+      errors?: Record<string, string[]>;
+    };
+    const errorDetails = errData.errors
+      ? Object.entries(errData.errors)
+          .flatMap(([field, msgs]) => (Array.isArray(msgs) ? msgs.map((m) => `${field}: ${m}`) : []))
+          .join(' | ')
+      : '';
+    const rawMsg =
+      [errData.message, errorDetails].filter(Boolean).join(' — ') ||
+      `MailerSend API dështoi (status ${response.status}).`;
+
+    return { ok: false, status: response.status, rawMsg };
+  }
+
   /**
-   * MailerSend Provider (REST API — sends to anyone even with free test domain)
+   * MailerSend Provider (REST API — supports verified domains and automatic test-domain fallback)
    */
   private static async sendViaMailerSend(payload: EmailPayload): Promise<EmailDeliveryResult> {
     const now = new Date().toISOString();
@@ -928,61 +1074,45 @@ export class EmailTransporter {
       };
     }
 
-    // Build sender: use configured from or the test domain sender
-    const rawFrom = process.env.EMAIL_FROM || config.fromEmail || '';
-    const fromEmail =
-      rawFrom && !rawFrom.includes('outlook.com') && !rawFrom.includes('gmail.com')
-        ? rawFrom
-        : `MS_testdomain@${process.env.MAILERSEND_TEST_DOMAIN || 'test-r9084zv25wjgw63d.mlsender.net'}`;
-    const fromName = 'PronaX Kosovë';
+    const sender = this.resolveMailerSendSender(process.env.EMAIL_FROM || config.fromEmail);
+    const fallbackSender = this.getMailerSendFallbackSender();
 
     try {
-      const body: Record<string, unknown> = {
-        from: { email: fromEmail, name: fromName },
-        to: [{ email: payload.to }],
-        subject: payload.subject,
-        html: payload.html,
-      };
+      let attempt = await this.postMailerSendEmail(apiKey, sender, payload);
 
-      if (payload.replyTo && payload.replyTo.includes('@')) {
-        body.reply_to = { email: payload.replyTo };
+      // If custom EMAIL_FROM domain is not yet verified on MailerSend, fall back once to MailerSend test domain
+      if (
+        !attempt.ok &&
+        sender.email !== fallbackSender.email &&
+        isMailerSendDomainError(attempt.rawMsg || '')
+      ) {
+        attempt = await this.postMailerSendEmail(
+          apiKey,
+          { email: fallbackSender.email, name: sender.name || fallbackSender.name },
+          payload
+        );
       }
 
-      const response = await fetch('https://api.mailersend.com/v1/email', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(10000),
-      });
-
-      // MailerSend returns 202 Accepted on success (no body)
-      if (response.ok || response.status === 202) {
-        const msgId = response.headers.get('X-Message-Id') || `ms_${Date.now()}`;
-        return {
-          success: true,
-          messageId: msgId,
-          provider: 'mailersend',
-          simulated: false,
-          timestamp: now,
-        };
+      if (!attempt.ok) {
+        throw new Error(attempt.rawMsg || `MailerSend API dështoi (status ${attempt.status}).`);
       }
 
-      const errData = (await response.json().catch(() => ({}))) as {
-        message?: string;
-        errors?: Record<string, string[]>;
+      return {
+        success: true,
+        messageId: attempt.messageId,
+        provider: 'mailersend',
+        simulated: false,
+        timestamp: now,
       };
-      const errMsg = errData.message || `MailerSend API dështoi (status ${response.status}).`;
-      throw new Error(errMsg);
     } catch (err: unknown) {
-      const msg = sanitizeErrorMessage(err instanceof Error ? err.message : 'Gabim MailerSend');
+      const rawMsg = err instanceof Error ? err.message : 'Gabim MailerSend';
+      const msg = sanitizeErrorMessage(rawMsg);
       console.error('[MailerSend] Gabim gjatë dërgimit të email-it:', msg);
       return {
         success: false,
         provider: 'mailersend',
         simulated: false,
+        sandboxLimited: isMailerSendSandboxError(rawMsg),
         error: msg,
         timestamp: now,
       };

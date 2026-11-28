@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { VerificationService } from '@/lib/auth/verification';
+import { OTP_CHALLENGE_COOKIE, VerificationService } from '@/lib/auth/verification';
 import { UserStore } from '@/lib/auth/user-store';
 import {
   SESSION_COOKIE,
@@ -43,13 +43,22 @@ export async function POST(req: NextRequest) {
     }
 
     const normalizedEmail = email.toLowerCase().trim();
+    const challengeCookie = req.cookies.get(OTP_CHALLENGE_COOKIE)?.value || null;
+    const isSecure =
+      req.nextUrl.protocol === 'https:' ||
+      req.headers.get('x-forwarded-proto') === 'https';
 
     // 1. Verify code against stored hash, expiry, purpose, and attempt limits
-    const result = await VerificationService.verifyCode(normalizedEmail, cleanCode, purpose);
+    const result = await VerificationService.verifyCode(
+      normalizedEmail,
+      cleanCode,
+      purpose,
+      challengeCookie
+    );
 
     if (!result.success) {
       const statusCode = result.expired ? 410 : 400;
-      return NextResponse.json(
+      const errResp = NextResponse.json(
         {
           error: result.error,
           remainingAttempts: result.remainingAttempts,
@@ -57,32 +66,88 @@ export async function POST(req: NextRequest) {
         },
         { status: statusCode }
       );
+      if (result.updatedChallengeToken) {
+        errResp.cookies.set(OTP_CHALLENGE_COOKIE, result.updatedChallengeToken, {
+          path: '/api/auth',
+          httpOnly: true,
+          secure: isSecure,
+          sameSite: 'lax',
+          maxAge: 300,
+        });
+      } else if (result.clearChallenge) {
+        errResp.cookies.set(OTP_CHALLENGE_COOKIE, '', {
+          path: '/api/auth',
+          httpOnly: true,
+          secure: isSecure,
+          sameSite: 'lax',
+          maxAge: 0,
+        });
+      }
+      return errResp;
     }
 
-    // 2. Code is valid! Attempt Supabase session completion if credentials provided
+    // 2. Code is valid! Attempt Supabase session & user metadata lookup
     let supabaseSession = null;
-    if (password) {
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    let supabaseUser: {
+      id?: string;
+      user_metadata?: Record<string, unknown>;
+    } | null = null;
+    let supabaseProfileRole: string | null = null;
 
-      if (supabaseUrl && supabaseKey && !supabaseUrl.includes('your-project')) {
-        try {
-          const { createClient } = await import('@supabase/supabase-js');
-          const supabase = createClient(supabaseUrl, supabaseKey);
-          const { data } = await supabase.auth.signInWithPassword({
-            email: normalizedEmail,
-            password,
-          });
-          supabaseSession = data?.session || null;
-        } catch {
-          // Fall through to signed session creation
+    const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+    const supabaseAnonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
+    const supabaseServiceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+
+    if (password && supabaseUrl && supabaseAnonKey && !supabaseUrl.includes('your-project')) {
+      try {
+        const { createClient } = await import('@supabase/supabase-js');
+        const supabase = createClient(supabaseUrl, supabaseAnonKey);
+        const { data } = await supabase.auth.signInWithPassword({
+          email: normalizedEmail,
+          password,
+        });
+        supabaseSession = data?.session || null;
+        supabaseUser = data?.user || null;
+
+        if (supabaseUser?.id && supabaseServiceKey) {
+          try {
+            const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
+              auth: { persistSession: false, autoRefreshToken: false },
+            });
+            const { data: profile } = await supabaseAdmin
+              .from('profiles')
+              .select('role')
+              .eq('id', supabaseUser.id)
+              .single();
+            if (typeof profile?.role === 'string') {
+              supabaseProfileRole = profile.role;
+            }
+          } catch {
+            // Optional if profiles table doesn't exist
+          }
         }
+      } catch {
+        // Fall through to signed session creation
       }
     }
 
     const userRecord = UserStore.findByEmail(normalizedEmail);
-    const authoritativeRole = userRecord?.role || 'user';
-    const fullName = userRecord?.fullName || normalizedEmail.split('@')[0];
+    const metaRole =
+      typeof supabaseUser?.user_metadata?.user_role === 'string' &&
+      supabaseUser.user_metadata.user_role === 'agency'
+        ? 'agency'
+        : null;
+
+    const authoritativeRole = UserStore.isBootstrapAdminEmail(normalizedEmail)
+      ? 'admin'
+      : userRecord?.role || supabaseProfileRole || metaRole || 'user';
+
+    const metaFullName =
+      typeof supabaseUser?.user_metadata?.full_name === 'string'
+        ? supabaseUser.user_metadata.full_name.trim()
+        : '';
+
+    const fullName = userRecord?.fullName || metaFullName || normalizedEmail.split('@')[0];
 
     // 3. Issue unified HttpOnly signed session cookie
     const sessionToken = await createSessionToken({
@@ -116,11 +181,16 @@ export async function POST(req: NextRequest) {
       sessionCreated: true,
     });
 
-    if (sessionToken) {
-      const isSecure =
-        req.nextUrl.protocol === 'https:' ||
-        req.headers.get('x-forwarded-proto') === 'https';
+    // Clear consumed OTP challenge cookie
+    response.cookies.set(OTP_CHALLENGE_COOKIE, '', {
+      path: '/api/auth',
+      httpOnly: true,
+      secure: isSecure,
+      sameSite: 'lax',
+      maxAge: 0,
+    });
 
+    if (sessionToken) {
       response.cookies.set(SESSION_COOKIE, sessionToken, {
         path: '/',
         httpOnly: true,

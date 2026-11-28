@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AuthVerificationAgent } from '@/lib/ai/agents/auth-verification';
 import { UserStore } from '@/lib/auth/user-store';
+import { OTP_CHALLENGE_COOKIE } from '@/lib/auth/verification';
 
 export async function POST(req: NextRequest) {
   try {
@@ -25,14 +26,22 @@ export async function POST(req: NextRequest) {
 
     // 1. Account existence and credential check (ALWAYS required server-side for login)
     if (purpose === 'login') {
-      const user = UserStore.findByEmail(normalizedEmail);
+      if (!password || typeof password !== 'string') {
+        return NextResponse.json(
+          { error: 'Ju lutem shënoni fjalëkalimin.' },
+          { status: 400 }
+        );
+      }
 
-      // Check against Supabase if configured
+      const localUser = UserStore.findByEmail(normalizedEmail);
+      const localPasswordValid = Boolean(localUser && UserStore.verifyPassword(normalizedEmail, password));
+
       let supabaseFound = false;
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      let supabaseAuthError = '';
+      const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+      const supabaseKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
 
-      if (supabaseUrl && supabaseKey && !supabaseUrl.includes('your-project') && password) {
+      if (supabaseUrl && supabaseKey && !supabaseUrl.includes('your-project')) {
         try {
           const { createClient } = await import('@supabase/supabase-js');
           const supabase = createClient(supabaseUrl, supabaseKey);
@@ -43,49 +52,44 @@ export async function POST(req: NextRequest) {
           if (!authError && data?.user) {
             supabaseFound = true;
           } else if (authError) {
-            return NextResponse.json(
-              { error: 'Email ose fjalëkalimi janë të gabuar. Ju lutem provoni përsëri.' },
-              { status: 401 }
-            );
+            supabaseAuthError = authError.message || '';
           }
         } catch {
-          // Supabase offline, fallback to UserStore
+          // Supabase unreachable; rely on local UserStore check below
         }
       }
 
-      // Require an existing account in local store or Supabase (no auto-provisioning with default passwords)
-      if (!user && !supabaseFound) {
-        return NextResponse.json(
-          { error: 'Llogaria nuk ekziston ose kredencialet janë të gabuara.' },
-          { status: 401 }
-        );
-      }
-
-      // If user exists in local store, verify password
-      if (user && !supabaseFound) {
-        if (!password) {
+      // Fail closed unless validated by either Supabase Auth or local UserStore
+      if (!supabaseFound && !localPasswordValid) {
+        if (supabaseAuthError.toLowerCase().includes('email not confirmed')) {
           return NextResponse.json(
-            { error: 'Ju lutem shënoni fjalëkalimin.' },
-            { status: 400 }
-          );
-        }
-        const isPasswordValid = UserStore.verifyPassword(normalizedEmail, password);
-        if (!isPasswordValid) {
-          return NextResponse.json(
-            { error: 'Fjalëkalimi i dhënë është i pasaktë. Ju lutem provoni përsëri.' },
+            {
+              error:
+                'Llogaria juaj në Supabase kërkon konfirmimin e email-it të regjistrimit (ose krijoni llogari të re / kyçuni me Google).',
+            },
             { status: 401 }
           );
         }
+        return NextResponse.json(
+          {
+            error: localUser
+              ? 'Fjalëkalimi i dhënë është i pasaktë. Ju lutem provoni përsëri.'
+              : 'Email ose fjalëkalimi janë të gabuar. Ju lutem provoni përsëri.',
+          },
+          { status: 401 }
+        );
       }
     }
 
     const lang = (body.language || 'sq') as 'sq' | 'en';
     const clientIp = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '127.0.0.1';
+    const existingChallengeCookie = req.cookies.get(OTP_CHALLENGE_COOKIE)?.value || null;
 
     // 2. Delegate to Agent 9 (Auth & 2FA Verification Agent)
     const otpResult = await AuthVerificationAgent.sendVerificationOtp(normalizedEmail, purpose, lang, {
       ipAddress: clientIp,
       deviceInfo: req.headers.get('user-agent') || undefined,
+      sealedChallengeToken: existingChallengeCookie,
     });
 
     if (!otpResult.success) {
@@ -104,7 +108,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       message: otpResult.message,
       challengeId: otpResult.challengeId,
@@ -113,6 +117,22 @@ export async function POST(req: NextRequest) {
       isSimulated: otpResult.deliveryResult?.simulated,
       errorCode: otpResult.errorCode,
     });
+
+    if (otpResult.sealedChallenge) {
+      const isSecure =
+        req.nextUrl.protocol === 'https:' ||
+        req.headers.get('x-forwarded-proto') === 'https';
+
+      response.cookies.set(OTP_CHALLENGE_COOKIE, otpResult.sealedChallenge, {
+        path: '/api/auth',
+        httpOnly: true,
+        secure: isSecure,
+        sameSite: 'lax',
+        maxAge: 300,
+      });
+    }
+
+    return response;
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : 'Dështoi dërgimi i kodit të verifikimit.';
     return NextResponse.json({ error: errorMsg }, { status: 500 });

@@ -577,6 +577,15 @@ async function runTests() {
         promotedOAuth.role === 'admin',
         '9.5 Comma-separated BOOTSTRAP_ADMIN_EMAIL promotes matching OAuth user when ALLOW_ADMIN_BOOTSTRAP=true'
       );
+
+      const msFromCustom = EmailTransporter.resolveMailerSendSender('PronaX <noreply@pronax.online>');
+      const msFromWebmail = EmailTransporter.resolveMailerSendSender('pronaxestate@outlook.com');
+      assert(
+        msFromCustom.email === 'noreply@pronax.online' &&
+        msFromCustom.name === 'PronaX' &&
+        msFromWebmail.email.includes('mlsender.net'),
+        '9.6 MailerSend sender strips display-name wrapper and falls back to test domain for webmail'
+      );
     } finally {
       if (prevAllowBoot !== undefined) process.env.ALLOW_ADMIN_BOOTSTRAP = prevAllowBoot;
       else delete process.env.ALLOW_ADMIN_BOOTSTRAP;
@@ -587,6 +596,56 @@ async function runTests() {
       if (backupUsers) fs.writeFileSync(usersFile, backupUsers);
       else fs.rmSync(usersFile, { force: true });
     }
+
+    // -----------------------------------------------------------------------
+    // 10. Serverless Cross-Lambda Sealed OTP Challenge Verification
+    // -----------------------------------------------------------------------
+    console.log('\n[10] Serverless sealed OTP challenge security & replay protection');
+    const nodeCrypto = require('crypto');
+
+    const createdOtp = await VerificationService.createCode(`sealed.${Date.now()}@pronax.test`, 'login');
+    assert(
+      createdOtp.success === true &&
+      typeof createdOtp.sealedChallenge === 'string' &&
+      createdOtp.sealedChallenge.startsWith('otp:v1:'),
+      '10.1 createCode produces AES-256-GCM sealedChallenge token'
+    );
+
+    const lambdaEmail = `lambda.${Date.now()}@pronax.test`;
+    const sealedToken = VerificationService.sealChallenge({
+      challengeId: `chg_${Date.now()}_${Math.random().toString(36).slice(2)}`,
+      email: lambdaEmail,
+      purpose: 'login',
+      codeHash: nodeCrypto.createHash('sha256').update('739182').digest('hex'),
+      attempts: 0,
+      maxAttempts: 5,
+      createdAt: Date.now(),
+      expiresAt: Date.now() + 300000,
+      lastSentAt: Date.now(),
+      verified: false,
+    });
+
+    const wrongPurposeRes = await VerificationService.verifyCode(lambdaEmail, '739182', 'password_reset', sealedToken);
+    const wrongEmailRes = await VerificationService.verifyCode('other@pronax.test', '739182', 'login', sealedToken);
+    const tamperedToken = sealedToken ? sealedToken.slice(0, -4) + 'AAAA' : '';
+    const tamperedRes = await VerificationService.verifyCode(lambdaEmail, '739182', 'login', tamperedToken);
+    assert(
+      !wrongPurposeRes.success && !wrongEmailRes.success && !tamperedRes.success,
+      '10.2 Sealed OTP rejects wrong purpose, wrong email, and tampered ciphertexts'
+    );
+
+    const wrongDigitRes = await VerificationService.verifyCode(lambdaEmail, '000000', 'login', sealedToken);
+    const updatedToken = wrongDigitRes.updatedChallengeToken;
+    const validAfterRetryRes = await VerificationService.verifyCode(lambdaEmail, '739182', 'login', updatedToken);
+    const replayAfterConsumeRes = await VerificationService.verifyCode(lambdaEmail, '739182', 'login', updatedToken);
+    assert(
+      !wrongDigitRes.success &&
+      wrongDigitRes.remainingAttempts === 4 &&
+      Boolean(updatedToken) &&
+      validAfterRetryRes.success === true &&
+      replayAfterConsumeRes.success === false,
+      '10.3 Sealed OTP decrements attempts, verifies across isolated state, and blocks reuse after consumption'
+    );
 
   } finally {
     if (prevAuthSecret !== undefined) process.env.AUTH_SECRET = prevAuthSecret;

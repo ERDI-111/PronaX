@@ -14,6 +14,7 @@ export interface OtpRequestResult {
   success: boolean;
   message: string;
   challengeId?: string;
+  sealedChallenge?: string;
   waitSeconds?: number;
   deliveryResult?: EmailDeliveryResult;
   error?: string;
@@ -43,12 +44,16 @@ export class AuthVerificationAgent {
     email: string,
     purpose: OtpPurpose = 'registration',
     lang: 'sq' | 'en' = 'sq',
-    metadata?: { ipAddress?: string; deviceInfo?: string }
+    metadata?: { ipAddress?: string; deviceInfo?: string; sealedChallengeToken?: string | null }
   ): Promise<OtpRequestResult> {
     const normalizedEmail = email.toLowerCase().trim();
 
     // 1. Generate code via deterministic cryptographically secure backend scoped to purpose
-    const codeResult = await VerificationService.createCode(normalizedEmail, purpose);
+    const codeResult = await VerificationService.createCode(
+      normalizedEmail,
+      purpose,
+      metadata?.sealedChallengeToken
+    );
     if (!codeResult.success || !codeResult.code) {
       return {
         success: false,
@@ -128,14 +133,20 @@ export class AuthVerificationAgent {
       errorCode,
       deliveryResult,
       challengeId: codeResult.challengeId,
+      sealedChallenge: deliveryResult.success ? codeResult.sealedChallenge : undefined,
     };
   }
 
   /**
    * Deterministic server-side verification of OTP code.
    */
-  static async verifyOtp(email: string, code: string, purpose: OtpPurpose = 'login'): Promise<OtpVerifyResult> {
-    return VerificationService.verifyCode(email, code, purpose);
+  static async verifyOtp(
+    email: string,
+    code: string,
+    purpose: OtpPurpose = 'login',
+    sealedChallengeToken?: string | null
+  ): Promise<OtpVerifyResult> {
+    return VerificationService.verifyCode(email, code, purpose, sealedChallengeToken);
   }
 
   /**
