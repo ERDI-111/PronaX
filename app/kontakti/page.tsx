@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import { PRONAX_TIKTOK_HANDLE, PRONAX_TIKTOK_URL, TikTokIcon } from '@/components/TikTokLink';
 import { Mail, MapPin, Phone, MessageSquare, Clock, ShieldCheck, CheckCircle2, AlertCircle, Send } from 'lucide-react';
 
 export default function ContactPage() {
@@ -112,6 +113,24 @@ export default function ContactPage() {
                 <div>
                   <span className="font-bold text-slate-900 block">Orari i Mbështetjes:</span>
                   <span className="text-slate-600">E Hënë – E Shtunë: 09:00 – 18:00</span>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3.5 text-xs">
+                <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center flex-shrink-0">
+                  <TikTokIcon className="w-4 h-4" />
+                </div>
+                <div>
+                  <span className="font-bold text-slate-900 block">Rrjetet Sociale (TikTok):</span>
+                  <a
+                    href={PRONAX_TIKTOK_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-emerald-600 font-semibold hover:underline"
+                  >
+                    {PRONAX_TIKTOK_HANDLE}
+                  </a>
+                  <span className="text-[11px] text-slate-400 block mt-0.5">Video ture të pronave & lajmet e fundit</span>
                 </div>
               </div>
             </div>

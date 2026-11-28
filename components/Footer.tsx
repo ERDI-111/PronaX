@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ShieldCheck, Mail, MapPin, Globe, Lock, FileText, HelpCircle } from 'lucide-react';
+import { PRONAX_TIKTOK_HANDLE, PRONAX_TIKTOK_URL, TikTokIcon } from '@/components/TikTokLink';
 
 export default function Footer() {
   return (
@@ -23,6 +24,18 @@ export default function Footer() {
             <div className="flex items-center gap-2 text-xs text-emerald-400 font-medium">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
               <span>Transaksione të enkriptuara 256-bit SSL</span>
+            </div>
+            <div className="pt-1">
+              <a
+                href={PRONAX_TIKTOK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`PronaX në TikTok (${PRONAX_TIKTOK_HANDLE})`}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-emerald-500/15 border border-slate-700/80 hover:border-emerald-500/50 text-xs font-semibold text-white hover:text-emerald-300 transition-colors"
+              >
+                <TikTokIcon className="w-4 h-4 text-emerald-400" />
+                <span>Na ndiqni në TikTok ({PRONAX_TIKTOK_HANDLE})</span>
+              </a>
             </div>
           </div>
 

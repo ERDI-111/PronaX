@@ -1,4 +1,5 @@
 import React from 'react';
+import { PRONAX_TIKTOK_URL } from '@/components/TikTokLink';
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://pronax-ks.com';
 
@@ -9,6 +10,7 @@ export function OrganizationJsonLd() {
     name: 'PronaX',
     alternateName: 'PronaX Kosovë',
     url: BASE_URL,
+    sameAs: [PRONAX_TIKTOK_URL],
     logo: `${BASE_URL}/icon-192.svg`,
     description:
       'Prona që kërkon. Shtëpia që meriton. Tregu kryesor i pasurive të paluajtshme në Republikën e Kosovës.',
