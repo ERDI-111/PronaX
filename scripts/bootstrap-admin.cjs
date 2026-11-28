@@ -35,7 +35,7 @@ function main() {
     process.exit(1);
   }
 
-  const dataDir = path.join(process.cwd(), 'data');
+  const dataDir = process.env.PRONAX_DATA_DIR?.trim() || path.join(process.cwd(), 'data');
   const usersFile = path.join(dataDir, 'users.json');
 
   if (!fs.existsSync(dataDir)) {

@@ -42,8 +42,34 @@ function loadUsersFromDisk() {
     console.error('Failed to load users from disk:', err);
   }
 
-  // No automatic admin seeding on normal startup.
-  // Use the explicit CLI bootstrap procedure (scripts/bootstrap-admin.cjs) instead.
+  // Controlled one-time/container bootstrap ONLY when explicitly opted-in via environment variables.
+  // Requires ALLOW_ADMIN_BOOTSTRAP=true, valid BOOTSTRAP_ADMIN_EMAIL, and >= 12 char BOOTSTRAP_ADMIN_PASSWORD.
+  if (process.env.ALLOW_ADMIN_BOOTSTRAP === 'true') {
+    const adminEmail = (process.env.BOOTSTRAP_ADMIN_EMAIL || '').toLowerCase().trim();
+    const adminPass = process.env.BOOTSTRAP_ADMIN_PASSWORD || '';
+    const adminName = (process.env.BOOTSTRAP_ADMIN_NAME || 'Administrator PronaX').trim();
+
+    if (adminEmail && adminEmail.includes('@') && adminPass.length >= 12) {
+      const existing = inMemoryUsers.get(adminEmail);
+      if (!existing || existing.role !== 'admin') {
+        const salt = crypto.randomBytes(16).toString('hex');
+        const passwordHash = hashPassword(adminPass, salt);
+        inMemoryUsers.set(adminEmail, {
+          id: existing?.id || `usr_admin_${Date.now().toString().slice(-6)}`,
+          email: adminEmail,
+          fullName: existing?.fullName || adminName,
+          phone: existing?.phone || '',
+          role: 'admin',
+          passwordHash,
+          salt,
+          createdAt: existing?.createdAt || new Date().toISOString(),
+          isVerified: true,
+        });
+        saveUsersToDisk();
+      }
+    }
+  }
+
   isInitialized = true;
 }
 
