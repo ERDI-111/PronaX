@@ -125,9 +125,11 @@ function HeaderContent() {
           
           {/* Brand Logo */}
           <Link href="/" className="flex items-center gap-3 group shrink-0" onClick={() => setMobileOpen(false)}>
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white font-black text-xl shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform">
-              P
-            </div>
+            <img
+              src="/images/logo.jpg"
+              alt="PronaX Real Estate Kosovo"
+              className="w-11 h-11 rounded-xl object-cover shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform border border-emerald-500/30"
+            />
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="text-xl font-black tracking-tight text-white">Prona</span>

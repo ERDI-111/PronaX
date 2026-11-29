@@ -9,10 +9,12 @@ export default function Footer() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8 mb-10">
           {/* Brand Info */}
           <div className="space-y-4 lg:col-span-2">
-            <div className="flex items-center gap-2">
-              <div className="w-9 h-9 rounded-lg bg-emerald-600 flex items-center justify-center text-white font-bold text-xl">
-                P
-              </div>
+            <div className="flex items-center gap-3">
+              <img
+                src="/images/logo.jpg"
+                alt="PronaX Real Estate Kosovo"
+                className="w-11 h-11 rounded-xl object-cover border border-emerald-500/30 shadow-md"
+              />
               <span className="text-2xl font-black text-white">Prona<span className="text-emerald-400">X</span></span>
               <span className="text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold uppercase tracking-wider ml-1">
                 Kosovë
