@@ -1,6 +1,6 @@
 // PronaX Kosovo - Lightweight Service Worker for Offline Resilience
 // Cache version — bump this string on every release to invalidate old caches.
-const CACHE_VERSION = '2';
+const CACHE_VERSION = '3';
 const CACHE_NAME = 'pronax-cache-v' + CACHE_VERSION;
 
 const OFFLINE_URLS = [
