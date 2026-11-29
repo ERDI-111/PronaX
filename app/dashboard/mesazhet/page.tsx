@@ -30,6 +30,8 @@ export default function MessagesPage() {
   const [loading, setLoading] = useState(true);
   const [activeConvId, setActiveConvId] = useState<string>('');
   const [inputText, setInputText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sendStatus, setSendStatus] = useState<'idle' | 'sent' | 'error'>('idle');
 
   useEffect(() => {
     fetch('/api/messages')
@@ -70,29 +72,48 @@ export default function MessagesPage() {
 
   const activeConv = conversations.find(c => c.id === activeConvId) || conversations[0];
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputText.trim() || !activeConv) return;
+    if (!inputText.trim() || !activeConv || sending) return;
 
+    const text = inputText.trim();
     const newMsg: Message = {
       id: `m-${Date.now()}`,
       sender: 'seller',
-      text: inputText,
+      text,
       timestamp: new Date().toLocaleTimeString('sq-AL', { hour: '2-digit', minute: '2-digit' }),
     };
 
+    // Add message to UI immediately (optimistic update)
     setConversations(prev => prev.map(c => {
       if (c.id === activeConvId) {
-        return {
-          ...c,
-          lastMessage: inputText,
-          messages: [...c.messages, newMsg],
-        };
+        return { ...c, lastMessage: text, messages: [...c.messages, newMsg] };
       }
       return c;
     }));
-
     setInputText('');
+    setSending(true);
+    setSendStatus('idle');
+
+    try {
+      const res = await fetch('/api/messages/reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          toEmail: activeConv.userEmail,
+          toName: activeConv.userName,
+          replyText: text,
+          propertyTitle: activeConv.propertyTitle,
+        }),
+      });
+      const data = await res.json();
+      setSendStatus(data.success && data.delivered ? 'sent' : 'error');
+    } catch {
+      setSendStatus('error');
+    } finally {
+      setSending(false);
+      setTimeout(() => setSendStatus('idle'), 4000);
+    }
   };
 
   return (
@@ -230,6 +251,17 @@ export default function MessagesPage() {
                     ))}
                   </div>
 
+                  {/* Send status toast */}
+                  {sendStatus !== 'idle' && (
+                    <div className={`mx-3 mb-2 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 ${
+                      sendStatus === 'sent'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-red-50 text-red-700 border border-red-200'
+                    }`}>
+                      {sendStatus === 'sent' ? '✓ Emaili u dërgua te useri!' : '✗ Dërgimi dështoi — kontrollo Resend'}
+                    </div>
+                  )}
+
                   {/* Chat input */}
                   <form onSubmit={handleSend} className="p-3 border-t border-slate-100 bg-white flex gap-2">
                     <input
@@ -237,15 +269,20 @@ export default function MessagesPage() {
                       value={inputText}
                       onChange={(e) => setInputText(e.target.value)}
                       placeholder="Shkruaj përgjigjen tuaj..."
-                      className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-slate-50"
+                      disabled={sending}
+                      className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-slate-50 disabled:opacity-60"
                     />
                     <button
                       type="submit"
-                      disabled={!inputText.trim()}
+                      disabled={!inputText.trim() || sending}
                       className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs transition-colors flex items-center gap-1.5"
                     >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>Dërgo</span>
+                      {sending ? (
+                        <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <Send className="w-3.5 h-3.5" />
+                      )}
+                      <span>{sending ? 'Duke dërguar...' : 'Dërgo'}</span>
                     </button>
                   </form>
                 </>
