@@ -88,8 +88,22 @@ export async function POST(req: NextRequest) {
     const coverIndex = typeof body.cover_image_index === 'number' ? body.cover_image_index : 0;
     const coverImage = images[coverIndex] || images[0] || defaultCityPhoto;
 
-    // If Free plan (0€ - 3 ditë), activate immediately so property is visible on site
+    // If Free plan (0€ - 3 ditë), enforce 1 free listing lifetime limit per user
     const isFree = planId === 'free';
+    if (isFree) {
+      const alreadyUsedFree = await PaymentStore.hasUsedFreePlan(ownerId, sellerEmail);
+      if (alreadyUsedFree) {
+        return NextResponse.json(
+          {
+            error:
+              'Plani Falas (0.00 €) mund të përdoret vetëm një herë për përdorues. Për të publikuar pronë tjetër ose pas skadimit të provës 3-ditore, ju lutem zgjidhni Planin Javor (2.99 €) ose Mujor (9.99 €).',
+            code: 'FREE_PLAN_LIMIT_REACHED',
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const durationDays = isFree ? 3 : (planId === 'weekly' ? 7 : 30);
     const expiresAt = isFree
       ? new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString()

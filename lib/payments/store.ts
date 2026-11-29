@@ -537,6 +537,63 @@ export class PaymentStore {
     return prop;
   }
 
+  /**
+   * Checks whether a user has EVER used the 0 € Free Plan (3-day trial).
+   * Free plan is strictly limited to 1 listing total per user (lifetime):
+   * even after expiration or deletion, a second listing or republish requires a paid plan.
+   */
+  static async hasUsedFreePlan(userId: string, email?: string): Promise<boolean> {
+    const cleanEmail = email?.trim().toLowerCase() || '';
+    const cleanUserId = userId?.trim() || '';
+
+    // 1. Check Supabase (authoritative on Vercel)
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        if (cleanUserId) {
+          const { data: byOwner } = await sb
+            .from('properties')
+            .select('id')
+            .eq('plan_id', 'free')
+            .eq('owner_id', cleanUserId)
+            .limit(1);
+          if (byOwner && byOwner.length > 0) return true;
+        }
+        if (cleanEmail) {
+          const { data: byEmail } = await sb
+            .from('properties')
+            .select('id')
+            .eq('plan_id', 'free')
+            .ilike('owner_email', cleanEmail)
+            .limit(1);
+          if (byEmail && byEmail.length > 0) return true;
+        }
+      }
+    } catch (err) {
+      console.warn('[Store] Supabase hasUsedFreePlan check warning:', err);
+    }
+
+    // 2. Check local disk properties
+    const props = Object.values(getPropertiesMap());
+    const usedPropOnDisk = props.some((p) => {
+      const matchesUser =
+        (cleanUserId && p.owner_id === cleanUserId) ||
+        (cleanEmail && (p.owner_email || '').trim().toLowerCase() === cleanEmail);
+      return matchesUser && p.plan_id === 'free';
+    });
+    if (usedPropOnDisk) return true;
+
+    // 3. Check local disk free-plan payment audit records (survives even if property was deleted)
+    const payments = Object.values(getPaymentsMap());
+    const usedPaymentOnDisk = payments.some((pay) => {
+      const matchesUser =
+        (cleanUserId && pay.user_id === cleanUserId) ||
+        (cleanEmail && pay.user_id.trim().toLowerCase() === cleanEmail);
+      return matchesUser && (pay.provider === 'free_plan' || pay.plan_id === 'free');
+    });
+    return usedPaymentOnDisk;
+  }
+
   // Payments (persisted to disk + synced to Supabase when configured)
   static async createPayment(payment: PaymentRecord): Promise<PaymentRecord> {
     const payments = getPaymentsMap();

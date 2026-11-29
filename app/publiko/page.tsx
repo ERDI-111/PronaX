@@ -57,6 +57,7 @@ export default function PropertyPublishingWizard() {
   // User Authentication State
   const [currentUser, setCurrentUser] = useState<{ email: string; name?: string } | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [canUseFreePlan, setCanUseFreePlan] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -66,10 +67,17 @@ export default function PropertyPublishingWizard() {
         if (res.ok) {
           const data = (await res.json()) as {
             authenticated?: boolean;
+            canUseFreePlan?: boolean;
             user?: { email: string; fullName?: string; name?: string } | null;
           };
           if (active && data.authenticated && data.user?.email) {
             setCurrentUser({ email: data.user.email, name: data.user.fullName || data.user.name });
+            if (typeof data.canUseFreePlan === 'boolean') {
+              setCanUseFreePlan(data.canUseFreePlan);
+              if (!data.canUseFreePlan) {
+                setSelectedPlanId((prev) => (prev === 'free' ? 'weekly' : prev));
+              }
+            }
             setFormData((prev) => ({
               ...prev,
               seller_email: data.user!.email,
@@ -404,6 +412,10 @@ export default function PropertyPublishingWizard() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
+        if (data.code === 'FREE_PLAN_LIMIT_REACHED') {
+          setCanUseFreePlan(false);
+          setSelectedPlanId('weekly');
+        }
         throw new Error(data.error || 'Dështoi ruajtja e pronës.');
       }
 
@@ -1270,24 +1282,32 @@ export default function PropertyPublishingWizard() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-left">
                 {/* PLAN 1: FREE */}
                 <div
-                  onClick={() => setSelectedPlanId('free')}
-                  className={`rounded-2xl p-5 border-2 cursor-pointer transition-all flex flex-col justify-between ${
-                    selectedPlanId === 'free'
-                      ? 'border-emerald-500 bg-emerald-50/50 ring-2 ring-emerald-400/30 shadow-md'
-                      : 'border-slate-200 bg-white hover:border-slate-300'
+                  onClick={() => { if (canUseFreePlan) setSelectedPlanId('free'); }}
+                  className={`rounded-2xl p-5 border-2 transition-all flex flex-col justify-between ${
+                    !canUseFreePlan
+                      ? 'border-slate-200 bg-slate-50 opacity-65 cursor-not-allowed'
+                      : selectedPlanId === 'free'
+                        ? 'border-emerald-500 bg-emerald-50/50 ring-2 ring-emerald-400/30 shadow-md cursor-pointer'
+                        : 'border-slate-200 bg-white hover:border-slate-300 cursor-pointer'
                   }`}
                 >
                   <div>
                     <div className="flex justify-between items-center mb-2">
                       <span className="font-bold text-xs uppercase tracking-wider text-slate-700">FALAS</span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">3 Ditë</span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        canUseFreePlan ? 'bg-slate-100 text-slate-700' : 'bg-amber-100 text-amber-800'
+                      }`}>
+                        {canUseFreePlan ? '3 Ditë (1 herë)' : 'E përdorur (1/1)'}
+                      </span>
                     </div>
                     <div className="mb-2">
                       <span className="text-3xl font-black text-slate-900">0 €</span>
                       <span className="text-xs text-slate-500 ml-1">/ 3 ditë</span>
                     </div>
                     <p className="text-[11px] text-slate-500 mb-4">
-                      Provë falas pa pagesë. Skadon automatikisht pas 3 ditësh.
+                      {canUseFreePlan
+                        ? 'Provë falas njëherëshe (vetëm 1 pronë për përdorues). Skadon automatikisht pas 3 ditësh.'
+                        : 'Keni përdorur tashmë publikimin tuaj falas. Për pronë tjetër ose pas skadimit 3-ditor, zgjidhni Planin Javor ose Mujor.'}
                     </p>
                     <ul className="space-y-2 text-xs text-slate-600">
                       {PRONAX_PRICING_PLANS.free.features.map((f, i) => (
@@ -1301,14 +1321,24 @@ export default function PropertyPublishingWizard() {
                   <div className="mt-5 pt-3 border-t border-slate-100">
                     <button
                       type="button"
-                      onClick={(e) => { e.stopPropagation(); setSelectedPlanId('free'); }}
+                      disabled={!canUseFreePlan}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (canUseFreePlan) setSelectedPlanId('free');
+                      }}
                       className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition-all ${
-                        selectedPlanId === 'free'
-                          ? 'bg-emerald-600 text-white shadow-sm'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        !canUseFreePlan
+                          ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                          : selectedPlanId === 'free'
+                            ? 'bg-emerald-600 text-white shadow-sm'
+                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                       }`}
                     >
-                      {selectedPlanId === 'free' ? '✓ Plani i Zgjedhur' : 'Zgjidh Falas'}
+                      {!canUseFreePlan
+                        ? 'Plani Falas u përdor'
+                        : selectedPlanId === 'free'
+                          ? '✓ Plani i Zgjedhur'
+                          : 'Zgjidh Falas'}
                     </button>
                   </div>
                 </div>
