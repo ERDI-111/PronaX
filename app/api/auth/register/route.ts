@@ -97,6 +97,19 @@ export async function POST(req: NextRequest) {
               role: assignedRole,
               is_verified: true,
             });
+            if (assignedRole === 'agency') {
+              await supabaseAdmin.from('agencies').insert({
+                owner_user_id: created.user.id,
+                name: emriAgjencise || fullName,
+                slug: `${(emriAgjencise || fullName).toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString().slice(-4)}`,
+                municipality: komuna || 'Prishtinë',
+                arbk_number: licencaArbk || null,
+                phone: telefoni || null,
+                email: normalizedEmail,
+                status: 'pending',
+                documents_uploaded: Boolean(licencaArbk),
+              });
+            }
           } catch {
             // Optional if DB tables have not been migrated yet
           }

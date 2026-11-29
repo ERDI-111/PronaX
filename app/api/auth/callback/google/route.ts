@@ -135,6 +135,47 @@ export async function GET(req: NextRequest) {
       provider: 'google',
     });
 
+    // Best-effort sync to Supabase Auth + profiles so Admin Panel sees Google OAuth users on Vercel
+    const sbUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+    const sbServiceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    if (sbUrl && sbServiceKey && !sbUrl.includes('your-project')) {
+      try {
+        const { createClient } = await import('@supabase/supabase-js');
+        const sbAdmin = createClient(sbUrl, sbServiceKey, {
+          auth: { autoRefreshToken: false, persistSession: false },
+        });
+        let sbUserId: string | null = null;
+        const { data: created, error: createErr } = await sbAdmin.auth.admin.createUser({
+          email: user.email,
+          email_confirm: true,
+          user_metadata: {
+            full_name: user.fullName || profile.name,
+            user_role: user.role,
+            auth_provider: 'google',
+            avatar_url: profile.picture || undefined,
+          },
+        });
+        if (!createErr && created?.user?.id) {
+          sbUserId = created.user.id;
+        } else {
+          const { data: listed } = await sbAdmin.auth.admin.listUsers({ perPage: 200 });
+          const match = listed?.users?.find((u) => u.email?.toLowerCase() === user.email.toLowerCase());
+          if (match?.id) sbUserId = match.id;
+        }
+        if (sbUserId) {
+          await sbAdmin.from('profiles').upsert({
+            id: sbUserId,
+            email: user.email,
+            full_name: user.fullName || profile.name,
+            role: user.role === 'admin' ? 'admin' : user.role === 'agency' ? 'agency' : 'user',
+            is_verified: true,
+          });
+        }
+      } catch (syncErr) {
+        console.warn('[google-oauth] Supabase user sync warning:', syncErr);
+      }
+    }
+
     const destination =
       user.role === 'admin' && redirectTo === DEFAULT_AFTER_LOGIN ? '/admin/dashboard' : redirectTo;
 

@@ -340,16 +340,53 @@ function AdminDashboardContent() {
     { id: 'emailet' as AdminTab, label: 'Menaxhimi i Email-eve', icon: Mail, badge: emailData?.stats?.failed ? emailData.stats.failed : undefined },
   ];
 
-  const handlePropertyAction = (id: string, action: 'approved' | 'rejected') => {
+  const handlePropertyAction = async (id: string, action: 'approved' | 'rejected') => {
     setPropertyActions(prev => ({ ...prev, [id]: action }));
+    try {
+      await fetch('/api/admin/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: action === 'approved' ? 'approve_property' : 'reject_property',
+          id,
+        }),
+      });
+    } catch (e) {
+      console.error('Property moderation failed:', e);
+    }
   };
 
-  const handleAgencyAction = (id: string, action: 'approved' | 'rejected') => {
+  const handleAgencyAction = async (id: string, action: 'approved' | 'rejected') => {
     setAgencyActions(prev => ({ ...prev, [id]: action }));
+    try {
+      await fetch('/api/admin/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: action === 'approved' ? 'approve_agency' : 'reject_agency',
+          id,
+        }),
+      });
+    } catch (e) {
+      console.error('Agency verification failed:', e);
+    }
   };
 
-  const toggleUserStatus = (id: string, currentStatus: string) => {
+  const toggleUserStatus = async (id: string, currentStatus: string) => {
     setUserActions(prev => ({ ...prev, [id]: currentStatus === 'aktiv' ? 'pezulluar' : 'aktiv' }));
+    try {
+      await fetch('/api/admin/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'toggle_user_status',
+          id,
+          status: currentStatus,
+        }),
+      });
+    } catch (e) {
+      console.error('User status update failed:', e);
+    }
   };
 
   return (
