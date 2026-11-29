@@ -165,9 +165,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(testResult);
     }
 
-    // Action 1: Send Admin Test Email to pronaxestate@outlook.com
+    // Action 1: Send Admin Test Email
     if (action === 'send_test') {
-      const targetEmail = typeof body.to === 'string' && body.to.trim() ? body.to.trim() : AdminNotificationAgent.ADMIN_EMAIL;
+      const configuredAdmin = EmailTransporter.getConfig().adminEmail || AdminNotificationAgent.ADMIN_EMAIL;
+      const targetEmail = typeof body.to === 'string' && body.to.trim() ? body.to.trim() : configuredAdmin;
       const res = await EmailService.sendAdminTestEmail(targetEmail);
       return NextResponse.json({
         success: res.success,

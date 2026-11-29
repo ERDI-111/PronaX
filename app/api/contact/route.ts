@@ -65,6 +65,10 @@ export async function POST(req: NextRequest) {
     });
 
     // 2. Delegate to Agent 10 (Email Management & Admin Notification Agent)
+    let deliveryStatus: 'accepted' | 'simulated' | 'failed' = 'simulated';
+    let deliveryProvider = EmailTransporter.getActiveProvider();
+    let deliveryError: string | undefined;
+
     try {
       const adminDelivery = await AdminNotificationAgent.notifyContactFormSubmitted({
         name: cleanName,
@@ -76,12 +80,14 @@ export async function POST(req: NextRequest) {
         propertyTitle: cleanPropertyTitle,
       });
 
-      const status = adminDelivery.success
+      deliveryProvider = adminDelivery.provider || deliveryProvider;
+      deliveryStatus = adminDelivery.success
         ? adminDelivery.simulated
           ? 'simulated'
           : 'accepted'
         : 'failed';
-      await MessageStore.updateDeliveryStatus(savedRecord.id, status);
+      deliveryError = adminDelivery.error;
+      await MessageStore.updateDeliveryStatus(savedRecord.id, deliveryStatus);
 
       if (!adminDelivery.success) {
         console.warn('[Agent 10] Admin contact email delivery failed:', adminDelivery.error);
@@ -97,6 +103,8 @@ export async function POST(req: NextRequest) {
         });
       }
     } catch (emailErr) {
+      deliveryStatus = 'failed';
+      deliveryError = emailErr instanceof Error ? emailErr.message : 'Email error';
       await MessageStore.updateDeliveryStatus(savedRecord.id, 'failed');
       console.warn('[Agent 10] Email delivery warning:', emailErr);
     }
@@ -104,6 +112,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       messageId: savedRecord.id,
+      deliveryStatus,
+      deliveryProvider,
+      ...(deliveryError ? { deliveryError } : {}),
       message: 'Mesazhi juaj u dërgua me sukses! Do t\'ju kontaktojmë së shpejti.',
     });
   } catch (error: any) {

@@ -359,15 +359,26 @@ export class EmailTransporter {
   static getConfig(): EmailConfig {
     const disk = loadConfigFromDisk();
     return {
-      provider: (process.env.EMAIL_PROVIDER as EmailProviderType) || disk.provider,
-      smtpHost: process.env.SMTP_HOST || disk.smtpHost || 'smtp-mail.outlook.com',
-      smtpPort: Number(process.env.SMTP_PORT || disk.smtpPort || 587),
-      smtpUser: process.env.SMTP_USER || disk.smtpUser || process.env.EMAIL_FROM || 'pronaxestate@outlook.com',
-      smtpPass: process.env.SMTP_PASS || process.env.OUTLOOK_PASSWORD || disk.smtpPass || '',
-      resendApiKey: process.env.RESEND_API_KEY || disk.resendApiKey || '',
-      mailerSendApiKey: process.env.MAILERSEND_API_KEY || disk.mailerSendApiKey || '',
-      fromEmail: process.env.EMAIL_FROM || disk.fromEmail || 'pronaxestate@outlook.com',
-      adminEmail: process.env.ADMIN_NOTIFICATION_EMAIL || disk.adminEmail || 'pronaxestate@outlook.com',
+      provider: ((process.env.EMAIL_PROVIDER || '').trim() as EmailProviderType) || disk.provider,
+      smtpHost: (process.env.SMTP_HOST || '').trim() || disk.smtpHost || 'smtp-mail.outlook.com',
+      smtpPort: Number((process.env.SMTP_PORT || '').trim() || disk.smtpPort || 587),
+      smtpUser:
+        (process.env.SMTP_USER || '').trim() ||
+        disk.smtpUser ||
+        (process.env.EMAIL_FROM || '').trim() ||
+        'pronaxestate@outlook.com',
+      smtpPass:
+        (process.env.SMTP_PASS || '').trim() ||
+        (process.env.OUTLOOK_PASSWORD || '').trim() ||
+        disk.smtpPass ||
+        '',
+      resendApiKey: (process.env.RESEND_API_KEY || '').trim() || (disk.resendApiKey || '').trim(),
+      mailerSendApiKey: (process.env.MAILERSEND_API_KEY || '').trim() || (disk.mailerSendApiKey || '').trim(),
+      fromEmail: (process.env.EMAIL_FROM || '').trim() || disk.fromEmail || 'pronaxestate@outlook.com',
+      adminEmail:
+        (process.env.ADMIN_NOTIFICATION_EMAIL || '').trim() ||
+        disk.adminEmail ||
+        'pronaxestate@outlook.com',
     };
   }
 
@@ -600,6 +611,22 @@ export class EmailTransporter {
             provider: 'resend',
             message:
               'Resend API është aktiv (modalitet testimi: dërgon te adresa e adminit/llogarisë Resend si pronaxestate@outlook.com; verifikoni një domain te resend.com/domains për përdoruesit e jashtëm).',
+          };
+        }
+        if (res.status === 401 || res.status === 403) {
+          const errJson = (await res.json().catch(() => ({}))) as { name?: string; message?: string };
+          const errMsg = (errJson.message || '').toLowerCase();
+          if (errJson.name === 'restricted_api_key' || errMsg.includes('restricted') || errMsg.includes('send')) {
+            return {
+              success: true,
+              provider: 'resend',
+              message: 'Çelësi Resend API është aktiv me leje "Sending access" dhe gati për të dërguar email.',
+            };
+          }
+          return {
+            success: false,
+            provider: 'resend',
+            message: `Resend API refuzoi çelësin (${res.status}): ${sanitizeErrorMessage(errJson.message) || 'API key i pavlefshëm'}`,
           };
         }
         return {
