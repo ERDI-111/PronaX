@@ -9,7 +9,6 @@ import {
   Building2, 
   MapPin, 
   Layers, 
-  Search, 
   X, 
   ArrowRight, 
   Filter, 
@@ -23,6 +22,8 @@ import {
 } from 'lucide-react';
 import { KOSOVO_MUNICIPALITIES, getMunicipality } from '@/lib/locations/kosovo-data';
 import { MapPropertyItem } from '@/components/map/KosovoInteractiveMap';
+import PlacesAutocompleteInput from '@/components/ui/PlacesAutocompleteInput';
+import { PlacePrediction } from '@/hooks/useGooglePlacesAutocomplete';
 
 // Dynamically import Leaflet map with SSR disabled to prevent window/document undefined issues
 const KosovoInteractiveMap = dynamic(
@@ -106,6 +107,16 @@ export default function KosovoMapPage() {
     }
   };
 
+  /** When user picks a Google Places suggestion in the map search bar, pan there */
+  const handleMapSearchPlace = (prediction: PlacePrediction, coords: { lat: number; lng: number } | null) => {
+    // Update text search query to filter by location name
+    setSearchQuery(prediction.main_text);
+    // Pan the map to the geocoded location
+    if (coords) {
+      setTargetCoords(coords);
+    }
+  };
+
   const handleClearFilters = () => {
     setSearchQuery('');
     setSelectedPurpose('');
@@ -147,24 +158,15 @@ export default function KosovoMapPage() {
 
           {/* Filter Controls Row */}
           <div className="flex flex-wrap items-center gap-2">
-            {/* Search Input */}
-            <div className="relative flex-1 sm:w-56 min-w-[140px]">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Kërko me lagje ose titull..."
+            {/* Search Input — Google Places Autocomplete */}
+            <div className="flex-1 sm:w-64 min-w-[160px]">
+              <PlacesAutocompleteInput
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white pl-8 pr-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                onChange={setSearchQuery}
+                onSelectPlace={handleMapSearchPlace}
+                placeholder="Kërko lagjen, rrugën ose qytetin..."
+                className="w-full"
               />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              )}
             </div>
 
             {/* Purpose Select */}
