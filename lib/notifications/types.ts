@@ -5,6 +5,7 @@ export type NotificationType =
   | 'renewal_successful'
   | 'renewal_failed'
   | 'listing_published'
+  | 'listing_rejected'
   | 'new_message';
 
 export interface InAppNotification {

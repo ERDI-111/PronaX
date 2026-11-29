@@ -17,12 +17,12 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = (await req.json()) as {
-      messageId: string;       // contact_messages.id
+      messageId: string;
       toEmail: string;
-      toName: string;
+      toName?: string;
       replyText: string;
       propertyTitle?: string;
-      userId?: string;         // buyer's user_id for notification
+      userId?: string;
     };
 
     const { messageId, toEmail, toName, replyText, propertyTitle, userId } = body;
@@ -34,7 +34,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(toEmail)) {
+    const cleanEmail = toEmail.toLowerCase().trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return NextResponse.json({ error: 'Email adresa e pavlefshme.' }, { status: 400 });
     }
 
@@ -50,32 +51,42 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 2. Create in-app notification for the buyer (if we have their userId)
-    // We'll store notifications keyed by email since buyer may not be logged in
-    const notifUserId = userId || toEmail; // fallback: use email as userId key
+    // 2. Create in-app notification for the user (keyed by normalized email AND userId if present)
+    const notifTitle = 'Përgjigje e re nga stafi i PronaX';
+    const notifMessage = `"${text.length > 90 ? text.slice(0, 90) + '...' : text}"`;
     try {
       await PaymentStore.createNotification({
-        user_id: notifUserId,
+        user_id: cleanEmail,
         type: 'new_message',
-        title: 'Përgjigje e re nga PronaX',
-        message: `"${text.length > 80 ? text.slice(0, 80) + '...' : text}"`,
+        title: notifTitle,
+        message: notifMessage,
         action_url: '/dashboard/mesazhet',
       });
+      if (userId && userId !== cleanEmail) {
+        await PaymentStore.createNotification({
+          user_id: userId,
+          type: 'new_message',
+          title: notifTitle,
+          message: notifMessage,
+          action_url: '/dashboard/mesazhet',
+        });
+      }
     } catch {
-      // Notification failure is non-fatal
+      // Non-fatal
     }
 
-    // 3. Send reply email to the buyer
-    const emailResult = await EmailService.sendNewMessageEmail({
-      to: toEmail,
-      propertyTitle: propertyTitle || 'PronaX',
-      senderName: 'Ekipi PronaX',
+    // 3. Send reply email to the user
+    const emailResult = await EmailService.sendStaffReplyEmail({
+      to: cleanEmail,
+      toName,
+      propertyTitle: propertyTitle || undefined,
       messagePreview: text,
     });
 
     return NextResponse.json({
       success: true,
-      delivered: emailResult.success,
+      delivered: emailResult.success && !emailResult.simulated,
+      simulated: emailResult.simulated,
       provider: emailResult.provider,
       error: emailResult.error,
     });

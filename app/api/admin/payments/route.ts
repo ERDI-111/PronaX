@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PaymentStore } from '@/lib/payments/store';
+import { EmailService } from '@/lib/email/service';
 import { PaymentService } from '@/lib/payments/service';
 import { requireAdmin } from '@/lib/auth/guards';
 import { UserStore } from '@/lib/auth/user-store';
@@ -305,6 +306,42 @@ export async function POST(req: NextRequest) {
       if (!updated) {
         return NextResponse.json({ error: 'Prona nuk u gjet.' }, { status: 404 });
       }
+
+      if (action === 'approve_property') {
+        PaymentStore.createNotification({
+          user_id: updated.owner_id,
+          property_id: updated.id,
+          type: 'listing_published',
+          title: 'Prona u aprovua dhe u publikua!',
+          message: `Shpallja "${updated.title}" u aprovua nga stafi dhe tani është publike në PronaX.`,
+          action_url: `/prona/${updated.id}`,
+        }).catch(() => {});
+        if (updated.owner_email) {
+          EmailService.sendListingPublishedEmail({
+            to: updated.owner_email,
+            propertyTitle: updated.title,
+            publishedAt: now.toLocaleDateString('sq-AL'),
+            expiresAt: new Date(expiresAt).toLocaleDateString('sq-AL'),
+          }).catch(() => {});
+        }
+      } else {
+        PaymentStore.createNotification({
+          user_id: updated.owner_id,
+          property_id: updated.id,
+          type: 'listing_rejected',
+          title: 'Shpallja nuk u aprovua',
+          message: `Shpallja "${updated.title}" u refuzua nga moderimi. Kontrolloni të dhënat dhe provoni sërish.`,
+          action_url: '/dashboard/pronat',
+        }).catch(() => {});
+        if (updated.owner_email) {
+          EmailService.sendListingRejectedEmail({
+            to: updated.owner_email,
+            propertyTitle: updated.title,
+            reason: 'Ju lutem rishikoni të dhënat e pronës dhe kontaktoni stafin nëse keni pyetje.',
+          }).catch(() => {});
+        }
+      }
+
       return NextResponse.json({ success: true, property: updated });
     }
 

@@ -284,6 +284,22 @@ export class EmailService {
     return this.sendEmail({ to: params.to, subject, html, templateType: 'new_message' });
   }
 
+  static async sendStaffReplyEmail(params: {
+    to: string;
+    toName?: string;
+    propertyTitle?: string;
+    messagePreview: string;
+  }) {
+    const { subject, html } = EmailTemplateRenderer.render('staff_reply', params);
+    return this.sendEmail({
+      to: params.to,
+      subject,
+      html,
+      templateType: 'staff_reply',
+      priority: 'high',
+    });
+  }
+
   static async sendSavedSearchMatchEmail(params: {
     to: string;
     propertyId: string;

@@ -252,6 +252,19 @@ export class EmailTemplateRenderer {
         return { subject, html };
       }
 
+      case 'staff_reply': {
+        const subject = `Përgjigje nga stafi i PronaX${data.propertyTitle ? `: ${data.propertyTitle}` : ''}`;
+        const html = wrapEmail(`
+          <h1>Keni një përgjigje të re nga stafi i PronaX</h1>
+          <p>Përshëndetje${data.toName ? ` <strong>${escapeEmailHtml(data.toName)}</strong>` : ''}, ekipi i PronaX ju ka kthyer një përgjigje lidhur me kërkesën tuaj${data.propertyTitle ? ` për <strong>"${escapeEmailHtml(data.propertyTitle)}"</strong>` : ''}:</p>
+          <div class="info-card" style="background-color: #f0fdf4; border-left: 4px solid #059669;">
+            ${escapeEmailHtml(data.messagePreview)}
+          </div>
+          <a href="${baseUrl}/dashboard/mesazhet" class="cta-btn">Shiko Mesazhin në PronaX</a>
+        `, 'Përgjigje nga PronaX');
+        return { subject, html };
+      }
+
       case 'saved_search_match': {
         const subject = `Pronë e re në ${data.municipality || 'Kosovë'} që përputhet me kërkimin tuaj!`;
         const html = wrapEmail(`

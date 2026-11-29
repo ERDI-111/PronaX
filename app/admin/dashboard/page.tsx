@@ -105,6 +105,8 @@ function AdminDashboardContent() {
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const [replyingToId, setReplyingToId] = useState<string | null>(null);
   const [replyText, setReplyText] = useState('');
+  const [replySending, setReplySending] = useState(false);
+  const [replyFeedback, setReplyFeedback] = useState<{ id: string; ok: boolean; text: string } | null>(null);
   const [propertyActions, setPropertyActions] = useState<Record<string, 'approved' | 'rejected' | null>>({});
   const [agencyActions, setAgencyActions] = useState<Record<string, 'approved' | 'rejected' | null>>({});
   const [userActions, setUserActions] = useState<Record<string, 'aktiv' | 'pezulluar'>>({});
@@ -334,7 +336,9 @@ function AdminDashboardContent() {
   };
 
   const handleReplyToMessage = async (msg: ContactMessageItem) => {
-    if (!replyText.trim()) return;
+    if (!replyText.trim() || replySending) return;
+    setReplySending(true);
+    setReplyFeedback(null);
     try {
       const res = await fetch('/api/messages/reply', {
         method: 'POST',
@@ -351,11 +355,28 @@ function AdminDashboardContent() {
       if (data.success) {
         setReplyingToId(null);
         setReplyText('');
-        // Also mark as read
         if (!msg.is_read) handleMarkMessageRead(msg.id);
+        setReplyFeedback({
+          id: msg.id,
+          ok: Boolean(data.delivered),
+          text: data.delivered
+            ? '✓ Përgjigjja u dërgua në email dhe si njoftim në faqe!'
+            : data.simulated
+            ? 'ℹ Përgjigjja u ruajt në faqe (email në modalitet simulimi).'
+            : `⚠ U ruajt në faqe, por email-i dështoi: ${data.error || 'kontrollo Resend'}`,
+        });
+      } else {
+        setReplyFeedback({
+          id: msg.id,
+          ok: false,
+          text: data.error || 'Dështoi dërgimi i përgjigjes.',
+        });
       }
     } catch (err) {
       console.error('Reply failed:', err);
+      setReplyFeedback({ id: msg.id, ok: false, text: 'Gabim rrjeti gjatë dërgimit.' });
+    } finally {
+      setReplySending(false);
     }
   };
 
@@ -1201,11 +1222,11 @@ function AdminDashboardContent() {
                         <div className="flex flex-col gap-1.5">
                           <button
                             onClick={() => handleReplyToMessage(msg)}
-                            disabled={!replyText.trim()}
+                            disabled={!replyText.trim() || replySending}
                             className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-1.5"
                           >
                             <Send className="w-3 h-3" />
-                            Dërgo
+                            {replySending ? 'Duke dërguar...' : 'Dërgo'}
                           </button>
                           <button
                             onClick={() => { setReplyingToId(null); setReplyText(''); }}
@@ -1214,6 +1235,15 @@ function AdminDashboardContent() {
                             Anulo
                           </button>
                         </div>
+                      </div>
+                    )}
+                    {replyFeedback && replyFeedback.id === msg.id && (
+                      <div className={`mt-2 px-3 py-2 rounded-xl text-xs font-semibold ${
+                        replyFeedback.ok
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-amber-50 text-amber-800 border border-amber-200'
+                      }`}>
+                        {replyFeedback.text}
                       </div>
                     )}
                   </div>

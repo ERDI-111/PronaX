@@ -47,7 +47,7 @@ export default function NotificationBell() {
       const res = await fetch('/api/notifications/mark-read', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ markAll: true, userId: 'user-erdis-001' }),
+        body: JSON.stringify({ markAll: true }),
       });
       const data = await res.json();
       if (data.success) {
@@ -130,9 +130,14 @@ export default function NotificationBell() {
                         <Clock className="w-4 h-4" />
                       </div>
                     )}
-                    {n.type === 'renewal_successful' && (
+                    {(n.type === 'renewal_successful' || n.type === 'listing_published') && (
                       <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center">
                         <CheckCircle2 className="w-4 h-4" />
+                      </div>
+                    )}
+                    {n.type === 'listing_rejected' && (
+                      <div className="w-7 h-7 rounded-lg bg-red-100 text-red-600 flex items-center justify-center">
+                        <XCircle className="w-4 h-4" />
                       </div>
                     )}
                     {n.type === 'new_message' && (
@@ -160,7 +165,15 @@ export default function NotificationBell() {
                           onClick={() => setIsOpen(false)}
                           className="font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-0.5"
                         >
-                          <span>{n.type === 'new_message' ? 'Shiko mesazhin' : 'Rinovo tani'}</span>
+                          <span>
+                            {n.type === 'new_message'
+                              ? 'Shiko mesazhin'
+                              : n.type === 'listing_published'
+                              ? 'Shiko pronën'
+                              : n.type === 'listing_rejected'
+                              ? 'Shiko detajet'
+                              : 'Rinovo tani'}
+                          </span>
                           <ArrowRight className="w-3 h-3" />
                         </Link>
                       )}

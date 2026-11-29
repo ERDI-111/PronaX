@@ -3,6 +3,7 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useFavorites } from '@/lib/favorites/useFavorites';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import { 
@@ -43,7 +44,7 @@ function SearchPageContent() {
   // Properties data
   const [properties, setProperties] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [favorites, setFavorites] = useState<string[]>([]);
+  const { favoriteIds: favorites, toggleFavorite } = useFavorites();
   const [selectedMapProperty, setSelectedMapProperty] = useState<any | null>(null);
 
   useEffect(() => {
@@ -74,14 +75,6 @@ function SearchPageContent() {
     }
     loadProperties();
   }, [listingType, propertyType, municipality, minPrice, maxPrice, sortBy]);
-
-  const toggleFavorite = (id: string, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setFavorites(prev => 
-      prev.includes(id) ? prev.filter(f => f !== id) : [...prev, id]
-    );
-  };
 
   // Filter logic
   const filtered = properties.filter((p) => {

@@ -741,14 +741,37 @@ export class PaymentStore {
     return getRenewalsList().sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }
 
-  // Notifications
+  // Notifications (Supabase `user_notifications` + local JSON fallback)
   static async createNotification(notification: Omit<InAppNotification, 'id' | 'created_at' | 'is_read'>): Promise<InAppNotification> {
     const record: InAppNotification = {
       ...notification,
+      user_id: notification.user_id.trim(),
       id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       is_read: false,
       created_at: new Date().toISOString(),
     };
+
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        const { error } = await sb.from('user_notifications').insert({
+          id: record.id,
+          user_id: record.user_id,
+          property_id: record.property_id ?? null,
+          type: record.type,
+          title: record.title,
+          message: record.message,
+          action_url: record.action_url ?? null,
+          is_read: false,
+          created_at: record.created_at,
+        });
+        if (!error) return record;
+        console.warn('[PaymentStore] Supabase user_notifications insert warning:', error.message);
+      }
+    } catch (err) {
+      console.warn('[PaymentStore] Supabase notification insert fallback:', err);
+    }
+
     const notifications = getNotificationsList();
     notifications.unshift(record);
     saveNotificationsList(notifications);
@@ -756,18 +779,59 @@ export class PaymentStore {
   }
 
   static async getUserNotifications(userId: string): Promise<InAppNotification[]> {
+    const cleanId = userId.trim();
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        const { data, error } = await sb
+          .from('user_notifications')
+          .select('*')
+          .eq('user_id', cleanId)
+          .order('created_at', { ascending: false })
+          .limit(50);
+
+        if (!error && Array.isArray(data)) {
+          return data.map((row: any) => ({
+            id: row.id,
+            user_id: row.user_id,
+            property_id: row.property_id ?? null,
+            type: row.type,
+            title: row.title,
+            message: row.message,
+            action_url: row.action_url ?? null,
+            is_read: Boolean(row.is_read),
+            created_at: row.created_at,
+          }));
+        }
+      }
+    } catch {}
+
     return getNotificationsList()
-      .filter(n => n.user_id === userId)
+      .filter(n => n.user_id === cleanId)
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }
 
   static async getUnreadNotificationCount(userId: string): Promise<number> {
-    return getNotificationsList().filter(n => n.user_id === userId && !n.is_read).length;
+    const list = await this.getUserNotifications(userId);
+    return list.filter(n => !n.is_read).length;
   }
 
   static async markNotificationAsRead(id: string, userId: string): Promise<boolean> {
+    const cleanId = userId.trim();
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        const { error } = await sb
+          .from('user_notifications')
+          .update({ is_read: true })
+          .eq('id', id)
+          .eq('user_id', cleanId);
+        if (!error) return true;
+      }
+    } catch {}
+
     const notifications = getNotificationsList();
-    const notif = notifications.find(n => n.id === id && n.user_id === userId);
+    const notif = notifications.find(n => n.id === id && n.user_id === cleanId);
     if (notif) {
       notif.is_read = true;
       saveNotificationsList(notifications);
@@ -777,10 +841,24 @@ export class PaymentStore {
   }
 
   static async markAllNotificationsAsRead(userId: string): Promise<number> {
+    const cleanId = userId.trim();
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        const { data, error } = await sb
+          .from('user_notifications')
+          .update({ is_read: true })
+          .eq('user_id', cleanId)
+          .eq('is_read', false)
+          .select('id');
+        if (!error && Array.isArray(data)) return data.length;
+      }
+    } catch {}
+
     const notifications = getNotificationsList();
     let count = 0;
     for (const notif of notifications) {
-      if (notif.user_id === userId && !notif.is_read) {
+      if (notif.user_id === cleanId && !notif.is_read) {
         notif.is_read = true;
         count++;
       }

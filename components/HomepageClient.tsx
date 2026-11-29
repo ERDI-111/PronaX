@@ -11,6 +11,7 @@ import {
 import { KOSOVO_MUNICIPALITIES } from '@/lib/locations/kosovo-data';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { AISmartSearchBar } from '@/components/ai';
+import { useFavorites } from '@/lib/favorites/useFavorites';
 
 interface FeaturedPropertyItem {
   id: string;
@@ -91,6 +92,7 @@ const PROPERTY_TYPES = [
 
 export default function HomepageClient() {
   const { isDark, toggleTheme } = useTheme();
+  const { isFavorite, toggleFavorite } = useFavorites();
   const [searchType, setSearchType] = useState<'shitje' | 'qira'>('shitje');
   const [searchMunicipality, setSearchMunicipality] = useState('');
   const [searchCategory, setSearchCategory] = useState('');
@@ -364,10 +366,17 @@ export default function HomepageClient() {
                     )}
                   </div>
                   <button
-                    onClick={e => { e.preventDefault(); }}
-                    className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-white/90 text-slate-400 hover:text-rose-500 transition-colors shadow-xs"
+                    type="button"
+                    onClick={e => toggleFavorite(property.id, e)}
+                    title={isFavorite(property.id) ? 'Hiq nga favoritet' : 'Ruaj te favoritet'}
+                    aria-label="Ruaj te favoritet"
+                    className={`absolute top-2.5 right-2.5 p-1.5 rounded-full transition-colors shadow-xs z-10 ${
+                      isFavorite(property.id)
+                        ? 'bg-rose-500 text-white'
+                        : 'bg-white/90 text-slate-400 hover:text-rose-500'
+                    }`}
                   >
-                    <Heart className="w-3.5 h-3.5" />
+                    <Heart className={`w-3.5 h-3.5 ${isFavorite(property.id) ? 'fill-current' : ''}`} />
                   </button>
                 </div>
 

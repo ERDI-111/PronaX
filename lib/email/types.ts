@@ -11,6 +11,7 @@ export type EmailTemplateType =
   | 'expired'
   | 'renewed'
   | 'new_message'
+  | 'staff_reply'
   | 'saved_search_match'
   // Agent 9: Authentication & OTP Verification templates
   | 'registration_otp'

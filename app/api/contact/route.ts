@@ -5,6 +5,7 @@ import { MessageStore } from '@/lib/messages/store';
 import { EmailService } from '@/lib/email/service';
 import { EmailTransporter } from '@/lib/email/transporter';
 import { AdminNotificationAgent } from '@/lib/ai/agents/admin-notification';
+import { PaymentStore } from '@/lib/payments/store';
 
 export async function POST(req: NextRequest) {
   try {
@@ -101,6 +102,41 @@ export async function POST(req: NextRequest) {
           senderName: `${cleanName} (${cleanEmail})`,
           messagePreview: cleanMessage,
         });
+      }
+
+      // Create in-app notification(s) for property owner and/or admin
+      try {
+        const notifTitle = cleanPropertyTitle
+          ? `Interesim i ri për "${cleanPropertyTitle}"`
+          : `Mesazh i ri nga ${cleanName}`;
+        const notifMsg = `${cleanName}: "${cleanMessage.length > 80 ? cleanMessage.slice(0, 80) + '...' : cleanMessage}"`;
+
+        const notifiedKeys = new Set<string>();
+        const notifyTarget = async (key?: string | null) => {
+          const clean = key?.trim();
+          if (!clean || notifiedKeys.has(clean.toLowerCase())) return;
+          notifiedKeys.add(clean.toLowerCase());
+          await PaymentStore.createNotification({
+            user_id: clean,
+            property_id: cleanPropertyId || null,
+            type: 'new_message',
+            title: notifTitle,
+            message: notifMsg,
+            action_url: '/dashboard/mesazhet',
+          });
+        };
+
+        if (cleanPropertyId) {
+          const prop = await PaymentStore.getProperty(cleanPropertyId);
+          if (prop) {
+            await notifyTarget(prop.owner_id);
+            await notifyTarget(prop.owner_email);
+          }
+        }
+        await notifyTarget(targetRecipient);
+        await notifyTarget(adminEmail.toLowerCase());
+      } catch {
+        // Non-fatal
       }
     } catch (emailErr) {
       deliveryStatus = 'failed';

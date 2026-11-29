@@ -1,4 +1,5 @@
 import { PaymentStore } from '../payments/store';
+import { EmailService } from '../email/service';
 import { 
   DaysRemainingInfo, 
   ExpirationCheckResult, 
@@ -110,6 +111,14 @@ export class ExpirationService {
             action_url: `/pagesa/${prop.id}?purpose=renewal`,
           });
 
+          if (prop.owner_email) {
+            EmailService.sendExpiredEmail({
+              to: prop.owner_email,
+              propertyId: prop.id,
+              propertyTitle: prop.title,
+            }).catch(() => {});
+          }
+
           await PaymentStore.recordEvent({
             payment_id: null,
             event_type: 'property_expired_automatically',
@@ -146,6 +155,16 @@ export class ExpirationService {
             action_url: `/pagesa/${prop.id}?purpose=renewal`,
           });
 
+          if (prop.owner_email) {
+            EmailService.sendExpiringWarningEmail({
+              to: prop.owner_email,
+              propertyId: prop.id,
+              propertyTitle: prop.title,
+              expiresAt: expiryDate.toLocaleDateString('sq-AL'),
+              isUrgent: true,
+            }).catch(() => {});
+          }
+
           processed.push({
             id: prop.id,
             title: prop.title,
@@ -170,6 +189,16 @@ export class ExpirationService {
             message: `Publikimi i pronës "${prop.title}" përfundon pas 3 ditësh. Rinovoni para skadimit duke zgjedhur një plan të ri.`,
             action_url: `/pagesa/${prop.id}?purpose=renewal`,
           });
+
+          if (prop.owner_email) {
+            EmailService.sendExpiringWarningEmail({
+              to: prop.owner_email,
+              propertyId: prop.id,
+              propertyTitle: prop.title,
+              expiresAt: expiryDate.toLocaleDateString('sq-AL'),
+              isUrgent: false,
+            }).catch(() => {});
+          }
 
           processed.push({
             id: prop.id,

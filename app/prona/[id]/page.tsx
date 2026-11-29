@@ -13,6 +13,7 @@ import {
   Wind, Zap, TreePine, Maximize2, X, Star, Sparkles, Scale
 } from 'lucide-react';
 import { useCompare } from '@/lib/compare/CompareContext';
+import { useFavorites } from '@/lib/favorites/useFavorites';
 import { AIMarketInsightsCard } from '@/components/ai';
 import PropertyVideoSection from '@/components/PropertyVideoSection';
 
@@ -39,7 +40,8 @@ function PropertyDetailContent() {
 
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [isFavorited, setIsFavorited] = useState(false);
+  const { isFavorite, toggleFavorite } = useFavorites();
+  const isFavorited = property ? isFavorite(property.id) : false;
   const [copied, setCopied] = useState(false);
   const [showContactForm, setShowContactForm] = useState(false);
   const [contactMessage, setContactMessage] = useState('');
@@ -404,7 +406,7 @@ function PropertyDetailContent() {
                 {/* Action Buttons */}
                 <div className="flex flex-wrap gap-2 mt-5 pt-5 border-t border-slate-100 dark:border-slate-700">
                   <button
-                    onClick={() => setIsFavorited(!isFavorited)}
+                    onClick={() => property && toggleFavorite(property.id)}
                     className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold border transition-all ${
                       isFavorited
                         ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800'

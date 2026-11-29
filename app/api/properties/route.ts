@@ -3,6 +3,7 @@ import { PaymentStore } from '@/lib/payments/store';
 import { PropertySummary } from '@/lib/payments/types';
 import { SecuritySanitizer } from '@/lib/security/sanitize';
 import { AdminNotificationAgent } from '@/lib/ai/agents/admin-notification';
+import { EmailService } from '@/lib/email/service';
 import { requireUser } from '@/lib/auth/guards';
 import { UserStore } from '@/lib/auth/user-store';
 import { getVideoEmbedUrl, isPlayableUploadedVideoUrl } from '@/lib/media/video';
@@ -197,6 +198,25 @@ export async function POST(req: NextRequest) {
         created_at: now.toISOString(),
         updated_at: now.toISOString(),
       });
+
+      // Notify owner (in-app + email) that free listing is published
+      PaymentStore.createNotification({
+        user_id: property.owner_id,
+        property_id: id,
+        type: 'listing_published',
+        title: 'Prona u publikua me sukses!',
+        message: `Shpallja "${property.title}" u publikua me planin falas (3 ditë) dhe tani është aktive në PronaX.`,
+        action_url: `/prona/${id}`,
+      }).catch(() => {});
+
+      if (sellerEmail) {
+        EmailService.sendListingPublishedEmail({
+          to: sellerEmail,
+          propertyTitle: property.title,
+          publishedAt: now.toLocaleDateString('sq-AL'),
+          expiresAt: expiresAt ? new Date(expiresAt).toLocaleDateString('sq-AL') : '—',
+        }).catch(() => {});
+      }
     }
 
     // Determine redirect

@@ -14,6 +14,7 @@ import {
   PropertySummary 
 } from './types';
 import { AdminNotificationAgent } from '../ai/agents/admin-notification';
+import { EmailService } from '../email/service';
 
 export class PaymentService {
   static readonly LISTING_DURATION_DAYS = 30;
@@ -329,6 +330,27 @@ export class PaymentService {
             requireModeration,
           },
         });
+
+        if (nextStatus === 'published') {
+          PaymentStore.createNotification({
+            user_id: property.owner_id,
+            property_id: property.id,
+            type: 'listing_published',
+            title: 'Prona u publikua me sukses!',
+            message: `Pagesa u konfirmua dhe prona "${property.title}" është tani aktive në PronaX.`,
+            action_url: `/prona/${property.id}`,
+          }).catch(() => {});
+
+          const ownerEmail = property.owner_email || (payment.metadata?.userEmail as string);
+          if (ownerEmail) {
+            EmailService.sendListingPublishedEmail({
+              to: ownerEmail,
+              propertyTitle: property.title,
+              publishedAt: now.toLocaleDateString('sq-AL'),
+              expiresAt: expirationDate.toLocaleDateString('sq-AL'),
+            }).catch(() => {});
+          }
+        }
       } else if (payment.purpose === 'renewal') {
         // Manual renewal based on plan duration
         const prevExpires = property.expires_at ? new Date(property.expires_at) : now;
@@ -358,6 +380,25 @@ export class PaymentService {
             newExpiresAt: newExpires.toISOString(),
           },
         });
+
+        PaymentStore.createNotification({
+          user_id: property.owner_id,
+          property_id: property.id,
+          type: 'renewal_successful',
+          title: 'Prona u rinovua me sukses!',
+          message: `Publikimi për "${property.title}" u zgjat deri më ${newExpires.toLocaleDateString('sq-AL')}.`,
+          action_url: `/prona/${property.id}`,
+        }).catch(() => {});
+
+        const ownerEmail = property.owner_email || (payment.metadata?.userEmail as string);
+        if (ownerEmail) {
+          EmailService.sendRenewedEmail({
+            to: ownerEmail,
+            propertyTitle: property.title,
+            newExpiresAt: newExpires.toLocaleDateString('sq-AL'),
+            renewalCount: (property.renewal_count || 0) + 1,
+          }).catch(() => {});
+        }
       }
 
       // AGENT 10: Server-verified payment success notification
