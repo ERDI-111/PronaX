@@ -54,6 +54,31 @@ function saveMessagesToDisk() {
   }
 }
 
+async function getSupabaseAdmin() {
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!url || !key || url.includes('your-project')) return null;
+  const { createClient } = await import('@supabase/supabase-js');
+  return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
+}
+
+function rowToMessage(row: Record<string, any>): ContactMessageRecord {
+  return {
+    id: String(row.id),
+    name: row.sender_name || '',
+    email: row.sender_email || '',
+    phone: row.sender_phone || undefined,
+    subject: row.subject || undefined,
+    message: row.message || '',
+    property_id: row.property_id || undefined,
+    property_title: row.property_title || undefined,
+    recipient_email: row.recipient_email || undefined,
+    email_delivery_status: row.email_delivery_status || undefined,
+    is_read: Boolean(row.is_read),
+    created_at: row.created_at || new Date().toISOString(),
+  };
+}
+
 export class MessageStore {
   static async addMessage(
     message: Omit<ContactMessageRecord, 'id' | 'is_read' | 'created_at'>
@@ -73,14 +98,11 @@ export class MessageStore {
     }
     saveMessagesToDisk();
 
-    // Save to Supabase if available
+    // Persist to Supabase `contact_messages` (authoritative on Vercel)
     try {
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      if (supabaseUrl && supabaseKey && !supabaseUrl.includes('your-project')) {
-        const { createClient } = await import('@supabase/supabase-js');
-        const supabase = createClient(supabaseUrl, supabaseKey);
-        await supabase.from('messages').insert({
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        const { error } = await sb.from('contact_messages').insert({
           id: record.id,
           sender_name: record.name,
           sender_email: record.email,
@@ -90,8 +112,13 @@ export class MessageStore {
           property_id: record.property_id || null,
           property_title: record.property_title || null,
           recipient_email: record.recipient_email || 'pronaxestate@outlook.com',
+          email_delivery_status: record.email_delivery_status || 'simulated',
+          is_read: false,
           created_at: record.created_at,
         });
+        if (error) {
+          console.warn('[MessageStore] Supabase insert warning:', error.message);
+        }
       }
     } catch (err) {
       console.warn('Could not persist message to Supabase, saved to local store:', err);
@@ -110,24 +137,71 @@ export class MessageStore {
       msg.email_delivery_status = status;
       saveMessagesToDisk();
     }
+
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        await sb
+          .from('contact_messages')
+          .update({ email_delivery_status: status })
+          .eq('id', id);
+      }
+    } catch {}
   }
 
   static async markAsRead(id: string): Promise<boolean> {
     loadMessagesFromDisk();
+    let updated = false;
     const msg = inMemoryMessages.find((m) => m.id === id);
-    if (!msg) return false;
-    msg.is_read = true;
-    saveMessagesToDisk();
-    return true;
+    if (msg) {
+      msg.is_read = true;
+      saveMessagesToDisk();
+      updated = true;
+    }
+
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        const { error } = await sb
+          .from('contact_messages')
+          .update({ is_read: true })
+          .eq('id', id);
+        if (!error) updated = true;
+      }
+    } catch {}
+
+    return updated;
   }
 
   static async getMessages(): Promise<ContactMessageRecord[]> {
     loadMessagesFromDisk();
+
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        const { data, error } = await sb
+          .from('contact_messages')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(MAX_MESSAGES);
+
+        if (!error && Array.isArray(data)) {
+          const sbList = data.map((r) => rowToMessage(r as Record<string, any>));
+          // Merge any disk-only messages not yet in Supabase
+          const seenIds = new Set(sbList.map((m) => m.id));
+          for (const localMsg of inMemoryMessages) {
+            if (!seenIds.has(localMsg.id)) sbList.push(localMsg);
+          }
+          return sbList;
+        }
+      }
+    } catch {}
+
     return [...inMemoryMessages];
   }
 
   static async getUnreadCount(): Promise<number> {
-    loadMessagesFromDisk();
-    return inMemoryMessages.filter((m) => !m.is_read).length;
+    const msgs = await this.getMessages();
+    return msgs.filter((m) => !m.is_read).length;
   }
 }
