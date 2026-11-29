@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useId, useRef } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
@@ -13,6 +14,18 @@ import {
 import { SecuritySanitizer } from '@/lib/security/sanitize';
 import { AIListingAssistantModal } from '@/components/ai';
 import PropertyVideoSection from '@/components/PropertyVideoSection';
+
+const LocationPickerMap = dynamic(
+  () => import('@/components/map/LocationPickerMap'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-64 rounded-2xl border border-slate-200 bg-slate-100 flex items-center justify-center text-xs text-slate-500 font-semibold">
+        Duke ngarkuar Google Maps...
+      </div>
+    ),
+  }
+);
 import { 
   Building2, 
   Home, 
@@ -113,6 +126,8 @@ export default function PropertyPublishingWizard() {
     settlement_id: '',
     address: '',
     area_m2: '',
+    lat: 42.6629,
+    lng: 21.1655,
 
     // Step 4: Conditional Details
     bedrooms: '2',
@@ -164,10 +179,13 @@ export default function PropertyPublishingWizard() {
 
   const handleMunicipalityChange = (municipalityName: string) => {
     const prevPresets = new Set(selectedMunicipality.settlements.map((s) => s.name.toLowerCase()));
+    const nextMun = getMunicipality(municipalityName);
     setFormData((prev) => ({
       ...prev,
       municipality_id: municipalityName,
       settlement_id: prevPresets.has(prev.settlement_id.trim().toLowerCase()) ? '' : prev.settlement_id,
+      lat: nextMun?.lat ?? prev.lat,
+      lng: nextMun?.lng ?? prev.lng,
     }));
   };
 
@@ -709,6 +727,15 @@ export default function PropertyPublishingWizard() {
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
+
+              <LocationPickerMap
+                lat={formData.lat}
+                lng={formData.lng}
+                municipalityName={selectedMunicipality.name}
+                onChange={(newLat, newLng) => {
+                  setFormData((prev) => ({ ...prev, lat: newLat, lng: newLng }));
+                }}
+              />
 
               <div>
                 <label className="font-bold text-slate-700 block mb-1">Përshkrimi i Detajuar</label>

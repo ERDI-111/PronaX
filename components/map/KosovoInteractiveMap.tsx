@@ -81,7 +81,7 @@ export default function KosovoInteractiveMap({
   const tileLayerRef = useRef<L.TileLayer | null>(null);
 
   const [currentZoom, setCurrentZoom] = useState(DEFAULT_ZOOM);
-  const [mapStyle, setMapStyle] = useState<'streets' | 'google' | 'satellite' | 'voyager'>('streets');
+  const [mapStyle, setMapStyle] = useState<'google' | 'satellite'>('google');
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
 
@@ -103,12 +103,13 @@ export default function KosovoInteractiveMap({
     markersLayerRef.current = markersGroup;
     mapInstanceRef.current = map;
 
-    // Load initial tile layer (ESRI World Street Map - high-contrast colors, Kosovo cities, zero blocking)
+    // Load initial tile layer (Google Maps)
     const initialLayer = L.tileLayer(
-      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+      'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
       {
-        attribution: '&copy; Esri &mdash; Harta e Kosovës',
-        maxZoom: 19,
+        attribution: '&copy; Google Maps',
+        subdomains: ['0', '1', '2', '3'],
+        maxZoom: 20,
       }
     ).addTo(map);
     tileLayerRef.current = initialLayer;
@@ -159,28 +160,17 @@ export default function KosovoInteractiveMap({
     }
 
     let layer: L.TileLayer;
-    if (mapStyle === 'google') {
+    if (mapStyle === 'satellite') {
+      layer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+        attribution: '&copy; Google Maps Satellite',
+        subdomains: ['0', '1', '2', '3'],
+        maxZoom: 20,
+      });
+    } else {
       layer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
         attribution: '&copy; Google Maps',
         subdomains: ['0', '1', '2', '3'],
         maxZoom: 20,
-      });
-    } else if (mapStyle === 'satellite') {
-      layer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        attribution: '&copy; Esri Satellite',
-        maxZoom: 19,
-      });
-    } else if (mapStyle === 'voyager') {
-      layer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; CARTO Voyager',
-        subdomains: 'abcd',
-        maxZoom: 19,
-      });
-    } else {
-      // Default: 'streets' - Colorful GIS Street Map (matching Google Maps palette)
-      layer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-        attribution: '&copy; Esri &mdash; Harta e Kosovës',
-        maxZoom: 19,
       });
     }
 
@@ -478,18 +468,8 @@ export default function KosovoInteractiveMap({
 
       {/* Map Floating Controls Top Right */}
       <div className="absolute top-4 right-4 z-[900] flex flex-col gap-2">
-        {/* Style toggle (Harta me Ngjyra / Google / Satelit / E Pastër) */}
+        {/* Style toggle (Google Maps / Satelit) */}
         <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-2xl p-1 shadow-lg border border-slate-200/80 dark:border-slate-800 flex items-center gap-0.5">
-          <button
-            onClick={() => setMapStyle('streets')}
-            className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all ${
-              mapStyle === 'streets'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            Harta me Ngjyra
-          </button>
           <button
             onClick={() => setMapStyle('google')}
             className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all ${
@@ -509,16 +489,6 @@ export default function KosovoInteractiveMap({
             }`}
           >
             Satelit
-          </button>
-          <button
-            onClick={() => setMapStyle('voyager')}
-            className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all ${
-              mapStyle === 'voyager'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            E Pastër
           </button>
         </div>
 

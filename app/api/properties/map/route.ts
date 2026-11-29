@@ -1,5 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PaymentStore } from '@/lib/payments/store';
+import { getMunicipality } from '@/lib/locations/kosovo-data';
+
+const PRISTINA_LAT = 42.6629;
+const PRISTINA_LNG = 21.1655;
+
+function resolvePropertyCoords(municipalityId: string, rawLat?: number | null, rawLng?: number | null) {
+  const mun = getMunicipality(municipalityId);
+  const isPrishtina = !municipalityId || municipalityId.toLowerCase().includes('prishtin');
+  const hasCoords = typeof rawLat === 'number' && typeof rawLng === 'number' && !isNaN(rawLat) && !isNaN(rawLng) && rawLat !== 0 && rawLng !== 0;
+
+  // Fix legacy listings that defaulted to Prishtina (42.6629, 21.1655) even though their municipality is elsewhere (e.g. Pejë)
+  const hitLegacyPrishtinaDefault =
+    hasCoords &&
+    !isPrishtina &&
+    Math.abs((rawLat as number) - PRISTINA_LAT) < 0.0001 &&
+    Math.abs((rawLng as number) - PRISTINA_LNG) < 0.0001;
+
+  if (!hasCoords || hitLegacyPrishtinaDefault) {
+    return {
+      lat: mun?.lat ?? PRISTINA_LAT,
+      lng: mun?.lng ?? PRISTINA_LNG,
+    };
+  }
+  return { lat: rawLat as number, lng: rawLng as number };
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -9,61 +34,10 @@ export async function GET(req: NextRequest) {
     const tipi = searchParams.get('tipi') || '';
     const q = (searchParams.get('q') || '').toLowerCase().trim();
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-    let propertiesList: any[] = [];
-
-    // Check if Supabase is connected
-    if (supabaseUrl && supabaseKey && !supabaseUrl.includes('your-project')) {
-      try {
-        const { createClient } = await import('@supabase/supabase-js');
-        const supabase = createClient(supabaseUrl, supabaseKey);
-
-        let query = supabase
-          .from('properties')
-          .select(`
-            id,
-            title,
-            slug,
-            listing_type,
-            property_type,
-            municipality_name,
-            settlement_name,
-            price,
-            currency,
-            area_m2,
-            bedrooms,
-            cover_image,
-            status,
-            published_at,
-            expires_at,
-            lat,
-            lng
-          `)
-          .eq('status', 'active')
-          .gt('expires_at', new Date().toISOString())
-          .not('lat', 'is', null)
-          .not('lng', 'is', null);
-
-        if (komuna) query = query.eq('municipality_name', komuna);
-        if (kategoria) query = query.eq('property_type', kategoria);
-        if (tipi) query = query.eq('listing_type', tipi);
-        if (q) query = query.ilike('title', `%${q}%`);
-
-        const { data, error } = await query;
-        if (!error && data && data.length > 0) {
-          propertiesList = data as any[];
-        }
-      } catch (dbErr) {
-        console.warn('Database query failed:', dbErr);
-      }
-    }
-
-    // Fallback to PaymentStore if Supabase has no data
-    if (propertiesList.length === 0) {
-      const storeProps = await PaymentStore.getPublicProperties();
-      propertiesList = storeProps.map(p => ({
+    const storeProps = await PaymentStore.getPublicProperties();
+    const propertiesList = storeProps.map((p) => {
+      const coords = resolvePropertyCoords(p.municipality_id, p.lat, p.lng);
+      return {
         id: p.id,
         title: p.title,
         slug: p.slug || p.id,
@@ -71,6 +45,8 @@ export async function GET(req: NextRequest) {
         property_type: p.property_type,
         municipality_name: p.municipality_id,
         settlement_name: p.settlement_id || '',
+        address: p.address || '',
+        description: p.description || '',
         price: p.price,
         currency: p.currency,
         area_m2: p.area_m2,
@@ -79,37 +55,22 @@ export async function GET(req: NextRequest) {
         status: p.status,
         published_at: p.published_at,
         expires_at: p.expires_at,
-        lat: p.lat || 42.6629,
-        lng: p.lng || 21.1655,
-      }));
-    }
+        lat: coords.lat,
+        lng: coords.lng,
+      };
+    });
 
-    // Filter properties (strictly active, non-expired, valid coordinates)
     const now = new Date();
-    const filtered = propertiesList.filter((p: any) => {
-      // Must be active
-      if (p.status !== 'active' && p.status !== 'published') return false;
-
-      // Must not be expired
+    const filtered = propertiesList.filter((p) => {
+      if (p.status !== 'published') return false;
       if (p.expires_at && new Date(p.expires_at) <= now) return false;
 
-      // Must have valid lat and lng
-      if (typeof p.lat !== 'number' || typeof p.lng !== 'number' || isNaN(p.lat) || isNaN(p.lng)) {
-        return false;
-      }
-
-      // Municipality filter
-      if (komuna && p.municipality_name !== komuna) return false;
-
-      // Category filter
+      if (komuna && p.municipality_name.toLowerCase() !== komuna.toLowerCase()) return false;
       if (kategoria && p.property_type !== kategoria) return false;
-
-      // Purpose filter
       if (tipi && p.listing_type !== tipi) return false;
 
-      // Text search
       if (q) {
-        const textToSearch = `${p.title} ${p.municipality_name} ${p.settlement_name}`.toLowerCase();
+        const textToSearch = `${p.title} ${p.municipality_name} ${p.settlement_name} ${p.address} ${p.description}`.toLowerCase();
         if (!textToSearch.includes(q)) return false;
       }
 

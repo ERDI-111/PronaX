@@ -6,6 +6,7 @@ import { AdminNotificationAgent } from '@/lib/ai/agents/admin-notification';
 import { requireUser } from '@/lib/auth/guards';
 import { UserStore } from '@/lib/auth/user-store';
 import { getVideoEmbedUrl, isPlayableUploadedVideoUrl } from '@/lib/media/video';
+import { getMunicipality } from '@/lib/locations/kosovo-data';
 
 function slugify(text: string): string {
   return text
@@ -157,8 +158,12 @@ export async function POST(req: NextRequest) {
       owner_email: sellerEmail,
       owner_type: body.seller_role === 'agency' ? 'agjenci' : 'privat',
       views: 0,
-      lat: body.lat ? Number(body.lat) : 42.6629,
-      lng: body.lng ? Number(body.lng) : 21.1655,
+      lat: Number.isFinite(Number(body.lat)) && Number(body.lat) !== 0
+        ? Number(body.lat)
+        : (getMunicipality(body.municipality_id)?.lat ?? 42.6629),
+      lng: Number.isFinite(Number(body.lng)) && Number(body.lng) !== 0
+        ? Number(body.lng)
+        : (getMunicipality(body.municipality_id)?.lng ?? 21.1655),
       created_at: now.toISOString(),
     };
 
