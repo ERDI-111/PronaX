@@ -5,9 +5,10 @@
 --          add images/plan_id/owner columns, enable proper Supabase persistence
 -- =============================================================================
 
--- 1. Drop the FK constraint on settlement_id so free-text values work
+-- 1. Drop the FK constraints on settlement_id and municipality_id so free-text / display names work
 ALTER TABLE public.properties
-  DROP CONSTRAINT IF EXISTS properties_settlement_id_fkey;
+  DROP CONSTRAINT IF EXISTS properties_settlement_id_fkey,
+  DROP CONSTRAINT IF EXISTS properties_municipality_id_fkey;
 
 -- 2. Add missing columns (IF NOT EXISTS is safe to re-run)
 ALTER TABLE public.properties
