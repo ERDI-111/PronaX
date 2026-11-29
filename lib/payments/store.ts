@@ -86,25 +86,159 @@ async function getSupabaseAdmin() {
   return createClient(url, key);
 }
 
+// ---------------------------------------------------------------------------
+// Helpers: map PropertySummary ↔ Supabase row
+// ---------------------------------------------------------------------------
+function propToRow(p: PropertySummary): Record<string, unknown> {
+  return {
+    id:                   p.id,
+    title:                p.title,
+    slug:                 p.slug ?? null,
+    description:          p.description ?? null,
+    price:                p.price,
+    currency:             p.currency,
+    property_type:        p.property_type,
+    listing_type:         p.listing_type,
+    municipality_id:      p.municipality_id,
+    settlement_id:        p.settlement_id ?? null,
+    address:              p.address ?? null,
+    area_m2:              p.area_m2 ?? null,
+    bedrooms:             p.bedrooms ?? null,
+    bathrooms:            p.bathrooms ?? null,
+    living_rooms:         p.living_rooms ?? null,
+    floor:                p.floor ?? null,
+    total_floors:         p.total_floors ?? null,
+    year_built:           p.year_built ?? null,
+    furnished:            p.furnished ?? null,
+    heating_type:         p.heating_type ?? null,
+    has_balcony:          p.has_balcony ?? false,
+    has_parking:          p.has_parking ?? false,
+    has_elevator:         p.has_elevator ?? false,
+    has_ac:               p.has_ac ?? false,
+    cover_image:          p.cover_image ?? null,
+    images:               p.images ?? [],
+    video_url:            p.video_url ?? null,
+    video_file_url:       p.video_file_url ?? null,
+    status:               p.status,
+    plan_id:              p.plan_id ?? 'free',
+    renewal_count:        p.renewal_count ?? 0,
+    published_at:         p.published_at ?? null,
+    expires_at:           p.expires_at ?? null,
+    expiration_warning_3d_sent_at:  p.expiration_warning_3d_sent_at ?? null,
+    expiration_warning_1d_sent_at:  p.expiration_warning_1d_sent_at ?? null,
+    expired_notification_sent_at:   p.expired_notification_sent_at ?? null,
+    owner_id:             p.owner_id,
+    owner_name:           p.owner_name ?? null,
+    owner_phone:          p.owner_phone ?? null,
+    owner_email:          p.owner_email ?? null,
+    owner_type:           p.owner_type ?? 'privat',
+    view_count:           p.views ?? 0,
+    latitude:             p.lat ?? null,
+    longitude:            p.lng ?? null,
+    created_at:           p.created_at ?? new Date().toISOString(),
+  };
+}
+
+function rowToProp(row: Record<string, any>): PropertySummary {
+  return {
+    id:                   row.id,
+    title:                row.title,
+    slug:                 row.slug ?? undefined,
+    description:          row.description ?? undefined,
+    price:                Number(row.price),
+    currency:             row.currency ?? 'EUR',
+    property_type:        row.property_type,
+    listing_type:         row.listing_type,
+    municipality_id:      row.municipality_id,
+    settlement_id:        row.settlement_id ?? undefined,
+    address:              row.address ?? undefined,
+    area_m2:              row.area_m2 ? Number(row.area_m2) : undefined,
+    bedrooms:             row.bedrooms ?? null,
+    bathrooms:            row.bathrooms ?? null,
+    living_rooms:         row.living_rooms ?? null,
+    floor:                row.floor ?? null,
+    total_floors:         row.total_floors ?? null,
+    year_built:           row.year_built ?? null,
+    furnished:            row.furnished ?? null,
+    heating_type:         row.heating_type ?? null,
+    has_balcony:          row.has_balcony ?? false,
+    has_parking:          row.has_parking ?? false,
+    has_elevator:         row.has_elevator ?? false,
+    has_ac:               row.has_ac ?? false,
+    cover_image:          row.cover_image ?? undefined,
+    images:               Array.isArray(row.images) ? row.images : [],
+    video_url:            row.video_url ?? undefined,
+    video_file_url:       row.video_file_url ?? undefined,
+    status:               row.status,
+    plan_id:              row.plan_id ?? 'free',
+    renewal_count:        row.renewal_count ?? 0,
+    published_at:         row.published_at ?? null,
+    expires_at:           row.expires_at ?? null,
+    expiration_warning_3d_sent_at:  row.expiration_warning_3d_sent_at ?? null,
+    expiration_warning_1d_sent_at:  row.expiration_warning_1d_sent_at ?? null,
+    expired_notification_sent_at:   row.expired_notification_sent_at ?? null,
+    owner_id:             row.owner_id,
+    owner_name:           row.owner_name ?? undefined,
+    owner_phone:          row.owner_phone ?? undefined,
+    owner_email:          row.owner_email ?? undefined,
+    owner_type:           row.owner_type ?? 'privat',
+    views:                row.view_count ?? 0,
+    lat:                  row.latitude ?? null,
+    lng:                  row.longitude ?? null,
+    created_at:           row.created_at ?? undefined,
+  };
+}
+
 export class PaymentStore {
-  // Properties
+  // ---------------------------------------------------------------------------
+  // Properties — Supabase PRIMARY, disk FALLBACK
+  // ---------------------------------------------------------------------------
+
   static async createProperty(property: PropertySummary): Promise<PropertySummary> {
+    // Always write to disk as backup
     const props = getPropertiesMap();
     props[property.id] = { ...property };
     saveToDisk(props);
+
+    // Write to Supabase (primary persistent store for Vercel)
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        const { error } = await sb.from('properties').upsert(propToRow(property), { onConflict: 'id' });
+        if (error) console.warn('[Store] Supabase property upsert warning:', error.message);
+      }
+    } catch (err) {
+      console.warn('[Store] Supabase createProperty error:', err);
+    }
+
     return props[property.id];
   }
 
   static async updateProperty(id: string, updates: Partial<PropertySummary>): Promise<PropertySummary | null> {
+    // Update disk map
     const props = getPropertiesMap();
-    const prop = props[id];
-    if (!prop) return null;
-    props[id] = {
-      ...prop,
-      ...updates,
-      id, // protect id from being overwritten
-    };
+    let prop = props[id];
+
+    // If not on disk, try to load from Supabase first
+    if (!prop) {
+      prop = await PaymentStore._fetchFromSupabase(id) ?? undefined as any;
+      if (!prop) return null;
+    }
+
+    props[id] = { ...prop, ...updates, id };
     saveToDisk(props);
+
+    // Sync to Supabase
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        const { error } = await sb.from('properties').upsert(propToRow(props[id]), { onConflict: 'id' });
+        if (error) console.warn('[Store] Supabase updateProperty warning:', error.message);
+      }
+    } catch (err) {
+      console.warn('[Store] Supabase updateProperty error:', err);
+    }
+
     return props[id];
   }
 
@@ -113,25 +247,84 @@ export class PaymentStore {
     if (props[id]) {
       delete props[id];
       saveToDisk(props);
-      return true;
     }
-    return false;
+
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        await sb.from('properties').delete().eq('id', id);
+      }
+    } catch (err) {
+      console.warn('[Store] Supabase deleteProperty error:', err);
+    }
+
+    return true;
+  }
+
+  /** Fetch a single property: disk first, then Supabase */
+  private static async _fetchFromSupabase(id: string): Promise<PropertySummary | null> {
+    try {
+      const sb = await getSupabaseAdmin();
+      if (!sb) return null;
+      // Try by id
+      const { data } = await sb.from('properties').select('*').eq('id', id).maybeSingle();
+      if (data) return rowToProp(data as Record<string, any>);
+      // Try by slug
+      const { data: bySlug } = await sb.from('properties').select('*').eq('slug', id).maybeSingle();
+      if (bySlug) return rowToProp(bySlug as Record<string, any>);
+    } catch {}
+    return null;
   }
 
   static async getProperty(id: string): Promise<PropertySummary | null> {
+    // 1. Disk cache
     const props = getPropertiesMap();
     if (props[id]) return props[id];
     const bySlug = Object.values(props).find(p => p.slug === id);
     if (bySlug) return bySlug;
-    return null;
+
+    // 2. Supabase (Vercel: disk is ephemeral, so check Supabase)
+    const remote = await PaymentStore._fetchFromSupabase(id);
+    if (remote) {
+      // Warm the disk cache
+      props[remote.id] = remote;
+      saveToDisk(props);
+    }
+    return remote;
   }
 
   static async getAllProperties(): Promise<PropertySummary[]> {
+    // Try Supabase first (authoritative on Vercel)
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        const { data, error } = await sb.from('properties').select('*').order('created_at', { ascending: false });
+        if (!error && data && data.length > 0) {
+          const list = (data as Record<string, any>[]).map(rowToProp);
+          // Warm disk cache
+          const map: Record<string, PropertySummary> = {};
+          list.forEach(p => { map[p.id] = p; });
+          saveToDisk(map);
+          return list;
+        }
+      }
+    } catch {}
     return Object.values(getPropertiesMap());
   }
 
   static async getUserProperties(userId: string): Promise<PropertySummary[]> {
-    return Object.values(getPropertiesMap()).filter(p => p.owner_id === userId);
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        const { data, error } = await sb
+          .from('properties')
+          .select('*')
+          .or(`owner_id.eq.${userId},owner_email.eq.${userId}`)
+          .order('created_at', { ascending: false });
+        if (!error && data) return (data as Record<string, any>[]).map(rowToProp);
+      }
+    } catch {}
+    return Object.values(getPropertiesMap()).filter(p => p.owner_id === userId || p.owner_email === userId);
   }
 
   /**
@@ -140,6 +333,19 @@ export class PaymentStore {
    * Expired properties are never visible publicly!
    */
   static async getPublicProperties(): Promise<PropertySummary[]> {
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        const { data, error } = await sb
+          .from('properties')
+          .select('*')
+          .eq('status', 'published')
+          .gt('expires_at', new Date().toISOString())
+          .order('published_at', { ascending: false });
+        if (!error && data) return (data as Record<string, any>[]).map(rowToProp);
+      }
+    } catch {}
+    // Fallback: disk
     const now = new Date();
     return Object.values(getPropertiesMap()).filter(p => {
       if (p.status !== 'published') return false;
@@ -164,8 +370,76 @@ export class PaymentStore {
     per_page?: number;
     includePending?: boolean;
   }): Promise<{ properties: PropertySummary[]; total: number; page: number; per_page: number; total_pages: number }> {
-    let list = Object.values(getPropertiesMap());
 
+    // Try Supabase for authoritative data
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        let query = sb.from('properties').select('*', { count: 'exact' });
+
+        if (!params.includePending) {
+          query = query.eq('status', 'published').gt('expires_at', new Date().toISOString());
+        }
+        if (params.komuna && params.komuna !== 'te-gjitha') {
+          query = query.eq('municipality_id', params.komuna);
+        }
+        if (params.tipi && params.tipi !== 'te-gjitha') {
+          query = query.eq('listing_type', params.tipi);
+        }
+        if (params.kategoria && params.kategoria !== 'te-gjitha') {
+          query = query.eq('property_type', params.kategoria);
+        }
+        if (params.cmimi_min) query = query.gte('price', params.cmimi_min);
+        if (params.cmimi_max) query = query.lte('price', params.cmimi_max);
+        if (params.siperfaqja_min) query = query.gte('area_m2', params.siperfaqja_min);
+        if (params.dhoma) query = query.eq('bedrooms', params.dhoma);
+
+        // Sort
+        const sort = params.sort || 'newest';
+        if (sort === 'price_asc')  query = query.order('price', { ascending: true });
+        else if (sort === 'price_desc') query = query.order('price', { ascending: false });
+        else if (sort === 'area_desc')  query = query.order('area_m2', { ascending: false });
+        else query = query.order('published_at', { ascending: false, nullsFirst: false });
+
+        const page     = params.page || 1;
+        const per_page = params.per_page || 12;
+        query = query.range((page - 1) * per_page, page * per_page - 1);
+
+        const { data, count, error } = await query;
+        if (!error && data) {
+          let list = (data as Record<string, any>[]).map(rowToProp);
+
+          // Client-side filters not supported by Supabase query above
+          if (params.q) {
+            const q = params.q.toLowerCase().trim();
+            list = list.filter(p =>
+              (p.title && p.title.toLowerCase().includes(q)) ||
+              (p.description && p.description.toLowerCase().includes(q)) ||
+              (p.address && p.address.toLowerCase().includes(q)) ||
+              (p.municipality_id && p.municipality_id.toLowerCase().includes(q)) ||
+              (p.settlement_id && p.settlement_id.toLowerCase().includes(q))
+            );
+          }
+          if (params.vendbanimi) {
+            const v = params.vendbanimi.toLowerCase().trim();
+            list = list.filter(p => (p.settlement_id || '').toLowerCase().includes(v));
+          }
+
+          return {
+            properties: list,
+            total:       count ?? list.length,
+            page,
+            per_page,
+            total_pages: Math.ceil((count ?? list.length) / per_page) || 1,
+          };
+        }
+      }
+    } catch (err) {
+      console.warn('[Store] Supabase searchProperties error, falling back to disk:', err);
+    }
+
+    // ---- Disk fallback ----
+    let list = Object.values(getPropertiesMap());
     if (!params.includePending) {
       const now = new Date();
       list = list.filter(p => {
@@ -174,10 +448,9 @@ export class PaymentStore {
         return true;
       });
     }
-
     if (params.q) {
       const q = params.q.toLowerCase().trim();
-      list = list.filter(p => 
+      list = list.filter(p =>
         (p.title && p.title.toLowerCase().includes(q)) ||
         (p.description && p.description.toLowerCase().includes(q)) ||
         (p.address && p.address.toLowerCase().includes(q)) ||
@@ -185,34 +458,18 @@ export class PaymentStore {
         (p.settlement_id && p.settlement_id.toLowerCase().includes(q))
       );
     }
-
-    if (params.tipi && params.tipi !== 'te-gjitha') {
-      list = list.filter(p => p.listing_type === params.tipi);
-    }
-    if (params.kategoria && params.kategoria !== 'te-gjitha') {
-      list = list.filter(p => p.property_type === params.kategoria);
-    }
-    if (params.komuna && params.komuna !== 'te-gjitha') {
-      list = list.filter(p => p.municipality_id === params.komuna);
-    }
+    if (params.tipi && params.tipi !== 'te-gjitha') list = list.filter(p => p.listing_type === params.tipi);
+    if (params.kategoria && params.kategoria !== 'te-gjitha') list = list.filter(p => p.property_type === params.kategoria);
+    if (params.komuna && params.komuna !== 'te-gjitha') list = list.filter(p => p.municipality_id === params.komuna);
     if (params.vendbanimi) {
       const v = params.vendbanimi.toLowerCase().trim();
       list = list.filter(p => (p.settlement_id || '').toLowerCase().includes(v));
     }
-    if (params.cmimi_min) {
-      list = list.filter(p => p.price >= params.cmimi_min!);
-    }
-    if (params.cmimi_max) {
-      list = list.filter(p => p.price <= params.cmimi_max!);
-    }
-    if (params.siperfaqja_min) {
-      list = list.filter(p => (p.area_m2 || 0) >= params.siperfaqja_min!);
-    }
-    if (params.dhoma) {
-      list = list.filter(p => (p.bedrooms || 0) === params.dhoma);
-    }
+    if (params.cmimi_min) list = list.filter(p => p.price >= params.cmimi_min!);
+    if (params.cmimi_max) list = list.filter(p => p.price <= params.cmimi_max!);
+    if (params.siperfaqja_min) list = list.filter(p => (p.area_m2 || 0) >= params.siperfaqja_min!);
+    if (params.dhoma) list = list.filter(p => (p.bedrooms || 0) === params.dhoma);
 
-    // Sort
     const sort = params.sort || 'newest';
     list.sort((a, b) => {
       if (sort === 'price_asc') return a.price - b.price;
@@ -223,35 +480,28 @@ export class PaymentStore {
       return tB - tA;
     });
 
-    const page = params.page || 1;
+    const page     = params.page || 1;
     const per_page = params.per_page || 12;
-    const total = list.length;
-    const offset = (page - 1) * per_page;
-    const paginated = list.slice(offset, offset + per_page);
+    const total    = list.length;
+    const paginated = list.slice((page - 1) * per_page, page * per_page);
 
-    return {
-      properties: paginated,
-      total,
-      page,
-      per_page,
-      total_pages: Math.ceil(total / per_page) || 1,
-    };
+    return { properties: paginated, total, page, per_page, total_pages: Math.ceil(total / per_page) || 1 };
   }
 
   static async updatePropertyStatus(
-    id: string, 
-    status: PropertySummary['status'], 
-    dates?: { 
-      published_at?: string; 
-      expires_at?: string; 
+    id: string,
+    status: PropertySummary['status'],
+    dates?: {
+      published_at?: string;
+      expires_at?: string;
       incrementRenewal?: boolean;
       expiration_warning_3d_sent_at?: string;
       expiration_warning_1d_sent_at?: string;
       expired_notification_sent_at?: string;
     }
   ): Promise<PropertySummary | null> {
-    const props = getPropertiesMap();
-    const prop = props[id];
+    // Load from disk or Supabase
+    let prop = (getPropertiesMap())[id] ?? await PaymentStore._fetchFromSupabase(id);
     if (!prop) return null;
 
     prop.status = status;
@@ -262,7 +512,28 @@ export class PaymentStore {
     if (dates?.expiration_warning_1d_sent_at) prop.expiration_warning_1d_sent_at = dates.expiration_warning_1d_sent_at;
     if (dates?.expired_notification_sent_at) prop.expired_notification_sent_at = dates.expired_notification_sent_at;
 
+    // Save disk
+    const props = getPropertiesMap();
+    props[id] = prop;
     saveToDisk(props);
+
+    // Sync Supabase
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        const updateFields: Record<string, unknown> = { status };
+        if (dates?.published_at) updateFields.published_at = dates.published_at;
+        if (dates?.expires_at)   updateFields.expires_at   = dates.expires_at;
+        if (dates?.incrementRenewal) updateFields.renewal_count = prop.renewal_count;
+        if (dates?.expiration_warning_3d_sent_at) updateFields.expiration_warning_3d_sent_at = dates.expiration_warning_3d_sent_at;
+        if (dates?.expiration_warning_1d_sent_at) updateFields.expiration_warning_1d_sent_at = dates.expiration_warning_1d_sent_at;
+        if (dates?.expired_notification_sent_at)  updateFields.expired_notification_sent_at  = dates.expired_notification_sent_at;
+        await sb.from('properties').update(updateFields).eq('id', id);
+      }
+    } catch (err) {
+      console.warn('[Store] Supabase updatePropertyStatus error:', err);
+    }
+
     return prop;
   }
 
