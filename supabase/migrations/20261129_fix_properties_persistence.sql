@@ -1,14 +1,15 @@
 -- =============================================================================
 -- Migration: Fix properties persistence for Vercel serverless
 -- Date: 2026-11-29
--- Purpose: Add missing columns used by PronaX app, relax settlement_id FK,
---          add images/plan_id/owner columns, enable proper Supabase persistence
+-- Purpose: Add missing columns used by PronaX app, relax FKs,
+--          convert id/owner_id to TEXT, enable proper Supabase persistence
 -- =============================================================================
 
--- 1. Drop the FK constraints on settlement_id and municipality_id so free-text / display names work
+-- 1. Drop the FK constraints so free-text / display names / string IDs work
 ALTER TABLE public.properties
   DROP CONSTRAINT IF EXISTS properties_settlement_id_fkey,
-  DROP CONSTRAINT IF EXISTS properties_municipality_id_fkey;
+  DROP CONSTRAINT IF EXISTS properties_municipality_id_fkey,
+  DROP CONSTRAINT IF EXISTS properties_owner_id_fkey;
 
 -- 2. Add missing columns (IF NOT EXISTS is safe to re-run)
 ALTER TABLE public.properties
@@ -25,47 +26,18 @@ ALTER TABLE public.properties
   ADD COLUMN IF NOT EXISTS expiration_warning_1d_sent_at   TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS expired_notification_sent_at    TIMESTAMPTZ;
 
--- 3. Make owner_id TEXT (our app uses string IDs like email or prop-ks-xxx)
---    Only run if column is currently UUID type
-DO $$
-BEGIN
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public'
-      AND table_name   = 'properties'
-      AND column_name  = 'owner_id'
-      AND udt_name     = 'uuid'
-  ) THEN
-    -- Drop FK and change type
-    ALTER TABLE public.properties DROP CONSTRAINT IF EXISTS properties_owner_id_fkey;
-    ALTER TABLE public.properties ALTER COLUMN owner_id TYPE TEXT USING owner_id::TEXT;
-  END IF;
-END $$;
+-- 3. Make owner_id and id TEXT (our app uses 'prop-ks-XXXXXX' and email/string IDs)
+ALTER TABLE public.properties ALTER COLUMN owner_id TYPE TEXT USING owner_id::TEXT;
+ALTER TABLE public.properties DROP CONSTRAINT IF EXISTS properties_pkey CASCADE;
+ALTER TABLE public.properties ALTER COLUMN id TYPE TEXT USING id::TEXT;
+ALTER TABLE public.properties ADD PRIMARY KEY (id);
 
--- 4. Make id TEXT (our app uses 'prop-ks-XXXXXX' string IDs)
-DO $$
-BEGIN
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public'
-      AND table_name   = 'properties'
-      AND column_name  = 'id'
-      AND udt_name     = 'uuid'
-  ) THEN
-    -- Remove PK, change type, re-add PK
-    ALTER TABLE public.properties DROP CONSTRAINT IF EXISTS properties_pkey CASCADE;
-    ALTER TABLE public.properties ALTER COLUMN id TYPE TEXT USING id::TEXT;
-    ALTER TABLE public.properties ADD PRIMARY KEY (id);
-  END IF;
-END $$;
-
--- 5. Update RLS policies to work with TEXT owner_id (use owner_email as fallback)
--- Drop old policies first
+-- 4. Update RLS policies to work with TEXT owner_id
 DROP POLICY IF EXISTS "Owners can manage their properties" ON public.properties;
 DROP POLICY IF EXISTS "Admins can manage all properties" ON public.properties;
 DROP POLICY IF EXISTS "Anyone can read published properties" ON public.properties;
+DROP POLICY IF EXISTS "Service role bypass" ON public.properties;
 
--- Re-create policies
 CREATE POLICY "Anyone can read published properties"
   ON public.properties FOR SELECT
   USING (status = 'published');
@@ -82,9 +54,9 @@ CREATE POLICY "Service role bypass"
   USING (true)
   WITH CHECK (true);
 
--- 6. Grant service role full access (needed for server-side writes)
+-- 5. Grant service role full access
 GRANT ALL ON public.properties TO service_role;
 
--- 7. Indexes for performance
+-- 6. Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_properties_owner_email ON public.properties(owner_email);
 CREATE INDEX IF NOT EXISTS idx_properties_plan_id ON public.properties(plan_id);
