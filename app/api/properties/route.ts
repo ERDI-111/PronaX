@@ -89,9 +89,10 @@ export async function POST(req: NextRequest) {
     const coverIndex = typeof body.cover_image_index === 'number' ? body.cover_image_index : 0;
     const coverImage = images[coverIndex] || images[0] || defaultCityPhoto;
 
-    // If Free plan (0€ - 3 ditë), enforce 1 free listing lifetime limit per user
+    // If Free plan (0€ - 3 ditë), enforce 1 free listing lifetime limit per user (admins are unlimited)
+    const isAdmin = auth.user.role === 'admin';
     const isFree = planId === 'free';
-    if (isFree) {
+    if (isFree && !isAdmin) {
       const alreadyUsedFree = await PaymentStore.hasUsedFreePlan(ownerId, sellerEmail);
       if (alreadyUsedFree) {
         return NextResponse.json(
@@ -105,7 +106,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const durationDays = isFree ? 3 : (planId === 'weekly' ? 7 : 30);
+    const durationDays = isFree ? (isAdmin ? 365 : 3) : (planId === 'weekly' ? 7 : 30);
     const expiresAt = isFree
       ? new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString()
       : null;

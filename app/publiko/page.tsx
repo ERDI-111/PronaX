@@ -68,7 +68,7 @@ export default function PropertyPublishingWizard() {
   const settlementListId = useId();
 
   // User Authentication State
-  const [currentUser, setCurrentUser] = useState<{ email: string; name?: string } | null>(null);
+  const [currentUser, setCurrentUser] = useState<{ email: string; name?: string; role?: string } | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [canUseFreePlan, setCanUseFreePlan] = useState(true);
 
@@ -81,10 +81,10 @@ export default function PropertyPublishingWizard() {
           const data = (await res.json()) as {
             authenticated?: boolean;
             canUseFreePlan?: boolean;
-            user?: { email: string; fullName?: string; name?: string } | null;
+            user?: { email: string; fullName?: string; name?: string; role?: string } | null;
           };
           if (active && data.authenticated && data.user?.email) {
-            setCurrentUser({ email: data.user.email, name: data.user.fullName || data.user.name });
+            setCurrentUser({ email: data.user.email, name: data.user.fullName || data.user.name, role: data.user.role });
             if (typeof data.canUseFreePlan === 'boolean') {
               setCanUseFreePlan(data.canUseFreePlan);
               if (!data.canUseFreePlan) {
@@ -1322,19 +1322,31 @@ export default function PropertyPublishingWizard() {
                     <div className="flex justify-between items-center mb-2">
                       <span className="font-bold text-xs uppercase tracking-wider text-slate-700">FALAS</span>
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        canUseFreePlan ? 'bg-slate-100 text-slate-700' : 'bg-amber-100 text-amber-800'
+                        currentUser?.role === 'admin'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : canUseFreePlan
+                            ? 'bg-slate-100 text-slate-700'
+                            : 'bg-amber-100 text-amber-800'
                       }`}>
-                        {canUseFreePlan ? '3 Ditë (1 herë)' : 'E përdorur (1/1)'}
+                        {currentUser?.role === 'admin'
+                          ? 'Admin (Pa limit)'
+                          : canUseFreePlan
+                            ? '3 Ditë (1 herë)'
+                            : 'E përdorur (1/1)'}
                       </span>
                     </div>
                     <div className="mb-2">
                       <span className="text-3xl font-black text-slate-900">0 €</span>
-                      <span className="text-xs text-slate-500 ml-1">/ 3 ditë</span>
+                      <span className="text-xs text-slate-500 ml-1">
+                        {currentUser?.role === 'admin' ? '/ 365 ditë (Admin)' : '/ 3 ditë'}
+                      </span>
                     </div>
                     <p className="text-[11px] text-slate-500 mb-4">
-                      {canUseFreePlan
-                        ? 'Provë falas njëherëshe (vetëm 1 pronë për përdorues). Skadon automatikisht pas 3 ditësh.'
-                        : 'Keni përdorur tashmë publikimin tuaj falas. Për pronë tjetër ose pas skadimit 3-ditor, zgjidhni Planin Javor ose Mujor.'}
+                      {currentUser?.role === 'admin'
+                        ? 'Llogari Administratori: mund të publikoni prona falas pa limit.'
+                        : canUseFreePlan
+                          ? 'Provë falas njëherëshe (vetëm 1 pronë për përdorues). Skadon automatikisht pas 3 ditësh.'
+                          : 'Keni përdorur tashmë publikimin tuaj falas. Për pronë tjetër ose pas skadimit 3-ditor, zgjidhni Planin Javor ose Mujor.'}
                     </p>
                     <ul className="space-y-2 text-xs text-slate-600">
                       {PRONAX_PRICING_PLANS.free.features.map((f, i) => (

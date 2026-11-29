@@ -15,7 +15,10 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const hasUsedFree = await PaymentStore.hasUsedFreePlan(auth.user.id || auth.user.email, auth.user.email);
+  const isAdmin = auth.user.role === 'admin';
+  const hasUsedFree = isAdmin
+    ? false
+    : await PaymentStore.hasUsedFreePlan(auth.user.id || auth.user.email, auth.user.email);
 
   return NextResponse.json(
     {

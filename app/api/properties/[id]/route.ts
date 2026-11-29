@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PaymentStore } from '@/lib/payments/store';
+import { requireUser } from '@/lib/auth/guards';
 
 export async function GET(
   req: NextRequest,
@@ -48,4 +49,39 @@ export async function GET(
     { error: 'Prona nuk u gjet.' },
     { status: 404 }
   );
+}
+
+/**
+ * Deletes a property from both Supabase and local store.
+ * Allowed for the property owner or an administrator (who can delete any property).
+ */
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireUser(req);
+  if (auth.response) return auth.response;
+
+  const { id } = await params;
+  const prop = await PaymentStore.getProperty(id);
+
+  if (!prop) {
+    return NextResponse.json({ error: 'Prona nuk u gjet.' }, { status: 404 });
+  }
+
+  const isAdmin = auth.user.role === 'admin';
+  const userEmail = auth.user.email.toLowerCase();
+  const isOwner =
+    (prop.owner_id && (prop.owner_id === auth.user.id || prop.owner_id.toLowerCase() === userEmail)) ||
+    (prop.owner_email && prop.owner_email.toLowerCase() === userEmail);
+
+  if (!isAdmin && !isOwner) {
+    return NextResponse.json(
+      { error: 'Nuk keni leje ta fshini këtë pronë.' },
+      { status: 403 }
+    );
+  }
+
+  await PaymentStore.deleteProperty(id);
+  return NextResponse.json({ success: true, deletedId: id });
 }

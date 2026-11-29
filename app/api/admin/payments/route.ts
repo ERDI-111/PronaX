@@ -228,6 +228,21 @@ export async function GET(req: NextRequest) {
       status: p.status,
     }));
 
+    const formattedAllProperties = allProperties.map((p) => ({
+      id: p.id,
+      title: p.title,
+      owner: p.owner_name || p.owner_email || 'I panjohur',
+      ownerEmail: p.owner_email || '',
+      municipality: p.municipality_id || 'Kosovë',
+      price: p.price || 0,
+      type: p.listing_type || 'shitje',
+      planId: p.plan_id || 'free',
+      submittedAt: p.created_at
+        ? new Date(p.created_at).toLocaleString('sq-AL', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+        : '—',
+      status: p.status,
+    }));
+
     return NextResponse.json({
       success: true,
       stats: {
@@ -243,6 +258,7 @@ export async function GET(req: NextRequest) {
         totalTransactions: mergedTransactions.length,
       },
       pendingProperties: formattedPendingProperties,
+      allProperties: formattedAllProperties,
       pendingAgencies: pendingAgenciesList,
       users: usersArray,
       transactions: mergedTransactions.slice(0, 50),
@@ -261,7 +277,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = (await req.json()) as {
-      action?: 'approve_property' | 'reject_property' | 'approve_agency' | 'reject_agency' | 'toggle_user_status';
+      action?: 'approve_property' | 'reject_property' | 'delete_property' | 'approve_agency' | 'reject_agency' | 'toggle_user_status';
       id?: string;
       status?: string;
     };
@@ -269,6 +285,11 @@ export async function POST(req: NextRequest) {
     const { action, id } = body;
     if (!action || !id) {
       return NextResponse.json({ error: 'Mungon action ose id.' }, { status: 400 });
+    }
+
+    if (action === 'delete_property') {
+      await PaymentStore.deleteProperty(id);
+      return NextResponse.json({ success: true, deletedId: id });
     }
 
     if (action === 'approve_property' || action === 'reject_property') {

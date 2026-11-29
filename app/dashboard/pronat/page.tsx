@@ -20,7 +20,8 @@ import {
   Eye,
   ShieldCheck,
   ChevronRight,
-  Sparkles
+  Sparkles,
+  Trash2
 } from 'lucide-react';
 
 export default function MyPropertiesPage() {
@@ -33,6 +34,22 @@ export default function MyPropertiesPage() {
   const [selectedPropertyForHistory, setSelectedPropertyForHistory] = useState<any | null>(null);
   const [renewalHistory, setRenewalHistory] = useState<any[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const handleDeleteProperty = async (id: string, title: string) => {
+    if (!confirm(`A jeni i sigurt që dëshironi ta fshini pronën "${title}"?`)) return;
+    setDeletingId(id);
+    try {
+      const res = await fetch(`/api/properties/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setProperties((prev) => prev.filter((p) => p.id !== id));
+      }
+    } catch (e) {
+      console.error('Failed to delete property:', e);
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const fetchProperties = async () => {
     try {
@@ -347,6 +364,18 @@ export default function MyPropertiesPage() {
                             <span className="hidden sm:inline">Historiku</span>
                           </button>
                         )}
+
+                        {/* Delete property */}
+                        <button
+                          type="button"
+                          disabled={deletingId === prop.id}
+                          onClick={() => handleDeleteProperty(prop.id, prop.title)}
+                          className="px-3 py-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                          title="Fshi pronën"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>{deletingId === prop.id ? 'Duke fshirë...' : 'Fshi'}</span>
+                        </button>
                       </div>
                     </div>
                   </div>
