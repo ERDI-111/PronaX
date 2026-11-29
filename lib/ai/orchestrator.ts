@@ -195,9 +195,22 @@ export class AIOrchestrator {
     let aiOutput = '';
     let inputTokens = 0;
     let outputTokens = 0;
+    let escalated = false;
+    let escalationReason: string | undefined;
 
     try {
-      if (ClaudeClient.isConfigured()) {
+      if (agentId === 'customer_support') {
+        const supportRes = await CustomerSupportAgent.process(
+          request.messages,
+          language,
+          request.context
+        );
+        aiOutput = supportRes.content;
+        escalated = supportRes.escalated;
+        escalationReason = supportRes.escalationReason;
+        inputTokens = Math.ceil(lastUserMessage.content.length / 4);
+        outputTokens = Math.ceil(aiOutput.length / 4);
+      } else if (ClaudeClient.isConfigured()) {
         const client = getClaudeClient();
         const claudeMessages = request.messages.map((m) => ({
           role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const),
@@ -224,7 +237,10 @@ export class AIOrchestrator {
     } catch (err: any) {
       console.error(`[PronaX AI] Gabim gjatë ekzekutimit të agjentit ${agentId}:`, err);
       // Përdorim motorin e pavarur fallback për të siguruar 100% uptime
-      aiOutput = this.generateAutonomousFallback(agentId, lastUserMessage.content, language);
+      aiOutput =
+        agentId === 'customer_support'
+          ? await CustomerSupportAgent.process(request.messages, language, request.context).then((r) => r.content)
+          : this.generateAutonomousFallback(agentId, lastUserMessage.content, language);
       inputTokens = Math.ceil(lastUserMessage.content.length / 4);
       outputTokens = Math.ceil(aiOutput.length / 4);
     }
@@ -273,6 +289,7 @@ export class AIOrchestrator {
       content: aiOutput,
       tokensUsed: { input: inputTokens, output: outputTokens },
       responseTimeMs: durationMs,
+      ...(escalated ? { escalated, escalationReason } : {}),
     };
   }
 

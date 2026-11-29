@@ -10,12 +10,16 @@ export class SmartSearchAgent {
   static readonly agentId = 'smart_search';
 
   static parseQuery(query: string): SearchFilters {
-    const q = query.toLowerCase().trim();
+    const q = query
+      .toLowerCase()
+      .replace(/ë/g, 'e')
+      .replace(/ç/g, 'c')
+      .trim();
 
     // 1. Zbulimi i Komunës së Kosovës
     let matchedMunicipality: string | undefined;
     for (const m of KOSOVO_MUNICIPALITIES) {
-      const mName = m.name.toLowerCase();
+      const mName = m.name.toLowerCase().replace(/ë/g, 'e').replace(/ç/g, 'c');
       const mId = m.id.toLowerCase();
       if (q.includes(mName) || q.includes(mId) || q.includes(mId.replace('-', ' '))) {
         matchedMunicipality = m.id;

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect, Suspense } from 'react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   MessageSquare,
@@ -24,20 +25,95 @@ interface ChatMessage {
   escalated?: boolean;
 }
 
+/**
+ * Safely renders basic inline markdown (**bold** and [label](url)) inside chat bubbles
+ * so users can click directly to properties (/prona/...) and platform pages (/publiko, /harta, etc.).
+ */
+function renderRichChatText(text: string): React.ReactNode {
+  const tokenRegex = /(\*\*\[[^\]]+\]\([^)]+\)\*\*|\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*)/g;
+  const parts = text.split(tokenRegex);
+
+  return parts.map((part, idx) => {
+    // Bold link: **[label](url)**
+    const boldLinkMatch = part.match(/^\*\*\[([^\]]+)\]\(([^)]+)\)\*\*$/);
+    if (boldLinkMatch) {
+      const [, label, href] = boldLinkMatch;
+      const isInternal = href.startsWith('/');
+      return isInternal ? (
+        <Link
+          key={idx}
+          href={href}
+          className="font-bold text-emerald-700 dark:text-emerald-400 underline hover:text-emerald-600"
+        >
+          {label}
+        </Link>
+      ) : (
+        <a
+          key={idx}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-bold text-emerald-700 dark:text-emerald-400 underline hover:text-emerald-600"
+        >
+          {label}
+        </a>
+      );
+    }
+
+    // Standard link: [label](url)
+    const linkMatch = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+    if (linkMatch) {
+      const [, label, href] = linkMatch;
+      const isInternal = href.startsWith('/');
+      return isInternal ? (
+        <Link
+          key={idx}
+          href={href}
+          className="font-semibold text-emerald-700 dark:text-emerald-400 underline hover:text-emerald-600"
+        >
+          {label}
+        </Link>
+      ) : (
+        <a
+          key={idx}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-semibold text-emerald-700 dark:text-emerald-400 underline hover:text-emerald-600"
+        >
+          {label}
+        </a>
+      );
+    }
+
+    // Bold text: **text**
+    const boldMatch = part.match(/^\*\*([^*]+)\*\*$/);
+    if (boldMatch) {
+      return (
+        <strong key={idx} className="font-bold">
+          {boldMatch[1]}
+        </strong>
+      );
+    }
+
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
 const QUICK_QUESTIONS_SQ = [
   '🔍 Gjej banesë në Prishtinë nën 80,000 €',
   'Cilat janë 3 planet e publikimit?',
-  'Si të publikoj një pronë falas?',
-  'A ka abonim ose debitim automatik?',
-  'Si bëhet rinovimi manual?',
+  'Si të publikoj një pronë me Google Maps?',
+  'Si funksionon kalkulatori i kredisë?',
+  'Si ta fshij ose rinovoj pronën time?',
 ];
 
 const QUICK_QUESTIONS_EN = [
   '🔍 Find apartment in Prishtina under €80,000',
   'What are the 3 listing plans?',
-  'How do I publish a property for free?',
-  'Are there automatic subscriptions?',
-  'How do I manually renew a listing?',
+  'How do I publish a property with Google Maps?',
+  'How do I register as an Agency?',
+  'How do I renew or delete a listing?',
 ];
 
 function AICustomerChatbotInner() {
@@ -53,10 +129,12 @@ function AICustomerChatbotInner() {
       id: 'welcome',
       role: 'assistant',
       content:
-        'Përshëndetje! Jam **Asistenti Zyrtar i PronaX**. ' +
-        'Mund t\'ju ndihmoj me informacion mbi shpalljet në Kosovë, ' +
-        '3 planet tona (Falas 0 €, Javor 2.99 €, Mujor 9.99 €) dhe rinovimin e pronave. ' +
-        'Si mund t\'ju ndihmoj sot?',
+        'Përshëndetje! Jam **PronaX AI 24/7**. ' +
+        'Analizoj çdo pyetje rreth faqes dhe ju ndihmoj në çast:\n' +
+        '• Kërkim pronash reale në 38 komunat e Kosovës\n' +
+        '• Planet (Falas 0 €, Javor 2.99 €, Mujor 9.99 €), publikimi & Google Maps\n' +
+        '• Llogaria, agjencitë, rinovimi/fshirja, kalkulatori & krahasimi\n\n' +
+        'Çfarë dëshironi të dini?',
       timestamp: 'Tani',
     },
   ]);
@@ -92,12 +170,18 @@ function AICustomerChatbotInner() {
     setIsLoading(true);
 
     try {
+      const historyPayload = [...messages, userMessage]
+        .filter((m) => m.id !== 'welcome')
+        .slice(-10)
+        .map((m) => ({ role: m.role, content: m.content }));
+
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           agentId: 'customer_support',
           message: text,
+          messages: historyPayload,
           conversationId: conversationId || undefined,
           language,
         }),
@@ -242,7 +326,7 @@ function AICustomerChatbotInner() {
                         }`}
                       >
                         <div className="whitespace-pre-line leading-relaxed text-[13px]">
-                          {msg.content}
+                          {renderRichChatText(msg.content)}
                         </div>
 
                         {msg.escalated && (
