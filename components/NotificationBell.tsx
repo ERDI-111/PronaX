@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { Bell, Clock, AlertTriangle, XCircle, CheckCircle2, ArrowRight } from 'lucide-react';
+import { Bell, Clock, AlertTriangle, XCircle, CheckCircle2, ArrowRight, MessageSquare } from 'lucide-react';
 
 export default function NotificationBell() {
   const [unreadCount, setUnreadCount] = useState(0);
@@ -13,7 +13,7 @@ export default function NotificationBell() {
 
   const fetchNotifications = async () => {
     try {
-      const res = await fetch('/api/notifications?userId=user-erdis-001');
+      const res = await fetch('/api/notifications');
       const data = await res.json();
       if (data.success) {
         setNotifications(data.notifications);
@@ -135,6 +135,11 @@ export default function NotificationBell() {
                         <CheckCircle2 className="w-4 h-4" />
                       </div>
                     )}
+                    {n.type === 'new_message' && (
+                      <div className="w-7 h-7 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center">
+                        <MessageSquare className="w-4 h-4" />
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex-1">
@@ -155,7 +160,7 @@ export default function NotificationBell() {
                           onClick={() => setIsOpen(false)}
                           className="font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-0.5"
                         >
-                          <span>Rinovo tani</span>
+                          <span>{n.type === 'new_message' ? 'Shiko mesazhin' : 'Rinovo tani'}</span>
                           <ArrowRight className="w-3 h-3" />
                         </Link>
                       )}
@@ -167,13 +172,21 @@ export default function NotificationBell() {
           </div>
 
           {/* Footer */}
-          <div className="p-2.5 bg-slate-50 border-t border-slate-100 text-center">
+          <div className="p-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2 px-4">
+            <Link
+              href="/dashboard/mesazhet"
+              onClick={() => setIsOpen(false)}
+              className="text-[11px] text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1"
+            >
+              <MessageSquare className="w-3 h-3" />
+              Mesazhet
+            </Link>
             <Link
               href="/dashboard/pronat"
               onClick={() => setIsOpen(false)}
               className="text-[11px] text-slate-600 hover:text-slate-900 font-semibold"
             >
-              Menaxho të gjitha pronat e tua
+              Pronat e mia
             </Link>
           </div>
         </div>

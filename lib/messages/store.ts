@@ -204,4 +204,43 @@ export class MessageStore {
     const msgs = await this.getMessages();
     return msgs.filter((m) => !m.is_read).length;
   }
+
+  /**
+   * Returns messages for a specific sender email, each enriched with their replies.
+   * Used by the buyer's /dashboard/mesazhet page so they can see the full thread.
+   */
+  static async getMessagesWithRepliesForEmail(email: string): Promise<(ContactMessageRecord & { replies: { id: string; reply_text: string; sender_name: string; created_at: string }[] })[]> {
+    const allMsgs = await this.getMessages();
+    const userMsgs = allMsgs.filter(
+      (m) => (m.email || '').toLowerCase().trim() === email.toLowerCase().trim()
+    );
+
+    // Fetch replies from Supabase if available
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb && userMsgs.length > 0) {
+        const ids = userMsgs.map((m) => m.id);
+        const { data: repliesData } = await sb
+          .from('message_replies')
+          .select('*')
+          .in('message_id', ids)
+          .order('created_at', { ascending: true });
+
+        const repliesByMsg: Record<string, { id: string; reply_text: string; sender_name: string; created_at: string }[]> = {};
+        for (const r of repliesData || []) {
+          if (!repliesByMsg[r.message_id]) repliesByMsg[r.message_id] = [];
+          repliesByMsg[r.message_id].push({
+            id: r.id,
+            reply_text: r.reply_text,
+            sender_name: r.sender_name || 'Ekipi PronaX',
+            created_at: r.created_at,
+          });
+        }
+
+        return userMsgs.map((m) => ({ ...m, replies: repliesByMsg[m.id] || [] }));
+      }
+    } catch {}
+
+    return userMsgs.map((m) => ({ ...m, replies: [] }));
+  }
 }

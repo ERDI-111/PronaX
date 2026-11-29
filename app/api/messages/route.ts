@@ -7,19 +7,25 @@ export async function GET(req: NextRequest) {
   if (auth.response) return auth.response;
 
   try {
-    const allMessages = await MessageStore.getMessages();
     const userEmail = auth.user.email.toLowerCase().trim();
-    const messages =
-      auth.user.role === 'admin'
-        ? allMessages
-        : allMessages.filter(
-            (m) => (m.recipient_email || '').toLowerCase().trim() === userEmail
-          );
+
+    if (auth.user.role === 'admin') {
+      // Admin sees all messages (without replies — they use admin dashboard)
+      const allMessages = await MessageStore.getMessages();
+      return NextResponse.json({
+        success: true,
+        unreadCount: allMessages.filter((m) => !m.is_read).length,
+        messages: allMessages,
+      });
+    }
+
+    // Normal user: return their messages WITH owner replies
+    const messagesWithReplies = await MessageStore.getMessagesWithRepliesForEmail(userEmail);
 
     return NextResponse.json({
       success: true,
-      unreadCount: messages.filter((m) => !m.is_read).length,
-      messages,
+      unreadCount: messagesWithReplies.filter((m) => !m.is_read).length,
+      messages: messagesWithReplies,
     });
   } catch (error: any) {
     return NextResponse.json(

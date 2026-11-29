@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import Link from 'next/link';
-import { MessageSquare, Send, User, Building2, Clock, CheckCheck, Mail, ArrowRight } from 'lucide-react';
+import { MessageSquare, Send, User, ArrowRight } from 'lucide-react';
 
-interface Message {
+interface ThreadMessage {
   id: string;
   sender: 'buyer' | 'seller';
   text: string;
@@ -14,15 +14,14 @@ interface Message {
 }
 
 interface Conversation {
-  id: string;
+  id: string;             // contact_message id
   userName: string;
   userEmail?: string;
   userPhone?: string;
   propertyTitle: string;
-  propertyPrice?: string;
   lastMessage: string;
   unread: boolean;
-  messages: Message[];
+  messages: ThreadMessage[];
 }
 
 export default function MessagesPage() {
@@ -32,82 +31,114 @@ export default function MessagesPage() {
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
   const [sendStatus, setSendStatus] = useState<'idle' | 'sent' | 'error'>('idle');
+  const bottomRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    fetch('/api/messages')
-      .then(res => res.ok ? res.json() : null)
-      .then(data => {
-        if (data?.messages && Array.isArray(data.messages)) {
-          const convs: Conversation[] = data.messages.map((m: any) => ({
+  const fetchConversations = async () => {
+    try {
+      const res = await fetch('/api/messages');
+      const data = res.ok ? await res.json() : null;
+      if (data?.messages && Array.isArray(data.messages)) {
+        const convs: Conversation[] = data.messages.map((m: any) => {
+          // Build thread: original message first, then all replies
+          const thread: ThreadMessage[] = [
+            {
+              id: `orig-${m.id}`,
+              sender: 'buyer',
+              text: m.message,
+              timestamp: new Date(m.created_at).toLocaleTimeString('sq-AL', {
+                hour: '2-digit',
+                minute: '2-digit',
+              }),
+            },
+          ];
+          if (Array.isArray(m.replies)) {
+            for (const r of m.replies) {
+              thread.push({
+                id: r.id,
+                sender: 'seller',
+                text: r.reply_text,
+                timestamp: new Date(r.created_at).toLocaleTimeString('sq-AL', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                }),
+              });
+            }
+          }
+          return {
             id: m.id,
             userName: m.name,
             userEmail: m.email,
             userPhone: m.phone,
             propertyTitle: m.property_title || m.subject || 'Pyetje e përgjithshme',
-            lastMessage: m.message,
+            lastMessage: thread[thread.length - 1]?.text || m.message,
             unread: !m.is_read,
-            messages: [
-              {
-                id: `m-${m.id}`,
-                sender: 'buyer',
-                text: m.message,
-                timestamp: new Date(m.created_at).toLocaleTimeString('sq-AL', { hour: '2-digit', minute: '2-digit' }),
-              },
-            ],
-          }));
-          setConversations(convs);
-          if (convs.length > 0) {
-            setActiveConvId(convs[0].id);
-          }
-        }
-      })
-      .catch(() => {
-        // Empty state on error
-        setConversations([]);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
+            messages: thread,
+          };
+        });
+        setConversations(convs);
+        if (convs.length > 0 && !activeConvId) setActiveConvId(convs[0].id);
+      }
+    } catch {
+      setConversations([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchConversations();
+    // Poll every 15 seconds so new replies appear automatically
+    const interval = setInterval(fetchConversations, 15000);
+    return () => clearInterval(interval);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const activeConv = conversations.find(c => c.id === activeConvId) || conversations[0];
+  // Scroll to bottom when active conversation changes or new messages arrive
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [activeConvId, conversations]);
+
+  const activeConv = conversations.find((c) => c.id === activeConvId) || conversations[0];
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputText.trim() || !activeConv || sending) return;
 
     const text = inputText.trim();
-    const newMsg: Message = {
+    const newMsg: ThreadMessage = {
       id: `m-${Date.now()}`,
-      sender: 'seller',
+      sender: 'buyer',
       text,
       timestamp: new Date().toLocaleTimeString('sq-AL', { hour: '2-digit', minute: '2-digit' }),
     };
 
-    // Add message to UI immediately (optimistic update)
-    setConversations(prev => prev.map(c => {
-      if (c.id === activeConvId) {
-        return { ...c, lastMessage: text, messages: [...c.messages, newMsg] };
-      }
-      return c;
-    }));
+    // Optimistic update
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.id === activeConvId
+          ? { ...c, lastMessage: text, messages: [...c.messages, newMsg] }
+          : c
+      )
+    );
     setInputText('');
     setSending(true);
     setSendStatus('idle');
 
     try {
-      const res = await fetch('/api/messages/reply', {
+      // Buyer sending a follow-up message goes to contact API
+      const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          toEmail: activeConv.userEmail,
-          toName: activeConv.userName,
-          replyText: text,
-          propertyTitle: activeConv.propertyTitle,
+          name: activeConv.userName,
+          email: activeConv.userEmail,
+          phone: activeConv.userPhone,
+          subject: `Vazhdim bisede: ${activeConv.propertyTitle}`,
+          message: text,
         }),
       });
       const data = await res.json();
-      setSendStatus(data.success && data.delivered ? 'sent' : 'error');
+      setSendStatus(data.success ? 'sent' : 'error');
     } catch {
       setSendStatus('error');
     } finally {
@@ -128,10 +159,10 @@ export default function MessagesPage() {
             <span>Komunikimi</span>
           </div>
           <h1 className="text-3xl font-black text-[#0B192C] tracking-tight">
-            Mesazhet e Blerësve & Pyetjet
+            Mesazhet e Mia
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Komuniko drejtpërdrejt me blerësit dhe qiramarrësit e interesuar për pronat e tua.
+            Shih bisedat me stafin e PronaX dhe pronarët e pronave.
           </p>
         </div>
 
@@ -141,134 +172,135 @@ export default function MessagesPage() {
             <span className="text-xs text-slate-500">Duke ngarkuar mesazhet...</span>
           </div>
         ) : conversations.length === 0 ? (
-          /* Clean Empty State (Production Ready) */
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-16 flex flex-col items-center justify-center text-center">
             <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mb-4">
               <MessageSquare className="w-8 h-8 text-slate-400" />
             </div>
-            <h3 className="text-lg font-black text-[#0B192C] mb-2">Ende nuk keni mesazhe të reja</h3>
+            <h3 className="text-lg font-black text-[#0B192C] mb-2">Ende nuk keni mesazhe</h3>
             <p className="text-xs text-slate-500 max-w-md mb-6 leading-relaxed">
-              Kur blerësit ose qiramarrësit e interesuar ju shkruajnë përmes formularit të kontaktit të pronave tuaja, bisedat e tyre do të shfaqen këtu menjëherë.
+              Kur dërgoni një pyetje ose kontaktoni pronarë, bisedat do të shfaqen këtu.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3">
               <Link
-                href="/dashboard/pronat"
+                href="/blej-prone"
                 className="px-5 py-2.5 rounded-xl font-bold text-xs text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
               >
-                Menaxho Pronat e Mia
+                Shfleto Pronat
               </Link>
               <Link
-                href="/publiko"
+                href="/kontakti"
                 className="px-5 py-2.5 rounded-xl font-bold text-xs text-white bg-emerald-600 hover:bg-emerald-500 transition-colors flex items-center gap-1.5 shadow-sm"
               >
-                <span>Publiko Pronë të Re</span>
+                <span>Na Kontaktoni</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
           </div>
         ) : (
-          /* Active Messaging Box */
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[540px]">
-            {/* Left: Conversations list */}
-            <div className="md:col-span-5 border-r border-slate-100 flex flex-col">
-              <div className="p-4 bg-slate-50 border-b border-slate-100 font-bold text-xs text-slate-700 flex justify-between items-center">
-                <span>Bisedat Aktive ({conversations.length})</span>
+            {/* Left sidebar — conversation list */}
+            <div className="md:col-span-4 border-r border-slate-100 overflow-y-auto">
+              <div className="p-3 border-b border-slate-100">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  Bisedat Aktive ({conversations.length})
+                </span>
               </div>
-
-              <div className="divide-y divide-slate-100 flex-1 overflow-y-auto">
-                {conversations.map((c) => (
-                  <button
-                    key={c.id}
-                    onClick={() => setActiveConvId(c.id)}
-                    className={`w-full text-left p-4 hover:bg-slate-50 transition-colors flex items-start gap-3 ${
-                      activeConvId === c.id ? 'bg-emerald-50/40 border-l-4 border-emerald-600' : ''
-                    }`}
-                  >
-                    <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">
-                      {c.userName.slice(0, 2).toUpperCase()}
+              {conversations.map((conv) => (
+                <button
+                  key={conv.id}
+                  onClick={() => setActiveConvId(conv.id)}
+                  className={`w-full text-left p-3.5 border-b border-slate-50 hover:bg-slate-50 transition-colors flex items-start gap-3 ${
+                    conv.id === activeConvId ? 'bg-emerald-50 border-l-2 border-l-emerald-500' : ''
+                  }`}
+                >
+                  <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 font-black text-xs flex items-center justify-center flex-shrink-0 mt-0.5">
+                    {conv.userName.slice(0, 2).toUpperCase()}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-xs text-slate-900 truncate">{conv.userName}</span>
+                      {conv.unread && (
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0" />
+                      )}
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex justify-between items-baseline mb-0.5">
-                        <span className="font-bold text-xs text-slate-900 truncate">{c.userName}</span>
-                        {c.unread && (
-                          <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                        )}
-                      </div>
-                      <div className="text-[11px] font-semibold text-emerald-700 truncate mb-1">
-                        {c.propertyTitle}
-                      </div>
-                      <p className="text-xs text-slate-500 truncate">{c.lastMessage}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
+                    <span className="text-[11px] text-emerald-600 font-semibold block truncate">
+                      {conv.propertyTitle}
+                    </span>
+                    <span className="text-[11px] text-slate-400 truncate block mt-0.5">
+                      {conv.lastMessage}
+                    </span>
+                  </div>
+                </button>
+              ))}
             </div>
 
-            {/* Right: Active Chat View */}
-            <div className="md:col-span-7 flex flex-col">
+            {/* Right — active conversation */}
+            <div className="md:col-span-8 flex flex-col">
               {activeConv ? (
                 <>
-                  {/* Chat header */}
-                  <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-white">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center">
-                        {activeConv.userName.slice(0, 2).toUpperCase()}
-                      </div>
-                      <div>
-                        <div className="font-bold text-xs text-slate-900">{activeConv.userName}</div>
-                        <div className="text-[11px] text-slate-500 flex items-center gap-2">
-                          {activeConv.userEmail && <span>{activeConv.userEmail}</span>}
-                          {activeConv.userPhone && <span>• {activeConv.userPhone}</span>}
-                        </div>
-                      </div>
+                  {/* Conversation header */}
+                  <div className="p-4 border-b border-slate-100 flex items-center gap-3 bg-slate-50/50">
+                    <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 font-black text-xs flex items-center justify-center">
+                      {activeConv.userName.slice(0, 2).toUpperCase()}
                     </div>
-
-                    <div className="text-right">
-                      <div className="text-[11px] font-bold text-emerald-600">{activeConv.propertyTitle}</div>
+                    <div>
+                      <div className="font-bold text-sm text-slate-900">{activeConv.userName}</div>
+                      <div className="text-[11px] text-slate-500">{activeConv.userEmail}</div>
+                    </div>
+                    <div className="ml-auto text-right">
+                      <span className="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-1 rounded-lg">
+                        {activeConv.propertyTitle}
+                      </span>
                     </div>
                   </div>
 
-                  {/* Messages scroll */}
-                  <div className="flex-1 p-5 overflow-y-auto space-y-3 bg-slate-50/50">
+                  {/* Messages thread */}
+                  <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/30">
                     {activeConv.messages.map((m) => (
                       <div
                         key={m.id}
                         className={`flex flex-col ${m.sender === 'seller' ? 'items-end' : 'items-start'}`}
                       >
+                        {m.sender === 'seller' && (
+                          <span className="text-[10px] text-slate-400 mb-0.5 px-1">PronaX</span>
+                        )}
                         <div
-                          className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-xs ${
+                          className={`max-w-[75%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed ${
                             m.sender === 'seller'
-                              ? 'bg-emerald-600 text-white rounded-br-xs'
-                              : 'bg-white border border-slate-200 text-slate-800 rounded-bl-xs shadow-xs'
+                              ? 'bg-emerald-600 text-white rounded-br-sm'
+                              : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm shadow-sm'
                           }`}
                         >
                           {m.text}
                         </div>
-                        <span className="text-[10px] text-slate-400 mt-1 px-1">
-                          {m.timestamp}
-                        </span>
+                        <span className="text-[10px] text-slate-400 mt-1 px-1">{m.timestamp}</span>
                       </div>
                     ))}
+                    <div ref={bottomRef} />
                   </div>
 
                   {/* Send status toast */}
                   {sendStatus !== 'idle' && (
-                    <div className={`mx-3 mb-2 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 ${
-                      sendStatus === 'sent'
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : 'bg-red-50 text-red-700 border border-red-200'
-                    }`}>
-                      {sendStatus === 'sent' ? '✓ Emaili u dërgua te useri!' : '✗ Dërgimi dështoi — kontrollo Resend'}
+                    <div
+                      className={`mx-3 mb-2 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 ${
+                        sendStatus === 'sent'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-red-50 text-red-700 border border-red-200'
+                      }`}
+                    >
+                      {sendStatus === 'sent'
+                        ? '✓ Mesazhi u dërgua!'
+                        : '✗ Dërgimi dështoi — provo sërish'}
                     </div>
                   )}
 
-                  {/* Chat input */}
+                  {/* Input */}
                   <form onSubmit={handleSend} className="p-3 border-t border-slate-100 bg-white flex gap-2">
                     <input
                       type="text"
                       value={inputText}
                       onChange={(e) => setInputText(e.target.value)}
-                      placeholder="Shkruaj përgjigjen tuaj..."
+                      placeholder="Shkruaj pyetjen tënde..."
                       disabled={sending}
                       className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-slate-50 disabled:opacity-60"
                     />
@@ -288,7 +320,10 @@ export default function MessagesPage() {
                 </>
               ) : (
                 <div className="flex-1 flex items-center justify-center p-8 text-center text-slate-400 text-xs">
-                  Zgjidhni një bisedë nga kolona majtas
+                  <div className="flex flex-col items-center gap-2">
+                    <User className="w-8 h-8 text-slate-200" />
+                    <span>Zgjidhni një bisedë nga kolona majtas</span>
+                  </div>
                 </div>
               )}
             </div>

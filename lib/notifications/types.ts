@@ -4,7 +4,8 @@ export type NotificationType =
   | 'property_expired'
   | 'renewal_successful'
   | 'renewal_failed'
-  | 'listing_published';
+  | 'listing_published'
+  | 'new_message';
 
 export interface InAppNotification {
   id: string;
