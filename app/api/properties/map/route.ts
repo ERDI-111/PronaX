@@ -5,19 +5,40 @@ import { getMunicipality } from '@/lib/locations/kosovo-data';
 const PRISTINA_LAT = 42.6629;
 const PRISTINA_LNG = 21.1655;
 
+// Kosovo bounding box – any coords outside this are bogus
+const KOSOVO_LAT_MIN = 41.8;
+const KOSOVO_LAT_MAX = 43.4;
+const KOSOVO_LNG_MIN = 19.8;
+const KOSOVO_LNG_MAX = 22.0;
+
 function resolvePropertyCoords(municipalityId: string, rawLat?: number | null, rawLng?: number | null) {
   const mun = getMunicipality(municipalityId);
   const isPrishtina = !municipalityId || municipalityId.toLowerCase().includes('prishtin');
-  const hasCoords = typeof rawLat === 'number' && typeof rawLng === 'number' && !isNaN(rawLat) && !isNaN(rawLng) && rawLat !== 0 && rawLng !== 0;
+  const hasCoords =
+    typeof rawLat === 'number' &&
+    typeof rawLng === 'number' &&
+    !isNaN(rawLat) &&
+    !isNaN(rawLng) &&
+    rawLat !== 0 &&
+    rawLng !== 0;
+
+  // Check if coords are inside Kosovo bounding box
+  const inKosovo =
+    hasCoords &&
+    (rawLat as number) >= KOSOVO_LAT_MIN &&
+    (rawLat as number) <= KOSOVO_LAT_MAX &&
+    (rawLng as number) >= KOSOVO_LNG_MIN &&
+    (rawLng as number) <= KOSOVO_LNG_MAX;
 
   // Fix legacy listings that defaulted to Prishtina (42.6629, 21.1655) even though their municipality is elsewhere (e.g. Pejë)
   const hitLegacyPrishtinaDefault =
     hasCoords &&
+    inKosovo &&
     !isPrishtina &&
-    Math.abs((rawLat as number) - PRISTINA_LAT) < 0.0001 &&
-    Math.abs((rawLng as number) - PRISTINA_LNG) < 0.0001;
+    Math.abs((rawLat as number) - PRISTINA_LAT) < 0.001 &&
+    Math.abs((rawLng as number) - PRISTINA_LNG) < 0.001;
 
-  if (!hasCoords || hitLegacyPrishtinaDefault) {
+  if (!hasCoords || !inKosovo || hitLegacyPrishtinaDefault) {
     return {
       lat: mun?.lat ?? PRISTINA_LAT,
       lng: mun?.lng ?? PRISTINA_LNG,

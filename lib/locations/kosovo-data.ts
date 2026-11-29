@@ -574,11 +574,46 @@ export const PROPERTY_CATEGORIES = [
   { id: 'prone-tjeter', label: 'Pronë tjetër', group: 'tjeter' },
 ];
 
+/** Normalise Albanian diacritics for fuzzy matching (ë→e, ç→c, etc.) */
+function normalizeDiacritics(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/ë/g, 'e')
+    .replace(/ç/g, 'c')
+    .replace(/â/g, 'a')
+    .replace(/î/g, 'i')
+    .replace(/û/g, 'u')
+    .trim();
+}
+
 export function getMunicipality(idOrName: string): Municipality | undefined {
+  if (!idOrName) return undefined;
   const query = idOrName.toLowerCase().trim();
-  return KOSOVO_MUNICIPALITIES.find(
-    (m) => m.id.toLowerCase() === query || m.name.toLowerCase() === query
+  const queryNorm = normalizeDiacritics(idOrName);
+
+  // 1. Exact id match
+  let found = KOSOVO_MUNICIPALITIES.find((m) => m.id.toLowerCase() === query);
+  if (found) return found;
+
+  // 2. Exact name match (with diacritics)
+  found = KOSOVO_MUNICIPALITIES.find((m) => m.name.toLowerCase() === query);
+  if (found) return found;
+
+  // 3. Normalised match (ë→e etc.)
+  found = KOSOVO_MUNICIPALITIES.find(
+    (m) =>
+      normalizeDiacritics(m.id) === queryNorm ||
+      normalizeDiacritics(m.name) === queryNorm
   );
+  if (found) return found;
+
+  // 4. Partial normalised match (e.g. "peje" matches "pejë")
+  found = KOSOVO_MUNICIPALITIES.find(
+    (m) =>
+      normalizeDiacritics(m.name).includes(queryNorm) ||
+      queryNorm.includes(normalizeDiacritics(m.id))
+  );
+  return found;
 }
 
 export function searchMunicipalities(query: string): Municipality[] {
