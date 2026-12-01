@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, Suspense } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import Header from '@/components/Header';
@@ -11,7 +11,7 @@ import {
   Heart, ArrowLeft, Calendar, CheckCircle2, Sparkles
 } from 'lucide-react';
 
-export default function PublicProfilePage() {
+function PublicProfileContent() {
   const params = useParams();
   const profileId = params?.id as string;
   const { isFavorite, toggleFavorite } = useFavorites();
@@ -361,5 +361,13 @@ export default function PublicProfilePage() {
 
       <Footer />
     </div>
+  );
+}
+
+export default function PublicProfilePage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-slate-50" />}>
+      <PublicProfileContent />
+    </Suspense>
   );
 }
