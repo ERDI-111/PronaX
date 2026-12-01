@@ -8,27 +8,19 @@ import { ChevronDown, HelpCircle, Sparkles } from 'lucide-react';
 const faqs = [
   {
     q: 'Sa kushton publikimi i një prone në PronaX?',
-    a: 'PronaX ofron tre plane të përshtatshme: Plani Falas (0 € për 3 ditë), Plani Javor (2.99 € për 7 ditë) dhe Plani Mujor (9.99 € për 30 ditë). Të gjitha planet përfshijnë shfaqjen e plotë në ballinë, listat e kërkimit dhe hartën gjeografike interaktive.',
+    a: 'Publikimi i pronave në PronaX është 100% falas për të gjithë (shitës privatë dhe agjenci)! Nuk ka asnjë tarifë, asnjë abonim dhe asnjë kartelë bankare të nevojshme.',
   },
   {
-    q: 'A më tërhiqen para automatikisht nga kartela çdo muaj?',
-    a: 'Jo, absolutisht jo! PronaX zbaton parimin e pagesës së njëhershme. Nuk ka abonime automatike dhe kartela juaj nuk ngarkohet kurrë pa veprimin tuaj të drejtpërdrejtë dhe manual.',
+    q: 'A kanë datë skadimi pronat e publikuara?',
+    a: 'Jo! Shpalljet e publikuara në PronaX nuk skadojnë. Ato mbeten aktive në kërkim, në ballinë dhe në hartë derisa ju vetë t\'i fshini nga paneli juaj.',
   },
   {
-    q: 'Çfarë ndodh kur skadon kohëzgjatja e planit të zgjedhur?',
-    a: 'Kur përfundon afati (pas 3 ditësh për planin falas, 7 ditësh për të javshmin, ose 30 ditësh për të muajshmin), prona kalon automatikisht në statusin e skaduar dhe largohet nga rezultatet publike të kërkimit dhe harta. Të gjitha të dhënat dhe fotografitë mbeten të ruajtura në panelin tuaj.',
+    q: 'A kërkohet kartelë bankare ose abonim?',
+    a: 'Jo, absolutisht jo! PronaX është tërësisht falas dhe pa kartelë bankare.',
   },
   {
-    q: 'Si funksionon rinovimi i pronës?',
-    a: 'Rinovimi është i thjeshtë dhe tërësisht manual. Nga paneli juaj "Pronat e Mia", zgjidhni cilindo plan të ri (Falas, Javor 2.99 € ose Mujor 9.99 €) për ta riaktivizuar pronën tuaj.',
-  },
-  {
-    q: 'A do të pranoj njoftim para se të skadojë prona ime?',
-    a: 'Po. Sistemi ynë ju dërgon njoftime automatike në email dhe në panel 3 ditë dhe 24 orë para përfundimit të afatit, në mënyrë që të vendosni nëse dëshironi ta rinovoni pa ndërprerje.',
-  },
-  {
-    q: 'Cilat mënyra pagese mbështeten në PronaX?',
-    a: 'Pranohen kartelat bankare Visa dhe Mastercard nga të gjitha bankat në Kosovë dhe ndërkombëtarisht, si dhe llogaritë Paysera me mbrojtje të plotë 3D-Secure 2.0.',
+    q: 'Sa prona mund të publikoj falas?',
+    a: 'Mund të publikoni prona pa limit, falas dhe në çdo kohë nga faqja "Publiko Pronën".',
   },
   {
     q: 'A mund ta fsheh adresën time të saktë për arsye privatësie?',
@@ -61,7 +53,7 @@ export default function FaqPage() {
             Gjithçka që Duhet të Dini mbi PronaX
           </h1>
           <p className="text-sm text-slate-600">
-            Gjeni përgjigje të qarta mbi 3 planet e publikimit, mënyrat e pagesës dhe sigurinë.
+            Gjeni përgjigje të qarta mbi publikimin falas, kërkimin e pronave dhe sigurinë në PronaX.
           </p>
         </div>
 

@@ -61,8 +61,6 @@ export default function Footer() {
             <ul className="space-y-2.5 text-xs text-slate-400">
               <li><Link href="/kushtet-e-perdorimit" className="hover:text-emerald-400 transition-colors">Kushtet e Përdorimit</Link></li>
               <li><Link href="/politika-e-privatesise" className="hover:text-emerald-400 transition-colors">Politika e Privatësisë</Link></li>
-              <li><Link href="/politika-e-pagesave" className="hover:text-emerald-400 transition-colors">Politika e Pagesave</Link></li>
-              <li><Link href="/politika-e-rimbursimit" className="hover:text-emerald-400 transition-colors">Politika e Rimbursimit</Link></li>
               <li><Link href="/rregullat-e-publikimit" className="hover:text-emerald-400 transition-colors">Rregullat e Publikimit</Link></li>
               <li><Link href="/politika-e-cookies" className="hover:text-emerald-400 transition-colors">Politika e Cookies</Link></li>
             </ul>
@@ -97,7 +95,7 @@ export default function Footer() {
         <div className="border-t border-slate-800/80 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
           <p>© 2026 PronaX Kosovo (pronax-ks.com). Të gjitha të drejtat të rezervuara.</p>
           <div className="flex items-center gap-4">
-            <span className="text-slate-400">Visa / Mastercard / Paysera</span>
+            <span className="text-emerald-400 font-semibold">100% Falas • Pa Afat Skadimi</span>
             <span>•</span>
             <span className="text-emerald-400 font-medium">Standardi i Patundshmërive në Kosovë</span>
           </div>

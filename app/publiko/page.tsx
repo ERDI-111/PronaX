@@ -52,14 +52,11 @@ import {
   FileVideo,
   X
 } from 'lucide-react';
-import { PRONAX_PRICING_PLANS, PricingPlanId, getPlanById } from '@/lib/payments/plans';
-
 export default function PropertyPublishingWizard() {
   const router = useRouter();
 
   // Wizard Step (1 to 8)
   const [currentStep, setCurrentStep] = useState<number>(1);
-  const [selectedPlanId, setSelectedPlanId] = useState<PricingPlanId>('monthly');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploadingVideo, setUploadingVideo] = useState(false);
@@ -70,7 +67,6 @@ export default function PropertyPublishingWizard() {
   // User Authentication State
   const [currentUser, setCurrentUser] = useState<{ email: string; name?: string; role?: string } | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
-  const [canUseFreePlan, setCanUseFreePlan] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -80,17 +76,10 @@ export default function PropertyPublishingWizard() {
         if (res.ok) {
           const data = (await res.json()) as {
             authenticated?: boolean;
-            canUseFreePlan?: boolean;
             user?: { email: string; fullName?: string; name?: string; role?: string } | null;
           };
           if (active && data.authenticated && data.user?.email) {
             setCurrentUser({ email: data.user.email, name: data.user.fullName || data.user.name, role: data.user.role });
-            if (typeof data.canUseFreePlan === 'boolean') {
-              setCanUseFreePlan(data.canUseFreePlan);
-              if (!data.canUseFreePlan) {
-                setSelectedPlanId((prev) => (prev === 'free' ? 'weekly' : prev));
-              }
-            }
             setFormData((prev) => ({
               ...prev,
               seller_email: data.user!.email,
@@ -418,26 +407,21 @@ export default function PropertyPublishingWizard() {
         throw new Error('Ju lutem zgjidhni komunën në Hapin 3.');
       }
 
-      // Submit complete property data to backend
+      // Submit complete property data to backend (always 100% free & no expiration)
       const res = await fetch('/api/properties', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...formData,
-          planId: selectedPlanId,
+          planId: 'free',
         }),
       });
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        if (data.code === 'FREE_PLAN_LIMIT_REACHED') {
-          setCanUseFreePlan(false);
-          setSelectedPlanId('weekly');
-        }
         throw new Error(data.error || 'Dështoi ruajtja e pronës.');
       }
 
-      // If redirect URL provided (success page for Free or payment page for Weekly/Monthly)
       if (data.redirectUrl) {
         router.push(data.redirectUrl);
         return;
@@ -517,7 +501,7 @@ export default function PropertyPublishingWizard() {
               <Sparkles className="w-4 h-4 text-emerald-600" />
               <span>Hapi {currentStep} nga 8</span>
             </span>
-            <span className="text-slate-400">3 Planet: Falas, Javor ose Mujor</span>
+            <span className="text-emerald-600 font-semibold">100% Falas • Pa Afat Skadimi</span>
           </div>
 
           <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
@@ -537,7 +521,7 @@ export default function PropertyPublishingWizard() {
               {currentStep === 5 && 'Hapi 5: Fotografitë dhe Mediat (1–30 Foto)'}
               {currentStep === 6 && 'Hapi 6: Informacionet e Shitësit'}
               {currentStep === 7 && 'Hapi 7: Pamja Paraprake e Shpalljes'}
-              {currentStep === 8 && 'Hapi 8: Zgjedhja e Planit & Aktivizimi'}
+              {currentStep === 8 && 'Hapi 8: Konfirmimi & Publikimi Falas'}
             </h1>
           </div>
         </div>
@@ -1292,191 +1276,51 @@ export default function PropertyPublishingWizard() {
             </div>
           )}
 
-          {/* STEP 8: Zgjedhja e Planit të Publikimit */}
+          {/* STEP 8: Konfirmimi & Publikimi Falas */}
           {currentStep === 8 && (
-            <div className="space-y-6 py-2">
+            <div className="space-y-6 py-4">
               <div className="text-center max-w-xl mx-auto space-y-2">
                 <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-2">
-                  <Euro className="w-7 h-7" />
+                  <Sparkles className="w-7 h-7" />
                 </div>
-                <h3 className="text-2xl font-black text-[#0B192C]">Zgjidhni Planin e Publikimit</h3>
+                <h3 className="text-2xl font-black text-[#0B192C]">Gati për Publikim Falas!</h3>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Zgjidhni kohëzgjatjen që i përshtatet më së miri qëllimit tuaj. Të gjitha planet janë njëherëshe pa pagesa të fshehura dhe pa abonime automatike.
+                  Publikimi i pronave në PronaX është <strong>100% falas për të gjithë</strong> — pa abonime, pa kartelë bankare dhe pa datë skadimi.
                 </p>
               </div>
 
-              {/* 3 Pricing Plans Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-left">
-                {/* PLAN 1: FREE */}
-                <div
-                  onClick={() => { if (canUseFreePlan) setSelectedPlanId('free'); }}
-                  className={`rounded-2xl p-5 border-2 transition-all flex flex-col justify-between ${
-                    !canUseFreePlan
-                      ? 'border-slate-200 bg-slate-50 opacity-65 cursor-not-allowed'
-                      : selectedPlanId === 'free'
-                        ? 'border-emerald-500 bg-emerald-50/50 ring-2 ring-emerald-400/30 shadow-md cursor-pointer'
-                        : 'border-slate-200 bg-white hover:border-slate-300 cursor-pointer'
-                  }`}
-                >
-                  <div>
-                    <div className="flex justify-between items-center mb-2">
-                      <span className="font-bold text-xs uppercase tracking-wider text-slate-700">FALAS</span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        currentUser?.role === 'admin'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : canUseFreePlan
-                            ? 'bg-slate-100 text-slate-700'
-                            : 'bg-amber-100 text-amber-800'
-                      }`}>
-                        {currentUser?.role === 'admin'
-                          ? 'Admin (Pa limit)'
-                          : canUseFreePlan
-                            ? '3 Ditë (1 herë)'
-                            : 'E përdorur (1/1)'}
-                      </span>
-                    </div>
-                    <div className="mb-2">
-                      <span className="text-3xl font-black text-slate-900">0 €</span>
-                      <span className="text-xs text-slate-500 ml-1">
-                        {currentUser?.role === 'admin' ? '/ 365 ditë (Admin)' : '/ 3 ditë'}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 mb-4">
-                      {currentUser?.role === 'admin'
-                        ? 'Llogari Administratori: mund të publikoni prona falas pa limit.'
-                        : canUseFreePlan
-                          ? 'Provë falas njëherëshe (vetëm 1 pronë për përdorues). Skadon automatikisht pas 3 ditësh.'
-                          : 'Keni përdorur tashmë publikimin tuaj falas. Për pronë tjetër ose pas skadimit 3-ditor, zgjidhni Planin Javor ose Mujor.'}
-                    </p>
-                    <ul className="space-y-2 text-xs text-slate-600">
-                      {PRONAX_PRICING_PLANS.free.features.map((f, i) => (
-                        <li key={i} className="flex items-start gap-1.5">
-                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                          <span>{f}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="mt-5 pt-3 border-t border-slate-100">
-                    <button
-                      type="button"
-                      disabled={!canUseFreePlan}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (canUseFreePlan) setSelectedPlanId('free');
-                      }}
-                      className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition-all ${
-                        !canUseFreePlan
-                          ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                          : selectedPlanId === 'free'
-                            ? 'bg-emerald-600 text-white shadow-sm'
-                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                      }`}
-                    >
-                      {!canUseFreePlan
-                        ? 'Plani Falas u përdor'
-                        : selectedPlanId === 'free'
-                          ? '✓ Plani i Zgjedhur'
-                          : 'Zgjidh Falas'}
-                    </button>
-                  </div>
+              <div className="max-w-lg mx-auto rounded-2xl p-6 border-2 border-emerald-500 bg-emerald-50/50 shadow-sm space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs uppercase tracking-wider text-emerald-700">PUBLIKIM FALAS</span>
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white">
+                    Pa Afat Skadimi
+                  </span>
                 </div>
-
-                {/* PLAN 2: WEEKLY */}
-                <div
-                  onClick={() => setSelectedPlanId('weekly')}
-                  className={`rounded-2xl p-5 border-2 cursor-pointer transition-all flex flex-col justify-between ${
-                    selectedPlanId === 'weekly'
-                      ? 'border-emerald-500 bg-emerald-50/50 ring-2 ring-emerald-400/30 shadow-md'
-                      : 'border-slate-200 bg-white hover:border-slate-300'
-                  }`}
-                >
-                  <div>
-                    <div className="flex justify-between items-center mb-2">
-                      <span className="font-bold text-xs uppercase tracking-wider text-blue-700">JAVORE</span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">7 Ditë</span>
-                    </div>
-                    <div className="mb-2">
-                      <span className="text-3xl font-black text-slate-900">2.99 €</span>
-                      <span className="text-xs text-slate-500 ml-1">/ 7 ditë</span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 mb-4">
-                      Ideale për shitje ose qiradhënie të shpejtë me kosto minimale.
-                    </p>
-                    <ul className="space-y-2 text-xs text-slate-600">
-                      {PRONAX_PRICING_PLANS.weekly.features.map((f, i) => (
-                        <li key={i} className="flex items-start gap-1.5">
-                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                          <span>{f}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="mt-5 pt-3 border-t border-slate-100">
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); setSelectedPlanId('weekly'); }}
-                      className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition-all ${
-                        selectedPlanId === 'weekly'
-                          ? 'bg-emerald-600 text-white shadow-sm'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                      }`}
-                    >
-                      {selectedPlanId === 'weekly' ? '✓ Plani i Zgjedhur' : 'Zgjidh Javore'}
-                    </button>
-                  </div>
+                <div>
+                  <span className="text-3xl font-black text-slate-900">0 €</span>
+                  <span className="text-xs text-slate-500 ml-1">/ përgjithmonë</span>
                 </div>
-
-                {/* PLAN 3: MONTHLY */}
-                <div
-                  onClick={() => setSelectedPlanId('monthly')}
-                  className={`rounded-2xl p-5 border-2 cursor-pointer transition-all flex flex-col justify-between ${
-                    selectedPlanId === 'monthly'
-                      ? 'border-emerald-500 bg-emerald-50/50 ring-2 ring-emerald-400/30 shadow-md'
-                      : 'border-slate-200 bg-white hover:border-slate-300'
-                  }`}
-                >
-                  <div>
-                    <div className="flex justify-between items-center mb-2">
-                      <span className="font-bold text-xs uppercase tracking-wider text-emerald-700">MUJORE</span>
-                      <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500 text-white shadow-xs">
-                        MË E PREFERUARA
-                      </span>
-                    </div>
-                    <div className="mb-2">
-                      <span className="text-3xl font-black text-slate-900">9.99 €</span>
-                      <span className="text-xs text-slate-500 ml-1">/ 30 ditë</span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 mb-4">
-                      Ekspozim maksimal në të gjithë Kosovën me vlerën më të lartë.
-                    </p>
-                    <ul className="space-y-2 text-xs text-slate-600">
-                      {PRONAX_PRICING_PLANS.monthly.features.map((f, i) => (
-                        <li key={i} className="flex items-start gap-1.5">
-                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                          <span>{f}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="mt-5 pt-3 border-t border-slate-100">
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); setSelectedPlanId('monthly'); }}
-                      className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition-all ${
-                        selectedPlanId === 'monthly'
-                          ? 'bg-emerald-600 text-white shadow-sm'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                      }`}
-                    >
-                      {selectedPlanId === 'monthly' ? '✓ Plani i Zgjedhur' : 'Zgjidh Mujore'}
-                    </button>
-                  </div>
-                </div>
+                <ul className="space-y-2 text-xs text-slate-700">
+                  <li className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Publikim i menjëhershëm pa pagesë dhe pa limit shpalljesh</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Shpallja nuk skadon — qëndron aktive derisa ta fshini ju</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Shfaqje në kërkim, hartë dhe PronaX AI 24/7</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Njoftime me email dhe në faqe kur dikush interesohet</span>
+                  </li>
+                </ul>
               </div>
 
-              {/* Submission Box */}
-              <div className="pt-4 max-w-md mx-auto space-y-3">
+              <div className="pt-2 max-w-md mx-auto space-y-3">
                 <button
                   type="button"
                   onClick={handleProceedToPayment}
@@ -1485,23 +1329,13 @@ export default function PropertyPublishingWizard() {
                 >
                   {submitting ? (
                     <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  ) : selectedPlanId === 'free' ? (
-                    <>
-                      <Sparkles className="w-5 h-5 text-amber-300" />
-                      <span>Publiko Pronën Falas (3 Ditë)</span>
-                    </>
                   ) : (
                     <>
-                      <Lock className="w-5 h-5" />
-                      <span>Vazhdo te Pagesa e Sigurt ({getPlanById(selectedPlanId).priceEur.toFixed(2)} €)</span>
-                      <ArrowRight className="w-4 h-4 ml-1" />
+                      <Sparkles className="w-5 h-5 text-amber-300" />
+                      <span>Publiko Pronën Falas Tani</span>
                     </>
                   )}
                 </button>
-
-                <p className="text-[11px] text-slate-400 text-center">
-                  Pa ripërtëritje automatike. Rinovimi bëhet manualisht nga paneli juaj kur skadon afati.
-                </p>
               </div>
             </div>
           )}

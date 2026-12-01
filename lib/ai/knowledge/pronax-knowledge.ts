@@ -56,21 +56,16 @@ const PRONAX_TOPICS: KnowledgeTopic[] = [
       { term: 'sa zgjat', weight: 3 },
     ],
     answerSq:
-      '**Planet Zyrtare të Publikimit në PronaX:**\n\n' +
-      '1. **Plani Falas — 0.00 € (3 ditë)**\n' +
-      '   • Shpallja aktivizohet **menjëherë** pa kartelë.\n' +
-      '   • Kufizimi: **1 përdorim falas për përdorues** (njëherëshe).\n\n' +
-      '2. **Plani Javor — 2.99 € (7 ditë)**\n' +
-      '   • Dukshmëri prioritare në listë dhe në hartën Google Maps.\n\n' +
-      '3. **Plani Mujor — 9.99 € (30 ditë)**\n' +
-      '   • Ekspozim maksimal në të gjithë Kosovën + shënjues i veçuar.\n\n' +
-      '✅ **Garanci:** Të gjitha pagesat janë **njëherëshe** (pa abonim automatik dhe pa debitim të fshehur). Rinovimi bëhet vetëm me dëshirën tuaj. Shikoni ose publikoni te [/publiko](/publiko).',
+      '**Publikimi në PronaX është 100% FALAS:**\n\n' +
+      '• **Çmimi:** **0.00 €** për të gjithë (shitës privatë dhe agjenci).\n' +
+      '• **Kohëzgjatja:** **Pa afat skadimi** — prona mbetet aktive derisa ta fshini ju.\n' +
+      '• **Pa kartelë bankare & pa abonime:** Publikim i menjëhershëm dhe i pakufizuar.\n\n' +
+      'Publikoni pronën tuaj tani te [/publiko](/publiko).',
     answerEn:
-      '**Official PronaX Listing Plans:**\n\n' +
-      '1. **Free Plan — 0.00 € (3 days)**: Instant activation, 1 lifetime free trial per user.\n' +
-      '2. **Weekly Plan — 2.99 € (7 days)**: Priority search & Google Maps visibility.\n' +
-      '3. **Monthly Plan — 9.99 € (30 days)**: Maximum exposure across all 38 municipalities of Kosovo.\n\n' +
-      '✅ All plans are **one-time only** — zero recurring subscriptions or automatic charges. Start at [/publiko](/publiko).',
+      '**Publishing on PronaX is 100% FREE:**\n\n' +
+      '• **Price:** **0.00 €** for everyone (private sellers and agencies).\n' +
+      '• **Duration:** **No expiration date** — listings stay active until you delete them.\n' +
+      '• **No credit card or subscriptions:** Instant, unlimited publishing at [/publiko](/publiko).',
   },
   {
     id: 'publish_guide',
@@ -95,13 +90,13 @@ const PRONAX_TOPICS: KnowledgeTopic[] = [
       '2. **Hapi 1 — Kategoria:** Zgjidhni *Në Shitje* ose *Me Qira* dhe llojin (Banesë, Shtëpi, Vilë, Truall, Lokal, etj.).\n' +
       '3. **Hapi 2 — Detajet:** Vendosni çmimin, sipërfaqen (m²), dhomat, katin, ngrohjen dhe pajisjet.\n' +
       '4. **Hapi 3 — Lokacioni me Google Maps:** Zgjidhni komunën (38 komuna), shkruani lagjen me **autofill të Google Maps** dhe klikoni ose tërhiqni pikën jeshile te vendndodhja e saktë. *(Këtu keni edhe PronaX AI që ju shkruan titullin dhe përshkrimin automatikisht!)*\n' +
-      '5. **Hapi 4 & 5 — Foto/Video & Plani:** Ngarkoni fotot/videon dhe zgjidhni Planin (Falas 0 €, Javor 2.99 €, Mujor 9.99 €).',
+      '5. **Hapi 4 & 5 — Foto/Video & Publikimi:** Ngarkoni fotot/videon dhe klikoni **"Publiko Pronën Falas Tani"** — 0 € dhe pa afat skadimi.',
     answerEn:
       '**How to publish a property on PronaX (5 steps):**\n\n' +
       '1. Sign in ([/kycu](/kycu)) and go to [/publiko](/publiko).\n' +
       '2. **Step 1-2:** Choose Sale/Rent, property type, price, area (m²), and features.\n' +
       '3. **Step 3 (Google Maps):** Select one of Kosovo\'s 38 municipalities, use **Google Maps neighborhood autofill**, and drag the green pin to the exact building/land.\n' +
-      '4. **Step 4-5:** Upload photos/video and pick a plan (Free 0 €, Weekly 2.99 €, Monthly 9.99 €).',
+      '4. **Step 4-5:** Upload photos/video and publish 100% free with no expiration date.',
   },
   {
     id: 'map_google',
@@ -141,14 +136,13 @@ const PRONAX_TOPICS: KnowledgeTopic[] = [
       { term: 'riaktiviz', weight: 4 },
     ],
     answerSq:
-      '**Skadimi dhe Rinovimi i Pronave:**\n\n' +
-      '• Kur përfundon afati (3 ditë falas, 7 ditë javor ose 30 ditë mujor), prona **çaktivizohet automatikisht** nga kërkimi publik, por **nuk fshihet** — ruhet e sigurt në panelin tuaj te [/dashboard/pronat](/dashboard/pronat).\n' +
-      '• Për ta rikthyer online, hyni te [/dashboard/pronat](/dashboard/pronat) dhe klikoni **"Rinovo Pronën"** për të zgjedhur Planin Javor (2.99 €) ose Mujor (9.99 €).\n' +
-      '• **0% debitim automatik** — asnjëherë nuk tërhiqen para pa veprimin tuaj manual.',
+      '**Afati i Publikimit në PronaX:**\n\n' +
+      '• Shpalljet në PronaX **nuk kanë datë skadimi** dhe janë **100% falas**.\n' +
+      '• Prona juaj mbetet aktive derisa ju vetë ta fshini ose ta modifikoni te [/dashboard/pronat](/dashboard/pronat).',
     answerEn:
-      '**Expiration & Manual Renewal:**\n\n' +
-      '• When a listing expires (after 3, 7, or 30 days), it is removed from public search but safely kept in [/dashboard/pronat](/dashboard/pronat).\n' +
-      '• Click **"Rinovo Pronën"** at any time to reactivate it. PronaX never charges cards automatically.',
+      '**Listing Duration on PronaX:**\n\n' +
+      '• Listings on PronaX **do not expire** and are **100% free**.\n' +
+      '• Your property stays active until you delete it in [/dashboard/pronat](/dashboard/pronat).',
   },
   {
     id: 'manage_delete',
@@ -306,14 +300,13 @@ const PRONAX_TOPICS: KnowledgeTopic[] = [
       { term: 'payment', weight: 4 },
     ],
     answerSq:
-      '**Pagesat, Faturat & Politika e Rimbursimit:**\n\n' +
-      '• Çdo pagesë (2.99 € Javore ose 9.99 € Mujore) është **njëherëshe** — historia e pagesave tuaja ruhet te [/dashboard/pagesat](/dashboard/pagesat).\n' +
-      '• Lexoni rregullat e plota te [/politika-e-pagesave](/politika-e-pagesave) dhe [/politika-e-rimbursimit](/politika-e-rimbursimit).\n' +
-      '• Për çdo problem me një transaksion, na shkruani në **pronaxestate@outlook.com**.',
+      '**Pagesat dhe Tarifat në PronaX:**\n\n' +
+      '• Publikimi i pronave në PronaX është **100% falas (0 €)** për të gjithë — nuk kërkohet kartelë bankare dhe nuk ka abonime.\n' +
+      '• Për çdo pyetje, na shkruani në **pronaxestate@outlook.com** ose te [/kontakti](/kontakti).',
     answerEn:
-      '**Payments & Refunds:**\n\n' +
-      '• All paid plans (2.99 € Weekly / 9.99 € Monthly) are single payments. Your receipt history is available at [/dashboard/pagesat](/dashboard/pagesat).\n' +
-      '• See [/politika-e-pagesave](/politika-e-pagesave) and [/politika-e-rimbursimit](/politika-e-rimbursimit) for full details.',
+      '**Pricing & Payments on PronaX:**\n\n' +
+      '• Publishing properties on PronaX is **100% free (0 €)** for everyone — no credit card or subscription required.\n' +
+      '• Contact us at **pronaxestate@outlook.com** or [/kontakti](/kontakti) if you need help.',
   },
   {
     id: 'pwa_mobile',
@@ -626,18 +619,18 @@ export async function analyzeUserQuestion(
     return language === 'sq'
       ? 'Përshëndetje! Jam **PronaX AI 24/7** dhe njoh çdo detaj të platformës. Mund të më pyesni për:\n\n' +
           '• 🔍 **Kërkim pronash reale:** *"Gjej banesë në Pejë nën 80,000 €"* ose *"Shtëpi me qira në Prishtinë"*\n' +
-          '• 📢 **Publikim & Çmime:** Planet (0 €, 2.99 €, 9.99 €), hapat e publikimit, foto/video\n' +
+          '• 📢 **Publikim Falas:** Publikimi është 0 € pa afat skadimi dhe pa kartelë\n' +
           '• 🗺️ **Harta Google Maps:** Kërkimi me autofill, sateliti, të 38 komunat\n' +
-          '• 👤 **Llogaria & Menaxhimi:** Kyçja me Google, Agjencitë (ARBK), Rinovimi & Fshirja e pronave\n' +
+          '• 👤 **Llogaria & Menaxhimi:** Kyçja me Google, Agjencitë (ARBK), Menaxhimi & Fshirja e pronave\n' +
           '• 🧮 **Vegla tjera:** Kalkulatori i Kredisë, Krahasimi, Favoritet, Instalimi si App\n\n' +
           'Çfarë dëshironi të dini?'
-      : 'Hello! I am **PronaX AI 24/7**. Ask me about finding properties in Kosovo, listing plans (0 €, 2.99 €, 9.99 €), Google Maps search, agencies, mortgage calculator, renewals, or account help!';
+      : 'Hello! I am **PronaX AI 24/7**. Ask me about finding properties in Kosovo, free unlimited publishing (0 €, no expiration), Google Maps search, agencies, mortgage calculator, or account help!';
   }
 
   // 4. Smart fallback for any other website question (guides user clearly without dead end)
   return language === 'sq'
     ? 'Faleminderit për pyetjen! Për t\'ju dhënë përgjigjen e saktë, ja seksionet kryesore ku mund ta gjeni menjëherë atë që kërkoni ose më shkruani më konkretisht:\n\n' +
-        '• **Publikim & Planet (0 €, 2.99 €, 9.99 €):** [/publiko](/publiko)\n' +
+        '• **Publikim Falas (0 €, Pa Skadim):** [/publiko](/publiko)\n' +
         '• **Harta Google Maps & Kërkimi:** [/harta](/harta)\n' +
         '• **Pronat e Mia (Rinovim / Fshirje):** [/dashboard/pronat](/dashboard/pronat)\n' +
         '• **Agjencitë & Kalkulatori i Kredisë:** [/agjencite](/agjencite) · [/kalkulatori](/kalkulatori)\n' +

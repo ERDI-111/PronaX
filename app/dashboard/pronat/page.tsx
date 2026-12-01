@@ -122,10 +122,10 @@ export default function MyPropertiesPage() {
               <span>Pronat e Mia</span>
             </div>
             <h1 className="text-3xl font-black text-[#0B192C] tracking-tight">
-              Menaxhimi i Pronave & Cikli i Publikimit
+              Menaxhimi i Pronave të Mia
             </h1>
             <p className="text-sm text-slate-600 mt-1">
-              Mbikëqyr kohëzgjatjen e publikimit sipas planit, prano alarme para skadimit dhe rinovo manualisht kur dëshiron.
+              Menaxhoni shpalljet tuaja të publikuara. Të gjitha pronat publikohen falas dhe nuk kanë datë skadimi.
             </p>
           </div>
 
@@ -138,8 +138,8 @@ export default function MyPropertiesPage() {
           </Link>
         </div>
 
-        {/* Lifecycle KPI Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
+        {/* Summary KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
           <div 
             onClick={() => setActiveTab('published')}
             className={`p-5 rounded-2xl border transition-all cursor-pointer ${
@@ -152,55 +152,18 @@ export default function MyPropertiesPage() {
             </div>
             <span className="text-3xl font-black text-[#0B192C]">{counts.published}</span>
             <span className="text-[11px] text-emerald-600 font-medium mt-1 block">
-              Të dukshme në hartë & kërkim
+              Të dukshme në hartë & kërkim • Pa afat skadimi
             </span>
           </div>
 
-          <div 
-            onClick={() => setActiveTab('expiringSoon')}
-            className={`p-5 rounded-2xl border transition-all cursor-pointer ${
-              activeTab === 'expiringSoon' ? 'bg-amber-50/70 border-amber-400 shadow-sm' : 'bg-white border-slate-200/80 hover:border-slate-300'
-            }`}
-          >
+          <div className="p-5 rounded-2xl border bg-white border-slate-200/80">
             <div className="flex justify-between items-center text-xs text-slate-500 font-medium mb-1">
-              <span>Skadon Së Shpejti</span>
-              <Clock className="w-4 h-4 text-amber-600" />
+              <span>Gjithsej Prona</span>
+              <Building2 className="w-4 h-4 text-slate-600" />
             </div>
-            <span className="text-3xl font-black text-amber-600">{counts.expiringSoon}</span>
-            <span className="text-[11px] text-amber-700 font-medium mt-1 block">
-              ≤ 3 ditë deri në skadim
-            </span>
-          </div>
-
-          <div 
-            onClick={() => setActiveTab('expired')}
-            className={`p-5 rounded-2xl border transition-all cursor-pointer ${
-              activeTab === 'expired' ? 'bg-red-50/70 border-red-400 shadow-sm' : 'bg-white border-slate-200/80 hover:border-slate-300'
-            }`}
-          >
-            <div className="flex justify-between items-center text-xs text-slate-500 font-medium mb-1">
-              <span>Të Skaduara</span>
-              <XCircle className="w-4 h-4 text-red-600" />
-            </div>
-            <span className="text-3xl font-black text-red-600">{counts.expired}</span>
+            <span className="text-3xl font-black text-[#0B192C]">{counts.total}</span>
             <span className="text-[11px] text-slate-500 mt-1 block">
-              Kërkojnë rinovim manual
-            </span>
-          </div>
-
-          <div 
-            onClick={() => setActiveTab('pending')}
-            className={`p-5 rounded-2xl border transition-all cursor-pointer ${
-              activeTab === 'pending' ? 'bg-slate-100 border-slate-400 shadow-sm' : 'bg-white border-slate-200/80 hover:border-slate-300'
-            }`}
-          >
-            <div className="flex justify-between items-center text-xs text-slate-500 font-medium mb-1">
-              <span>Në Pritje Pagese</span>
-              <AlertTriangle className="w-4 h-4 text-slate-600" />
-            </div>
-            <span className="text-3xl font-black text-slate-700">{counts.pending}</span>
-            <span className="text-[11px] text-slate-500 mt-1 block">
-              Draft / Pritje moderimi
+              Publikim 100% falas dhe i pakufizuar
             </span>
           </div>
         </div>
@@ -211,9 +174,6 @@ export default function MyPropertiesPage() {
             {[
               { id: 'all', label: 'Të Gjitha Pronat', count: counts.total },
               { id: 'published', label: 'Aktive', count: counts.published },
-              { id: 'expiringSoon', label: 'Skadon Së Shpejti', count: counts.expiringSoon },
-              { id: 'expired', label: 'Të Skaduara', count: counts.expired },
-              { id: 'pending', label: 'Në Pritje', count: counts.pending },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -319,52 +279,13 @@ export default function MyPropertiesPage() {
                             Publikuar: <strong className="text-slate-700">{new Date(prop.published_at).toLocaleDateString('sq-AL')}</strong>
                           </div>
                         )}
-                        {prop.expires_at && (
-                          <div className="text-slate-500 text-[11px]">
-                            {isExpired ? 'Ka skaduar më: ' : 'Skadon më: '}
-                            <strong className={isExpired ? 'text-red-700' : 'text-slate-800'}>
-                              {new Date(prop.expires_at).toLocaleDateString('sq-AL')}
-                            </strong>
-                          </div>
-                        )}
+                        <div className="text-emerald-600 text-[11px] font-semibold">
+                          Pa afat skadimi
+                        </div>
                       </div>
 
                       {/* Action buttons */}
                       <div className="flex items-center gap-2 w-full sm:w-auto">
-                        {/* Renewal Button for Expired or Expiring Soon */}
-                        {(isExpired || isExpiringSoon) && (
-                          <Link
-                            href={`/pagesa/${prop.id}?purpose=renewal`}
-                            className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-bold text-xs text-white bg-emerald-600 hover:bg-emerald-500 active:scale-95 shadow-md shadow-emerald-700/20 transition-all flex items-center justify-center gap-1.5"
-                          >
-                            <RefreshCw className="w-3.5 h-3.5" />
-                            <span>Rinovo Pronën</span>
-                          </Link>
-                        )}
-
-                        {/* Pay pending listing */}
-                        {isPending && (
-                          <Link
-                            href={`/pagesa/${prop.id}`}
-                            className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-bold text-xs text-white bg-[#0B192C] hover:bg-[#1E3E62] transition-colors flex items-center justify-center gap-1.5"
-                          >
-                            <span>Zgjidh Planin & Vazhdo</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </Link>
-                        )}
-
-                        {/* Renewal history trigger */}
-                        {prop.renewal_count > 0 && (
-                          <button
-                            onClick={() => openRenewalHistory(prop)}
-                            className="px-3 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-                            title="Shiko historikun e rinovimeve"
-                          >
-                            <History className="w-3.5 h-3.5 text-slate-500" />
-                            <span className="hidden sm:inline">Historiku</span>
-                          </button>
-                        )}
-
                         {/* Delete property */}
                         <button
                           type="button"
@@ -379,38 +300,6 @@ export default function MyPropertiesPage() {
                       </div>
                     </div>
                   </div>
-
-                  {/* Warning banner for expired */}
-                  {isExpired && (
-                    <div className="mt-4 pt-3 border-t border-red-100 flex items-center justify-between text-xs text-red-800 bg-red-50/50 p-2.5 rounded-xl">
-                      <div className="flex items-center gap-2">
-                        <XCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
-                        <span>Kjo pronë ka skaduar dhe është hequr nga kërkimi publik. Zgjidhni një plan për ta riaktivizuar.</span>
-                      </div>
-                      <Link
-                        href={`/pagesa/${prop.id}?purpose=renewal`}
-                        className="font-bold underline text-red-900 whitespace-nowrap ml-2"
-                      >
-                        Rinovo Tani →
-                      </Link>
-                    </div>
-                  )}
-
-                  {/* Warning banner for expiring soon */}
-                  {isExpiringSoon && (
-                    <div className="mt-4 pt-3 border-t border-amber-100 flex items-center justify-between text-xs text-amber-900 bg-amber-50/60 p-2.5 rounded-xl">
-                      <div className="flex items-center gap-2">
-                        <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0" />
-                        <span>Paralajmërim skadimi: Kanë mbetur edhe pak ditë. Rinovoni para skadimit për të mos ndërprerë kontaktet e blerësve.</span>
-                      </div>
-                      <Link
-                        href={`/pagesa/${prop.id}?purpose=renewal`}
-                        className="font-bold underline text-amber-950 whitespace-nowrap ml-2"
-                      >
-                        Rinovo →
-                      </Link>
-                    </div>
-                  )}
                 </div>
               );
             })}

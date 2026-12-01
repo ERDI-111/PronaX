@@ -295,12 +295,11 @@ export async function POST(req: NextRequest) {
 
     if (action === 'approve_property' || action === 'reject_property') {
       const now = new Date();
-      const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
       const updated = await PaymentStore.updatePropertyStatus(
         id,
         action === 'approve_property' ? 'published' : 'rejected',
         action === 'approve_property'
-          ? { published_at: now.toISOString(), expires_at: expiresAt }
+          ? { published_at: now.toISOString() }
           : undefined
       );
       if (!updated) {
@@ -321,7 +320,7 @@ export async function POST(req: NextRequest) {
             to: updated.owner_email,
             propertyTitle: updated.title,
             publishedAt: now.toLocaleDateString('sq-AL'),
-            expiresAt: new Date(expiresAt).toLocaleDateString('sq-AL'),
+            expiresAt: 'Pa afat skadimi',
           }).catch(() => {});
         }
       } else {

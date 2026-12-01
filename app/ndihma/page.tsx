@@ -30,33 +30,21 @@ interface HelpArticle {
 const HELP_ARTICLES: HelpArticle[] = [
   {
     id: 'h1',
-    category: 'pagesat',
+    category: 'publikimi',
     question: 'Sa kushton publikimi i një prone në PronaX?',
-    answer: 'PronaX ofron tre plane: Plani Falas (0 € për 3 ditë), Plani Javor (2.99 € për 7 ditë) dhe Plani Mujor (9.99 € për 30 ditë). Nuk ka asnjë tarifë të fshehur, abonim mujor apo ripërtëritje automatike.',
+    answer: 'Publikimi në PronaX është 100% falas (0 €) për të gjithë përdoruesit. Nuk ka asnjë tarifë, abonim apo kartelë bankare të nevojshme.',
   },
   {
     id: 'h2',
     category: 'publikimi',
     question: 'Sa kohë mbetet prona aktive pas publikimit?',
-    answer: 'Çdo shpallje mbetet aktive ekzaktësisht për afatin e planit të zgjedhur: 3 ditë për planin falas, 7 ditë për planin javor dhe 30 ditë për planin mujor. Pas kësaj, prona kalon automatikisht në statusin "e skaduar" dhe hiqet nga kërkimi publik dhe harta.',
-  },
-  {
-    id: 'h3',
-    category: 'pagesat',
-    question: 'Si bëhet rinovimi i shpalljes pas skadimit?',
-    answer: 'Rinovimi bëhet manualisht nga paneli juaj i përdoruesit ("Pronat e Mia"). Mund të zgjidhni cilindo plan të ri (Falas, Javor ose Mujor). Sistemi ynë nuk bën kurrë debitime automatike në kartelën tuaj bankare.',
+    answer: 'Pronat e publikuara në PronaX nuk kanë datë skadimi — ato mbeten aktive në kërkim dhe në hartë derisa ju t\'i fshini nga paneli juaj "Pronat e Mia".',
   },
   {
     id: 'h4',
     category: 'agjencite',
     question: 'Si verifikohen agjencitë e patundshmërive?',
     answer: 'Gjatë regjistrimit si agjenci, kërkohet numri i certifikatës ARBK dhe adresa e zyrës. Administratorët tanë kryejnë verifikimin në regjistrin zyrtar brenda 24–48 orëve para se profilit t\'i jepet vula e verifikimit.',
-  },
-  {
-    id: 'h5',
-    category: 'siguria',
-    question: 'A ruhen të dhënat e kartelës time bankare në PronaX?',
-    answer: 'Jo, kurrë. PronaX nuk ruan asnjë numër kartele, CVV apo të dhëna bankare. Të gjitha transaksionet procesohen në mënyrë të enkriptuar përmes ofruesve të autorizuar (Paysera ose Virtual POS i bankave të Kosovës).',
   },
   {
     id: 'h6',
@@ -93,8 +81,7 @@ export default function HelpCenterPage() {
 
   const categories = [
     { id: 'all', label: 'Të Gjitha' },
-    { id: 'pagesat', label: 'Tarifat & Pagesat' },
-    { id: 'publikimi', label: 'Planet e Publikimit' },
+    { id: 'publikimi', label: 'Publikimi Falas' },
     { id: 'agjencite', label: 'Agjencitë & ARBK' },
     { id: 'siguria', label: 'Siguria & Privatësia' },
     { id: 'lokacionet', label: 'Komunat e Kosovës' },

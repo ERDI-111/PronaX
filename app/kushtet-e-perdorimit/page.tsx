@@ -29,15 +29,14 @@ export default function TermsPage() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-bold text-slate-900">2. Modeli i Shërbimit & Tarifa e Publikimit</h2>
+            <h2 className="text-base font-bold text-slate-900">2. Modeli i Shërbimit & Publikimi Falas</h2>
             <p>
               PronaX është një treg online (marketplace) që lehtëson lidhjen ndërmjet pronarëve, shitësve, agjencive dhe blerësve apo qiramarrësve në Republikën e Kosovës.
             </p>
             <ul className="list-disc pl-5 space-y-1 text-xs">
-              <li>PronaX ofron tre plane publikimi: <strong>Plani Falas (0 € për 3 ditë)</strong>, <strong>Plani Javor (2.99 € për 7 ditë)</strong> dhe <strong>Plani Mujor (9.99 € për 30 ditë)</strong>.</li>
-              <li>Çdo publikim mbetet aktiv ekzaktësisht për kohëzgjatjen e planit të zgjedhur dhe skadon automatikisht.</li>
-              <li>Pagesat për planet me pagesë janë të njëhershme; nuk ka abonim automatik apo tërheqje të përsëritur nga kartela juaj.</li>
-              <li>Rinovimi bëhet manualisht nga përdoruesi duke zgjedhur një plan të ri sipas dëshirës.</li>
+              <li>Publikimi i shpalljeve në PronaX është <strong>100% falas (0 €)</strong> për të gjithë përdoruesit.</li>
+              <li>Shpalljet e publikuara nuk kanë datë skadimi dhe mbeten aktive derisa përdoruesi t&apos;i fshijë ato.</li>
+              <li>PronaX nuk kërkon kartelë bankare dhe nuk aplikon abonime apo tarifa të fshehura.</li>
             </ul>
           </section>
 

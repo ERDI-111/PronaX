@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
     const now = new Date();
     const cleanTitle = SecuritySanitizer.sanitizeString(body.title);
     const slug = `${slugify(cleanTitle)}-${id}`;
-    const planId = (body.planId || 'free') as 'free' | 'weekly' | 'monthly';
+    const planId = 'free' as const;
 
     const rawImages: string[] = Array.isArray(body.images) ? body.images : [];
     const mun = (body.municipality_id || 'Prishtinë').toLowerCase();
@@ -90,28 +90,9 @@ export async function POST(req: NextRequest) {
     const coverIndex = typeof body.cover_image_index === 'number' ? body.cover_image_index : 0;
     const coverImage = images[coverIndex] || images[0] || defaultCityPhoto;
 
-    // If Free plan (0€ - 3 ditë), enforce 1 free listing lifetime limit per user (admins are unlimited)
-    const isAdmin = auth.user.role === 'admin';
-    const isFree = planId === 'free';
-    if (isFree && !isAdmin) {
-      const alreadyUsedFree = await PaymentStore.hasUsedFreePlan(ownerId, sellerEmail);
-      if (alreadyUsedFree) {
-        return NextResponse.json(
-          {
-            error:
-              'Plani Falas (0.00 €) mund të përdoret vetëm një herë për përdorues. Për të publikuar pronë tjetër ose pas skadimit të provës 3-ditore, ju lutem zgjidhni Planin Javor (2.99 €) ose Mujor (9.99 €).',
-            code: 'FREE_PLAN_LIMIT_REACHED',
-          },
-          { status: 403 }
-        );
-      }
-    }
-
-    const durationDays = isFree ? (isAdmin ? 365 : 3) : (planId === 'weekly' ? 7 : 30);
-    const expiresAt = isFree
-      ? new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString()
-      : null;
-    const status = isFree ? 'published' : 'pending_payment';
+    // All listings on PronaX are 100% free and never expire
+    const expiresAt: string | null = null;
+    const status = 'published';
 
     const property: PropertySummary = {
       id,
@@ -151,7 +132,7 @@ export async function POST(req: NextRequest) {
           : '',
       status,
       plan_id: planId,
-      published_at: isFree ? now.toISOString() : null,
+      published_at: now.toISOString(),
       expires_at: expiresAt,
       renewal_count: 0,
       owner_id: ownerId,
@@ -176,53 +157,26 @@ export async function POST(req: NextRequest) {
       requiresModeration: (status as string) === 'pending_moderation',
     }).catch(err => console.warn('[Agent 10] Property notification warning:', err));
 
-    // If Free plan, record payment event for audit
-    if (isFree) {
-      await PaymentStore.createPayment({
-        id: `pay-free-${id}`,
-        property_id: id,
-        user_id: property.owner_id,
-        amount_cents: 0,
-        currency: 'EUR',
-        purpose: 'new_listing',
-        provider: 'free_plan',
-        plan_id: 'free',
-        duration_days: 3,
-        status: 'successful',
-        payment_method: 'free_tier',
-        idempotency_key: `free-${id}-${now.getTime()}`,
-        metadata: {
-          propertyTitle: property.title,
-          planName: 'Plani Falas (3 Ditë)',
-        },
-        created_at: now.toISOString(),
-        updated_at: now.toISOString(),
-      });
+    // Notify owner (in-app + email) that listing is published
+    PaymentStore.createNotification({
+      user_id: property.owner_id,
+      property_id: id,
+      type: 'listing_published',
+      title: 'Prona u publikua me sukses!',
+      message: `Shpallja "${property.title}" u publikua falas dhe tani është aktive në PronaX pa afat skadimi.`,
+      action_url: `/prona/${id}`,
+    }).catch(() => {});
 
-      // Notify owner (in-app + email) that free listing is published
-      PaymentStore.createNotification({
-        user_id: property.owner_id,
-        property_id: id,
-        type: 'listing_published',
-        title: 'Prona u publikua me sukses!',
-        message: `Shpallja "${property.title}" u publikua me planin falas (3 ditë) dhe tani është aktive në PronaX.`,
-        action_url: `/prona/${id}`,
+    if (sellerEmail) {
+      EmailService.sendListingPublishedEmail({
+        to: sellerEmail,
+        propertyTitle: property.title,
+        publishedAt: now.toLocaleDateString('sq-AL'),
+        expiresAt: 'Pa afat skadimi',
       }).catch(() => {});
-
-      if (sellerEmail) {
-        EmailService.sendListingPublishedEmail({
-          to: sellerEmail,
-          propertyTitle: property.title,
-          publishedAt: now.toLocaleDateString('sq-AL'),
-          expiresAt: expiresAt ? new Date(expiresAt).toLocaleDateString('sq-AL') : '—',
-        }).catch(() => {});
-      }
     }
 
-    // Determine redirect
-    const redirectUrl = isFree
-      ? `/pagesa/sukses?paymentId=pay-free-${id}&propertyId=${id}&plan=free`
-      : `/pagesa/${id}?purpose=new_listing&plan=${planId}`;
+    const redirectUrl = `/prona/${id}?published=1`;
 
     return NextResponse.json({
       success: true,
