@@ -172,7 +172,7 @@ export default function HomepageClient() {
 
             <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
               Gjej banesën, shtëpinë apo investimin tënd të ardhshëm në të gjitha 38 komunat e Kosovës.
-              Publiko pronën tënde <strong className="text-white">100% falas dhe pa afat skadimi</strong>.
+              <strong className="text-white"> Publiko falas dhe lidhu drejtpërdrejt me blerësit e duhur, pa komisione.</strong>
             </p>
 
             {/* AI Smart Search Bar */}
