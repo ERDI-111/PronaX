@@ -4,6 +4,7 @@ import { UserStore } from '@/lib/auth/user-store';
 import { OTP_CHALLENGE_COOKIE } from '@/lib/auth/verification';
 import { ProfileStore } from '@/lib/profiles/store';
 import { EmailTransporter } from '@/lib/email/transporter';
+import { ActivityLogger } from '@/lib/logs/store';
 import {
   findSupabaseAuthUserByEmail,
   getOtpChallengeCookieOptions,
@@ -94,6 +95,15 @@ export async function POST(req: NextRequest) {
         getOtpChallengeCookieOptions(req, 300)
       );
     }
+
+    await ActivityLogger.log({
+      event_type: 'password_reset_request',
+      category: 'auth',
+      actor_email: normalizedEmail,
+      description: `Kërkesë për rivendosjen e fjalëkalimit (OTP u dërgua) për ${normalizedEmail}`,
+      status: 'success',
+      req,
+    });
 
     return response;
   } catch (err: unknown) {

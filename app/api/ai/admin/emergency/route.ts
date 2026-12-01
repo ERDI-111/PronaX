@@ -9,6 +9,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { aiStore } from '@/lib/ai';
 import { requireAdmin } from '@/lib/auth/guards';
+import { ActivityLogger } from '@/lib/logs/store';
 
 // GET — publik (shfaq statusin pa të dhëna sensitive)
 export async function GET() {
@@ -67,6 +68,17 @@ export async function POST(req: NextRequest) {
     console.log(
       `[PronaX AI Admin] Çelësi i emergjencës: allAgentsDisabled=${disabled}, arsye="${reason}"`
     );
+
+    await ActivityLogger.log({
+      event_type: 'ai_emergency_toggle',
+      category: 'system',
+      actor_email: auth.user.email,
+      actor_name: auth.user.name || 'Admin',
+      actor_role: 'admin',
+      description: `Admin (${auth.user.email}) ${disabled ? 'ÇAKTIVIZOI' : 'RIAKTIVIZOI'} sistemin PronaX AI`,
+      status: disabled ? 'warning' : 'success',
+      req,
+    });
 
     return NextResponse.json({
       success: true,

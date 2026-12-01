@@ -4,6 +4,7 @@ import { EmailService } from '@/lib/email/service';
 import { PaymentService } from '@/lib/payments/service';
 import { requireAdmin } from '@/lib/auth/guards';
 import { UserStore } from '@/lib/auth/user-store';
+import { ActivityLogger } from '@/lib/logs/store';
 
 interface NormalizedAdminUser {
   id: string;
@@ -289,7 +290,20 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'delete_property') {
+      const existing = await PaymentStore.getProperty(id);
       await PaymentStore.deleteProperty(id);
+      await ActivityLogger.log({
+        event_type: 'property_deleted',
+        category: 'moderation',
+        actor_email: auth.user.email,
+        actor_name: auth.user.name || 'Admin',
+        actor_role: 'admin',
+        target_id: id,
+        target_label: existing?.title || id,
+        description: `Admin (${auth.user.email}) fshiu pronën "${existing?.title || id}"`,
+        status: 'warning',
+        req,
+      });
       return NextResponse.json({ success: true, deletedId: id });
     }
 
@@ -341,6 +355,19 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      await ActivityLogger.log({
+        event_type: action === 'approve_property' ? 'property_approved' : 'property_rejected',
+        category: 'moderation',
+        actor_email: auth.user.email,
+        actor_name: auth.user.name || 'Admin',
+        actor_role: 'admin',
+        target_id: updated.id,
+        target_label: updated.title,
+        description: `Admin (${auth.user.email}) ${action === 'approve_property' ? 'aprovoi' : 'refuzoi'} pronën "${updated.title}"`,
+        status: action === 'approve_property' ? 'success' : 'warning',
+        req,
+      });
+
       return NextResponse.json({ success: true, property: updated });
     }
 
@@ -357,6 +384,17 @@ export async function POST(req: NextRequest) {
           .from('agencies')
           .update({ status: action === 'approve_agency' ? 'approved' : 'rejected' })
           .eq('id', id);
+        await ActivityLogger.log({
+          event_type: action === 'approve_agency' ? 'agency_approved' : 'agency_rejected',
+          category: 'moderation',
+          actor_email: auth.user.email,
+          actor_name: auth.user.name || 'Admin',
+          actor_role: 'admin',
+          target_id: id,
+          description: `Admin (${auth.user.email}) ${action === 'approve_agency' ? 'aprovoi' : 'refuzoi'} agjencinë ${id}`,
+          status: action === 'approve_agency' ? 'success' : 'warning',
+          req,
+        });
         return NextResponse.json({ success: true });
       }
 

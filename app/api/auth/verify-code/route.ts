@@ -7,6 +7,7 @@ import {
   SESSION_MAX_AGE_SECONDS,
   createSessionToken,
 } from '@/lib/auth/session';
+import { ActivityLogger } from '@/lib/logs/store';
 
 export async function POST(req: NextRequest) {
   try {
@@ -64,6 +65,14 @@ export async function POST(req: NextRequest) {
     );
 
     if (!result.success) {
+      await ActivityLogger.log({
+        event_type: 'user_login_failed',
+        category: 'auth',
+        actor_email: normalizedEmail,
+        description: `Tentativë e dështuar kyçjeje (kod OTP i pasaktë ose i skaduar) për ${normalizedEmail}`,
+        status: 'warning',
+        req,
+      });
       const statusCode = result.expired ? 410 : 400;
       const errResp = NextResponse.json(
         {
@@ -188,6 +197,17 @@ export async function POST(req: NextRequest) {
         maxAge: SESSION_MAX_AGE_SECONDS,
       });
     }
+
+    await ActivityLogger.log({
+      event_type: 'user_login',
+      category: 'auth',
+      actor_email: normalizedEmail,
+      actor_name: fullName,
+      actor_role: authoritativeRole,
+      description: `${fullName} (${normalizedEmail}) u kyç në platformë me Email/OTP (${authoritativeRole})`,
+      status: 'success',
+      req,
+    });
 
     return response;
   } catch (err: unknown) {

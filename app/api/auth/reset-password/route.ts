@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { OTP_CHALLENGE_COOKIE, VerificationService } from '@/lib/auth/verification';
 import { UserStore } from '@/lib/auth/user-store';
+import { ActivityLogger } from '@/lib/logs/store';
 import {
   findSupabaseAuthUserByEmail,
   getOtpChallengeCookieOptions,
@@ -129,6 +130,16 @@ export async function POST(req: NextRequest) {
     });
 
     response.cookies.set(OTP_CHALLENGE_COOKIE, '', getOtpChallengeCookieOptions(req, 0));
+
+    await ActivityLogger.log({
+      event_type: 'password_reset_success',
+      category: 'auth',
+      actor_email: normalizedEmail,
+      description: `Fjalëkalimi u ndryshua me sukses për ${normalizedEmail}`,
+      status: 'success',
+      req,
+    });
+
     return response;
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : 'Dështoi rivendosja e fjalëkalimit.';

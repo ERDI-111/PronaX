@@ -10,12 +10,28 @@ import {
   TrendingUp, Clock, AlertTriangle, CheckCircle2, XCircle,
   Eye, BarChart3, ArrowRight, Settings, Activity,
   Euro, Flag, Database, RefreshCw, Mail, Send, Inbox, RotateCw, Key, Save, MessageSquare,
-  Trash2, Search
+  Trash2, Search, ScrollText, Download
 } from 'lucide-react';
 
-type AdminTab = 'overview' | 'pronat' | 'perdoruesit' | 'agjencite' | 'pagesat' | 'mesazhet' | 'emailet';
+type AdminTab = 'overview' | 'pronat' | 'perdoruesit' | 'agjencite' | 'pagesat' | 'mesazhet' | 'emailet' | 'logsat';
 
-const VALID_ADMIN_TABS: AdminTab[] = ['overview', 'pronat', 'perdoruesit', 'agjencite', 'pagesat', 'mesazhet', 'emailet'];
+const VALID_ADMIN_TABS: AdminTab[] = ['overview', 'pronat', 'perdoruesit', 'agjencite', 'pagesat', 'mesazhet', 'emailet', 'logsat'];
+
+interface ActivityLogItem {
+  id: string;
+  event_type: string;
+  category: 'auth' | 'property' | 'profile' | 'message' | 'moderation' | 'system';
+  actor_email?: string | null;
+  actor_name?: string | null;
+  actor_role?: string | null;
+  target_id?: string | null;
+  target_label?: string | null;
+  description: string;
+  ip_address?: string | null;
+  user_agent?: string | null;
+  status: 'success' | 'warning' | 'error';
+  created_at: string;
+}
 
 interface ContactMessageItem {
   id: string;
@@ -122,6 +138,14 @@ function AdminDashboardContent() {
   const [loading, setLoading] = useState(true);
   const [dbOffline, setDbOffline] = useState(false);
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
+
+  // Activity Logs state
+  const [activityLogs, setActivityLogs] = useState<ActivityLogItem[]>([]);
+  const [logStats, setLogStats] = useState({ total: 0, today: 0, auth: 0, properties: 0, warningsOrErrors: 0 });
+  const [logCategory, setLogCategory] = useState<string>('all');
+  const [logStatus, setLogStatus] = useState<string>('all');
+  const [logSearch, setLogSearch] = useState('');
+  const [logsLoading, setLogsLoading] = useState(false);
 
   // Email Management state (Agents 9 & 10)
   const [emailData, setEmailData] = useState<{
@@ -319,6 +343,49 @@ function AdminDashboardContent() {
     }
   };
 
+  const fetchLogsData = async (cat = logCategory, st = logStatus, q = logSearch) => {
+    setLogsLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (cat && cat !== 'all') params.set('category', cat);
+      if (st && st !== 'all') params.set('status', st);
+      if (q.trim()) params.set('q', q.trim());
+      const res = await fetch(`/api/admin/logs?${params.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        setActivityLogs(Array.isArray(data.logs) ? data.logs : []);
+        if (data.stats) setLogStats(data.stats);
+      }
+    } catch (err) {
+      console.error('Failed to load activity logs:', err);
+    } finally {
+      setLogsLoading(false);
+    }
+  };
+
+  const exportLogsCsv = () => {
+    const header = ['Koha', 'Statusi', 'Kategoria', 'Lloji', 'Email', 'Emri', 'Roli', 'Pershkrimi', 'IP'];
+    const rows = activityLogs.map((l) => [
+      l.created_at,
+      l.status,
+      l.category,
+      l.event_type,
+      l.actor_email || '',
+      l.actor_name || '',
+      l.actor_role || '',
+      l.description.replace(/"/g, '""'),
+      l.ip_address || '',
+    ]);
+    const csv = [header.join(','), ...rows.map((r) => r.map((v) => `"${v}"`).join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pronax-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleMarkMessageRead = async (id: string) => {
     try {
       const res = await fetch('/api/admin/messages', {
@@ -384,6 +451,8 @@ function AdminDashboardContent() {
     fetchDashboardData();
     fetchEmailData();
     fetchMessagesData();
+    fetchLogsData('all', 'all', '');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const tabs = [
@@ -394,6 +463,7 @@ function AdminDashboardContent() {
     { id: 'pagesat' as AdminTab, label: 'Transaksionet', icon: CreditCard },
     { id: 'mesazhet' as AdminTab, label: 'Mesazhet (Kontakti)', icon: MessageSquare, badge: unreadMessagesCount || undefined },
     { id: 'emailet' as AdminTab, label: 'Menaxhimi i Email-eve', icon: Mail, badge: emailData?.stats?.failed ? emailData.stats.failed : undefined },
+    { id: 'logsat' as AdminTab, label: 'Logsat (Aktiviteti)', icon: ScrollText, badge: logStats.warningsOrErrors || undefined },
   ];
 
   const handlePropertyAction = async (id: string, action: 'approved' | 'rejected') => {
@@ -1587,6 +1657,214 @@ function AdminDashboardContent() {
                 <span className="text-emerald-400 font-medium">✓ Rregull i rreptë sigurie: Asnjë email nuk fshihet apo dërgohet automatikisht pa autorizimin e administratorit.</span>
                 <span className="font-mono text-[11px]">pronaxestate@outlook.com</span>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* =============================== ACTIVITY & AUDIT LOGS =============================== */}
+        {!loading && activeTab === 'logsat' && (
+          <div className="space-y-6">
+            {/* Top Summary Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+                <div className="text-xs font-semibold text-slate-500 mb-1">Gjithsej Ngjarje (Logsa)</div>
+                <div className="text-3xl font-black text-[#0B192C]">{logStats.total}</div>
+                <div className="text-[11px] text-emerald-600 font-semibold mt-1">{logStats.today} regjistruar sot</div>
+              </div>
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+                <div className="text-xs font-semibold text-slate-500 mb-1">Kyçje / Dalje / Regjistrime</div>
+                <div className="text-3xl font-black text-blue-700">{logStats.auth}</div>
+                <div className="text-[11px] text-slate-400 mt-1">Login, Logout, Register, OTP</div>
+              </div>
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+                <div className="text-xs font-semibold text-slate-500 mb-1">Veprime me Prona</div>
+                <div className="text-3xl font-black text-emerald-700">{logStats.properties}</div>
+                <div className="text-[11px] text-slate-400 mt-1">Publikime, Fshirje, Moderim</div>
+              </div>
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+                <div className="text-xs font-semibold text-slate-500 mb-1">Paralajmërime & Gabime</div>
+                <div className="text-3xl font-black text-amber-600">{logStats.warningsOrErrors}</div>
+                <div className="text-[11px] text-slate-400 mt-1">Tentativa dështimi, fshirje, refuzime</div>
+              </div>
+            </div>
+
+            {/* Filter & Search Toolbar */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <ScrollText className="w-5 h-5 text-emerald-600" />
+                  <div>
+                    <h2 className="text-base font-black text-slate-900">Regjistri i Plotë i Aktivitetit (Audit Logs)</h2>
+                    <p className="text-xs text-slate-500">Kush hyn, kush del, kush regjistrohet, kush publikon/fshin prona dhe çdo veprim admin.</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={exportLogsCsv}
+                    disabled={activityLogs.length === 0}
+                    className="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 disabled:opacity-50 text-xs font-bold text-slate-700 flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Eksporto CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fetchLogsData()}
+                    disabled={logsLoading}
+                    className="px-3.5 py-2 rounded-xl bg-[#0B192C] hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${logsLoading ? 'animate-spin' : ''}`} />
+                    <span>Rifresko</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between pt-2 border-t border-slate-100">
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: 'all', label: 'Të Gjitha' },
+                    { id: 'auth', label: 'Kyçje & Dalje' },
+                    { id: 'property', label: 'Prona' },
+                    { id: 'profile', label: 'Profile' },
+                    { id: 'message', label: 'Mesazhe' },
+                    { id: 'moderation', label: 'Moderim' },
+                    { id: 'system', label: 'Sistemi' },
+                  ].map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => {
+                        setLogCategory(cat.id);
+                        fetchLogsData(cat.id, logStatus, logSearch);
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+                        logCategory === cat.id
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={logStatus}
+                    onChange={(e) => {
+                      setLogStatus(e.target.value);
+                      fetchLogsData(logCategory, e.target.value, logSearch);
+                    }}
+                    className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  >
+                    <option value="all">Të gjitha statuset</option>
+                    <option value="success">Sukses</option>
+                    <option value="warning">Paralajmërim</option>
+                    <option value="error">Gabim</option>
+                  </select>
+
+                  <div className="relative flex-1 min-w-[210px]">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                    <input
+                      type="text"
+                      value={logSearch}
+                      onChange={(e) => {
+                        setLogSearch(e.target.value);
+                        fetchLogsData(logCategory, logStatus, e.target.value);
+                      }}
+                      placeholder="Kërko email, emër, IP, pronë..."
+                      className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Logs Table */}
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+              {logsLoading && activityLogs.length === 0 ? (
+                <div className="p-12 text-center text-xs text-slate-500">Duke ngarkuar logsat...</div>
+              ) : activityLogs.length === 0 ? (
+                <div className="p-12 text-center text-xs text-slate-400">
+                  Nuk ka ende ngjarje të regjistruara për këtë filtër. Çdo kyçje, dalje, regjistrim dhe publikim i ri do të shfaqet automatikisht këtu.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                        <th className="py-3 px-4">Koha</th>
+                        <th className="py-3 px-4">Kategoria</th>
+                        <th className="py-3 px-4">Përdoruesi</th>
+                        <th className="py-3 px-4">Veprimi / Detajet</th>
+                        <th className="py-3 px-4">IP Adresa</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-xs">
+                      {activityLogs.map((log) => (
+                        <tr key={log.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="py-3 px-4 whitespace-nowrap text-slate-500 text-[11px]">
+                            {new Date(log.created_at).toLocaleString('sq-AL')}
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                log.category === 'auth'
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : log.category === 'property'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : log.category === 'profile'
+                                  ? 'bg-violet-100 text-violet-800'
+                                  : log.category === 'message'
+                                  ? 'bg-sky-100 text-sky-800'
+                                  : log.category === 'moderation'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-slate-200 text-slate-800'
+                              }`}
+                            >
+                              {log.category}
+                            </span>
+                            {log.status !== 'success' && (
+                              <span
+                                className={`ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                  log.status === 'warning' ? 'bg-amber-50 text-amber-700' : 'bg-rose-100 text-rose-700'
+                                }`}
+                              >
+                                {log.status === 'warning' ? '⚠' : '✗'}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="font-bold text-slate-900">{log.actor_name || '—'}</div>
+                            <div className="text-[11px] text-slate-500">{log.actor_email || 'Anonim'}</div>
+                            {log.actor_role && (
+                              <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-slate-100 text-[10px] font-semibold text-slate-600 uppercase">
+                                {log.actor_role}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-slate-700 max-w-md">
+                            <div className="font-medium leading-snug">{log.description}</div>
+                            {log.target_id && log.category === 'property' && log.event_type === 'property_published' && (
+                              <Link
+                                href={`/prona/${log.target_id}`}
+                                className="text-[11px] text-emerald-600 hover:underline font-semibold inline-block mt-0.5"
+                              >
+                                Shiko pronën →
+                              </Link>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px] text-slate-500">
+                            {log.ip_address || '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         )}

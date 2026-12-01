@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth/guards';
+import { ActivityLogger } from '@/lib/logs/store';
 
 // In-memory runtime settings store (fallback when DB credentials not configured)
 let runtimeSettings: Record<string, string> = {
@@ -119,6 +120,17 @@ export async function POST(req: NextRequest) {
       ...runtimeSettings,
       ...validatedUpdates,
     };
+
+    await ActivityLogger.log({
+      event_type: 'admin_settings_updated',
+      category: 'system',
+      actor_email: auth.user.email,
+      actor_name: auth.user.name || 'Admin',
+      actor_role: 'admin',
+      description: `Admin (${auth.user.email}) përditësoi konfigurimet: ${Object.keys(validatedUpdates).join(', ')}`,
+      status: 'success',
+      req,
+    });
 
     return NextResponse.json({
       success: true,

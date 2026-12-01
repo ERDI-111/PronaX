@@ -6,6 +6,7 @@ import { EmailService } from '@/lib/email/service';
 import { EmailTransporter } from '@/lib/email/transporter';
 import { AdminNotificationAgent } from '@/lib/ai/agents/admin-notification';
 import { PaymentStore } from '@/lib/payments/store';
+import { ActivityLogger } from '@/lib/logs/store';
 
 export async function POST(req: NextRequest) {
   try {
@@ -144,6 +145,19 @@ export async function POST(req: NextRequest) {
       await MessageStore.updateDeliveryStatus(savedRecord.id, 'failed');
       console.warn('[Agent 10] Email delivery warning:', emailErr);
     }
+
+    await ActivityLogger.log({
+      event_type: 'contact_message_sent',
+      category: 'message',
+      actor_email: cleanEmail,
+      actor_name: cleanName,
+      actor_role: 'guest',
+      target_id: cleanPropertyId || savedRecord.id,
+      target_label: cleanPropertyTitle || cleanSubject,
+      description: `${cleanName} (${cleanEmail}) dërgoi mesazh: "${cleanSubject}"`,
+      status: 'success',
+      req,
+    });
 
     return NextResponse.json({
       success: true,

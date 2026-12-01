@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PaymentStore } from '@/lib/payments/store';
 import { requireUser } from '@/lib/auth/guards';
 import { ProfileStore } from '@/lib/profiles/store';
+import { ActivityLogger } from '@/lib/logs/store';
 
 export async function GET(
   req: NextRequest,
@@ -89,5 +90,17 @@ export async function DELETE(
   }
 
   await PaymentStore.deleteProperty(id);
+  await ActivityLogger.log({
+    event_type: 'property_deleted',
+    category: isAdmin && !isOwner ? 'moderation' : 'property',
+    actor_email: auth.user.email,
+    actor_name: auth.user.name || auth.user.email,
+    actor_role: auth.user.role,
+    target_id: id,
+    target_label: prop.title,
+    description: `${isAdmin && !isOwner ? 'Admin' : 'Pronari'} (${auth.user.email}) fshiu pronën "${prop.title}" (${id})`,
+    status: 'warning',
+    req,
+  });
   return NextResponse.json({ success: true, deletedId: id });
 }

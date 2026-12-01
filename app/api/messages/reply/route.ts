@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth/guards';
 import { EmailService } from '@/lib/email/service';
 import { PaymentStore } from '@/lib/payments/store';
+import { ActivityLogger } from '@/lib/logs/store';
 
 async function getSupabaseAdmin() {
   const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
@@ -81,6 +82,19 @@ export async function POST(req: NextRequest) {
       toName,
       propertyTitle: propertyTitle || undefined,
       messagePreview: text,
+    });
+
+    await ActivityLogger.log({
+      event_type: 'admin_reply_sent',
+      category: 'message',
+      actor_email: auth.user.email,
+      actor_name: auth.user.name || 'Admin PronaX',
+      actor_role: auth.user.role,
+      target_id: messageId,
+      target_label: cleanEmail,
+      description: `${auth.user.email} i ktheu përgjigje përdoruesit ${cleanEmail}`,
+      status: emailResult.success ? 'success' : 'warning',
+      req,
     });
 
     return NextResponse.json({

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { UserStore } from '@/lib/auth/user-store';
+import { ActivityLogger } from '@/lib/logs/store';
 
 function cleanEnv(value: string | undefined): string {
   return (value || '').trim().replace(/^['"]|['"]$/g, '').trim();
@@ -152,6 +153,22 @@ export async function POST(req: NextRequest) {
     if (!result.success) {
       return NextResponse.json({ error: result.error }, { status: 400 });
     }
+
+    await ActivityLogger.log({
+      event_type: 'user_register',
+      category: 'auth',
+      actor_email: normalizedEmail,
+      actor_name: fullName,
+      actor_role: assignedRole,
+      target_id: result.user?.id || null,
+      target_label: emriAgjencise || fullName,
+      description:
+        assignedRole === 'agency'
+          ? `U regjistrua agjenci e re: "${emriAgjencise || fullName}" (${normalizedEmail})`
+          : `U regjistrua përdorues i ri: ${fullName} (${normalizedEmail})`,
+      status: 'success',
+      req,
+    });
 
     return NextResponse.json({
       success: true,

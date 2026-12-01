@@ -8,6 +8,7 @@ import { requireUser } from '@/lib/auth/guards';
 import { UserStore } from '@/lib/auth/user-store';
 import { getVideoEmbedUrl, isPlayableUploadedVideoUrl } from '@/lib/media/video';
 import { getMunicipality } from '@/lib/locations/kosovo-data';
+import { ActivityLogger } from '@/lib/logs/store';
 
 function slugify(text: string): string {
   return text
@@ -177,6 +178,19 @@ export async function POST(req: NextRequest) {
     }
 
     const redirectUrl = `/prona/${id}?published=1`;
+
+    await ActivityLogger.log({
+      event_type: 'property_published',
+      category: 'property',
+      actor_email: sellerEmail,
+      actor_name: property.owner_name,
+      actor_role: auth.user.role,
+      target_id: id,
+      target_label: property.title,
+      description: `${property.owner_name} (${sellerEmail}) publikoi pronën "${property.title}" (${property.price.toLocaleString()} € • ${property.municipality_id})`,
+      status: 'success',
+      req,
+    });
 
     return NextResponse.json({
       success: true,

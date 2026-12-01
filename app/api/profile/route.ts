@@ -3,6 +3,7 @@ import { requireUser } from '@/lib/auth/guards';
 import { ProfileStore } from '@/lib/profiles/store';
 import { UserStore } from '@/lib/auth/user-store';
 import { SecuritySanitizer } from '@/lib/security/sanitize';
+import { ActivityLogger } from '@/lib/logs/store';
 
 export async function GET(req: NextRequest) {
   const auth = await requireUser(req);
@@ -74,6 +75,19 @@ export async function PUT(req: NextRequest) {
       website: accountType === 'agency' && body.website
         ? SecuritySanitizer.cleanPropertyText(String(body.website), 200)
         : null,
+    });
+
+    await ActivityLogger.log({
+      event_type: 'profile_updated',
+      category: 'profile',
+      actor_email: cleanEmail,
+      actor_name: fullName,
+      actor_role: accountType,
+      target_id: saved.id,
+      target_label: saved.agency_name || fullName,
+      description: `${fullName} (${cleanEmail}) përditësoi profilin (${accountType === 'agency' ? `Agjenci: ${saved.agency_name || fullName}` : 'Shitës Privat'})`,
+      status: 'success',
+      req,
     });
 
     return NextResponse.json({ success: true, profile: saved });

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { UserStore } from '@/lib/auth/user-store';
+import { ActivityLogger } from '@/lib/logs/store';
 import { getPublicBaseUrl } from '@/lib/utils/url';
 import type { GoogleAuthErrorCode } from '@/lib/auth/google-errors';
 import {
@@ -204,6 +205,17 @@ export async function GET(req: NextRequest) {
 
     const response = new NextResponse(html, {
       headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+
+    await ActivityLogger.log({
+      event_type: 'user_login',
+      category: 'auth',
+      actor_email: user.email,
+      actor_name: user.fullName || profile.name,
+      actor_role: user.role,
+      description: `${user.fullName || profile.name} (${user.email}) u kyç me Google OAuth (${user.role})`,
+      status: 'success',
+      req,
     });
 
     const secure = baseUrl.startsWith('https://');
