@@ -103,6 +103,16 @@ export async function POST(req: NextRequest) {
           );
         }
         updatedAnyStore = true;
+      } else {
+        // User exists in profile/bootstrap config but not yet in Supabase Auth — create their Auth account
+        const { error: createErr } = await supabaseAdmin.auth.admin.createUser({
+          email: normalizedEmail,
+          password: newPassword,
+          email_confirm: true,
+        });
+        if (!createErr) {
+          updatedAnyStore = true;
+        }
       }
     }
 

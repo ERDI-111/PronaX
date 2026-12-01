@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AuthVerificationAgent } from '@/lib/ai/agents/auth-verification';
 import { UserStore } from '@/lib/auth/user-store';
 import { OTP_CHALLENGE_COOKIE } from '@/lib/auth/verification';
+import { ProfileStore } from '@/lib/profiles/store';
 import {
   findSupabaseAuthUserByEmail,
   getOtpChallengeCookieOptions,
@@ -22,11 +23,15 @@ export async function POST(req: NextRequest) {
     const normalizedEmail = rawEmail.toLowerCase().trim();
     const lang = body.language === 'en' ? 'en' : 'sq';
 
-    // Check if account exists in local UserStore or Supabase Auth without exposing enumeration details on unknown emails
+    // Check if account exists in local UserStore, Supabase Auth, user_profiles, or admin/bootstrap config
     const localUser = UserStore.findByEmail(normalizedEmail);
     const supabaseUser = localUser ? null : await findSupabaseAuthUserByEmail(normalizedEmail);
+    const profileUser = (!localUser && !supabaseUser) ? await ProfileStore.getByEmail(normalizedEmail) : null;
+    const isAdminOrBootstrap =
+      UserStore.isBootstrapAdminEmail(normalizedEmail) ||
+      (process.env.ADMIN_NOTIFICATION_EMAIL || '').toLowerCase().trim() === normalizedEmail;
 
-    if (!localUser && !supabaseUser) {
+    if (!localUser && !supabaseUser && !profileUser && !isAdminOrBootstrap) {
       return NextResponse.json({
         success: true,
         message: `Nëse adresa ${normalizedEmail} ekziston në sistemin tonë, kodi 6-shifror u dërgua në email-in tuaj.`,
