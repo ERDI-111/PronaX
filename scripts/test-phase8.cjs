@@ -107,10 +107,10 @@ chk('Prompt injection guard active (AISecurityGuard)', function() {
 // ---- GROUP 3: Business Rules ----
 console.log('\nGROUP 3: PronaX Business Rules\n');
 
-chk('Correct prices: 0 EUR Free, 2.99 EUR Weekly, 9.99 EUR Monthly', function() {
+chk('Correct pricing rule: 100% Free publishing (0 EUR, no expiration)', function() {
   var txt = fs.readFileSync(path.join(ROOT, 'lib/ai/orchestrator.ts'), 'utf8');
-  if (!txt.includes('2.99') || !txt.includes('9.99')) {
-    throw new Error('Official prices 2.99 and 9.99 not found');
+  if (!txt.includes('100% FALAS') || !txt.includes('Pa afat skadimi')) {
+    throw new Error('100% free & no-expiration rule not found in orchestrator.ts');
   }
   return true;
 });

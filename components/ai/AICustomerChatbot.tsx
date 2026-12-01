@@ -102,18 +102,18 @@ function renderRichChatText(text: string): React.ReactNode {
 
 const QUICK_QUESTIONS_SQ = [
   '🔍 Gjej banesë në Prishtinë nën 80,000 €',
-  'Cilat janë 3 planet e publikimit?',
+  'A është publikimi falas dhe pa afat skadimi?',
   'Si të publikoj një pronë me Google Maps?',
   'Si funksionon kalkulatori i kredisë?',
-  'Si ta fshij ose rinovoj pronën time?',
+  'Si ta menaxhoj ose fshij pronën time?',
 ];
 
 const QUICK_QUESTIONS_EN = [
   '🔍 Find apartment in Prishtina under €80,000',
-  'What are the 3 listing plans?',
+  'Is publishing free with no expiration?',
   'How do I publish a property with Google Maps?',
   'How do I register as an Agency?',
-  'How do I renew or delete a listing?',
+  'How do I manage or delete my listing?',
 ];
 
 function AICustomerChatbotInner() {
@@ -132,8 +132,8 @@ function AICustomerChatbotInner() {
         'Përshëndetje! Jam **PronaX AI 24/7**. ' +
         'Analizoj çdo pyetje rreth faqes dhe ju ndihmoj në çast:\n' +
         '• Kërkim pronash reale në 38 komunat e Kosovës\n' +
-        '• Planet (Falas 0 €, Javor 2.99 €, Mujor 9.99 €), publikimi & Google Maps\n' +
-        '• Llogaria, agjencitë, rinovimi/fshirja, kalkulatori & krahasimi\n\n' +
+        '• Publikim 100% falas (0 €), pa afat skadimi & Google Maps\n' +
+        '• Llogaria, agjencitë, menaxhimi/fshirja, kalkulatori & krahasimi\n\n' +
         'Çfarë dëshironi të dini?',
       timestamp: 'Tani',
     },
@@ -416,7 +416,7 @@ function AICustomerChatbotInner() {
                     <ShieldCheck className="w-3 h-3 text-emerald-500" />
                     PronaX AI i Mbrojtur
                   </span>
-                  <span>Planet: Falas (0€) | Javor (2.99€) | Mujor (9.99€)</span>
+                  <span>Publikimi: 100% Falas • Pa Afat Skadimi</span>
                 </div>
               </div>
             </>

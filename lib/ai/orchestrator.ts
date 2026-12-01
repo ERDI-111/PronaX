@@ -308,27 +308,24 @@ export class AIOrchestrator {
       case 'customer_support':
         if (q.includes('plan') || q.includes('cmim') || q.includes('çmim') || q.includes('kushton') || q.includes('price')) {
           return language === 'sq'
-            ? 'Në PronaX kemi 3 plane të thjeshta dhe transparente:\n\n' +
-                '1. **Plani Falas (0 €)** — Publikim për 3 ditë pa asnjë pagesë.\n' +
-                '2. **Plani Javor (2.99 €)** — Shfaqje prioritare për 7 ditë të plota.\n' +
-                '3. **Plani Mujor (9.99 €)** — Ekspozim maksimal për 30 ditë kalendarike.\n\n' +
-                'Të gjitha pagesat janë njëherëshe pa debitim automatik dhe rinovimi bëhet vetëm manualisht nga paneli juaj.'
-            : 'PronaX offers 3 transparent listing plans:\n\n' +
-                '1. **Free Plan (0 €)** — 3 days publication with zero cost.\n' +
-                '2. **Weekly Plan (2.99 €)** — Priority exposure for 7 days.\n' +
-                '3. **Monthly Plan (9.99 €)** — Maximum visibility for 30 days.\n\n' +
-                'All plans are one-time payments with no automatic recurring charges.';
+            ? 'Publikimi i pronave në PronaX është **100% FALAS (0 €)** për të gjithë:\n\n' +
+                '• **Pa pagesë dhe pa kartelë bankare** — për shitës privatë dhe agjenci.\n' +
+                '• **Pa afat skadimi** — shpalljet qëndrojnë aktive derisa t\'i fshini ju.\n' +
+                '• **Pa abonime dhe pa komisione.**'
+            : 'Publishing properties on PronaX is **100% FREE (0 €)** for everyone:\n\n' +
+                '• **No payment or credit card required** — for private sellers and agencies.\n' +
+                '• **No expiration date** — listings stay active until you delete them.';
         }
         if (q.includes('publiko') || q.includes('shto') || q.includes('publish')) {
           return language === 'sq'
-            ? 'Për të publikuar një pronë:\n\n' +
-                '1. Kliko butonin **"Publiko Pronë"** në menunë kryesore.\n' +
-                '2. Plotëso 5 hapat e thjeshtë (Kategoria, Detajet, Lokacioni në Kosovë, Çmimi, dhe Fotot).\n' +
-                '3. Nëse zgjedh Planin Falas (0 €), prona juaj aktivizohet menjëherë pa kërkuar pagesë!'
-            : 'To publish a property, click "Publiko Pronë", complete the 5 simple steps, and choose your preferred plan (Free 0€ activates instantly).';
+            ? 'Për të publikuar një pronë falas:\n\n' +
+                '1. Kliko butonin **"Publiko Pronën"** në menunë kryesore.\n' +
+                '2. Plotëso hapat e thjeshtë (Kategoria, Detajet, Lokacioni në Kosovë me Google Maps, Çmimi dhe Fotot).\n' +
+                '3. Kliko **"Publiko Pronën Falas Tani"** — aktivizohet menjëherë pa pagesë dhe pa afat skadimi!'
+            : 'To publish a property, click "Publiko Pronën", complete the steps, and publish 100% free with no expiration date.';
         }
         return language === 'sq'
-          ? 'Përshëndetje! Jam Asistenti Zyrtar i PronaX. Mund t\'ju ndihmoj me informacion mbi shpalljet e pronave, planet tona (0 €, 2.99 €, 9.99 €), kërkimin në hartë dhe llogarinë tuaj në Kosovë. Si mund t\'ju ndihmoj sot?'
+          ? 'Përshëndetje! Jam Asistenti Zyrtar i PronaX. Mund t\'ju ndihmoj me kërkimin e pronave, publikimin 100% falas pa afat skadimi, hartën Google Maps dhe llogarinë tuaj. Si mund t\'ju ndihmoj sot?'
           : 'Hello! I am the PronaX Support Assistant. How can I assist you with real estate in Kosovo today?';
 
       case 'smart_search': {
