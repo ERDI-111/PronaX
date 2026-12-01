@@ -3,6 +3,7 @@ import { AuthVerificationAgent } from '@/lib/ai/agents/auth-verification';
 import { UserStore } from '@/lib/auth/user-store';
 import { OTP_CHALLENGE_COOKIE } from '@/lib/auth/verification';
 import { ProfileStore } from '@/lib/profiles/store';
+import { EmailTransporter } from '@/lib/email/transporter';
 import {
   findSupabaseAuthUserByEmail,
   getOtpChallengeCookieOptions,
@@ -27,9 +28,10 @@ export async function POST(req: NextRequest) {
     const localUser = UserStore.findByEmail(normalizedEmail);
     const supabaseUser = localUser ? null : await findSupabaseAuthUserByEmail(normalizedEmail);
     const profileUser = (!localUser && !supabaseUser) ? await ProfileStore.getByEmail(normalizedEmail) : null;
+    const configuredAdminEmail = (EmailTransporter.getConfig().adminEmail || EmailTransporter.ADMIN_EMAIL).toLowerCase().trim();
     const isAdminOrBootstrap =
       UserStore.isBootstrapAdminEmail(normalizedEmail) ||
-      (process.env.ADMIN_NOTIFICATION_EMAIL || '').toLowerCase().trim() === normalizedEmail;
+      configuredAdminEmail === normalizedEmail;
 
     if (!localUser && !supabaseUser && !profileUser && !isAdminOrBootstrap) {
       return NextResponse.json({
