@@ -944,11 +944,28 @@ export class EmailTransporter {
     }
   }
 
+  private static htmlToPlainText(html: string): string {
+    return html
+      .replace(/<style[\s\S]*?<\/style>/gi, '')
+      .replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace(/<\/(p|div|h[1-6]|li|tr|br)>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
+  }
+
   private static async postResendEmail(
     apiKey: string,
     from: string,
     payload: EmailPayload
   ): Promise<{ ok: boolean; status: number; messageId?: string; rawMsg?: string }> {
+    const plainText = this.htmlToPlainText(payload.html || payload.subject);
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -961,6 +978,7 @@ export class EmailTransporter {
         ...(payload.replyTo ? { reply_to: payload.replyTo } : {}),
         subject: payload.subject,
         html: payload.html,
+        text: plainText,
       }),
       signal: AbortSignal.timeout(10000),
     });
