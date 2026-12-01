@@ -336,11 +336,12 @@ export class PaymentStore {
     try {
       const sb = await getSupabaseAdmin();
       if (sb) {
+        const nowIso = new Date().toISOString();
         const { data, error } = await sb
           .from('properties')
           .select('*')
           .eq('status', 'published')
-          .gt('expires_at', new Date().toISOString())
+          .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
           .order('published_at', { ascending: false });
         if (!error && data) return (data as Record<string, any>[]).map(rowToProp);
       }
@@ -378,7 +379,8 @@ export class PaymentStore {
         let query = sb.from('properties').select('*', { count: 'exact' });
 
         if (!params.includePending) {
-          query = query.eq('status', 'published').gt('expires_at', new Date().toISOString());
+          const nowIso = new Date().toISOString();
+          query = query.eq('status', 'published').or(`expires_at.is.null,expires_at.gt.${nowIso}`);
         }
         if (params.komuna && params.komuna !== 'te-gjitha') {
           query = query.eq('municipality_id', params.komuna);

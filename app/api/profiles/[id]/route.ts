@@ -17,21 +17,46 @@ export async function GET(
     // 1. Try ProfileStore (Supabase + local JSON)
     let profile = await ProfileStore.getByIdOrEmail(rawId);
 
-    // 2. Load all published properties belonging to this user/agency
-    const allPublished = await PaymentStore.getPublicProperties();
-    const targetEmail = (profile?.email || (rawId.includes('@') ? rawId : '')).toLowerCase().trim();
-    const targetUserId = profile?.user_id || profile?.id || rawId;
-
-    const userProperties = allPublished.filter((p) => {
-      const pEmail = (p.owner_email || '').toLowerCase().trim();
-      const pOwnerId = (p.owner_id || '').trim();
-      if (targetEmail && (pEmail === targetEmail || pOwnerId.toLowerCase() === targetEmail)) return true;
-      if (targetUserId && (pOwnerId === targetUserId || pOwnerId === rawId)) return true;
-      return false;
+    // 2. Load all active/published properties (including those with expires_at = null)
+    const allProperties = await PaymentStore.getAllProperties();
+    const now = new Date();
+    const allPublished = allProperties.filter((p) => {
+      if (p.status !== 'published') return false;
+      if (p.expires_at && new Date(p.expires_at) <= now) return false;
+      return true;
     });
+
+    // Collect all possible owner identifiers (id, user_id, email)
+    const matchKeys = new Set<string>();
+    matchKeys.add(rawId.toLowerCase());
+    if (profile?.id) matchKeys.add(profile.id.toLowerCase());
+    if (profile?.user_id) matchKeys.add(profile.user_id.toLowerCase());
+    if (profile?.email) matchKeys.add(profile.email.toLowerCase().trim());
+
+    // First pass: find any property matching rawId or profile keys, and harvest its sibling owner_id/owner_email
+    for (const p of allPublished) {
+      const pEmail = (p.owner_email || '').toLowerCase().trim();
+      const pOwnerId = (p.owner_id || '').toLowerCase().trim();
+      if ((pEmail && matchKeys.has(pEmail)) || (pOwnerId && matchKeys.has(pOwnerId))) {
+        if (pEmail) matchKeys.add(pEmail);
+        if (pOwnerId) matchKeys.add(pOwnerId);
+      }
+    }
+
+    // Second pass: collect ALL published properties matching any of those owner identifiers
+    const userProperties = allPublished
+      .filter((p) => {
+        const pEmail = (p.owner_email || '').toLowerCase().trim();
+        const pOwnerId = (p.owner_id || '').toLowerCase().trim();
+        return (pEmail && matchKeys.has(pEmail)) || (pOwnerId && matchKeys.has(pOwnerId));
+      })
+      .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
 
     // 3. If no saved profile yet, synthesize from property owner info or UserStore
     if (!profile) {
+      const targetEmail = rawId.includes('@')
+        ? rawId.toLowerCase().trim()
+        : (userProperties[0]?.owner_email || '').toLowerCase().trim();
       const localUser = targetEmail ? UserStore.findByEmail(targetEmail) : null;
       const sampleProp = userProperties[0];
 
@@ -65,7 +90,6 @@ export async function GET(
       };
     }
 
-    // Do not expose sensitive fields; return public profile + properties
     return NextResponse.json({
       success: true,
       profile,

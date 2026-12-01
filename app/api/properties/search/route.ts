@@ -47,11 +47,12 @@ export async function GET(req: NextRequest) {
       const { createClient } = await import('@supabase/supabase-js');
       const supabase = createClient(supabaseUrl, supabaseKey);
 
+      const nowIso = new Date().toISOString();
       let query = supabase
         .from('properties')
         .select('*', { count: 'exact' })
         .eq('status', 'published')
-        .gt('expires_at', new Date().toISOString());
+        .or(`expires_at.is.null,expires_at.gt.${nowIso}`);
 
       if (params.q) query = query.ilike('title', `%${params.q}%`);
       if (params.tipi) query = query.eq('listing_type', params.tipi);
