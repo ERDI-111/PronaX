@@ -35,6 +35,7 @@ function PropertyDetailContent() {
   const propertyId = params?.id as string;
 
   const [property, setProperty] = useState<any | null>(null);
+  const [ownerProfile, setOwnerProfile] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -75,6 +76,7 @@ function PropertyDetailContent() {
           const data = await res.json();
           if (data.property) {
             setProperty(data.property);
+            if (data.ownerProfile) setOwnerProfile(data.ownerProfile);
           } else {
             setNotFound(true);
           }
@@ -670,34 +672,90 @@ function PropertyDetailContent() {
                       ≈ {Math.round(property.price / property.area_m2).toLocaleString()} €/m²
                     </div>
                   )}
-                  <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700 flex items-center gap-2 text-xs text-slate-500">
-                    <Clock className="w-3.5 h-3.5 text-amber-500" />
-                    Skadon: {formatDate(property.expires_at)}
+                  <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700 flex items-center gap-2 text-xs text-emerald-600 font-semibold">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                    Aktive • Pa afat skadimi
                   </div>
                 </div>
 
                 {/* Seller Card */}
-                <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#0B192C] to-emerald-600 flex items-center justify-center text-white font-black text-lg flex-shrink-0">
-                      {property.owner_name?.[0] ?? 'P'}
-                    </div>
-                    <div>
-                      <div className="font-black text-slate-900 dark:text-white text-sm">{property.owner_name}</div>
+                {(() => {
+                  const profileIdentifier = ownerProfile?.id || property.owner_id || property.owner_email || '';
+                  const isSellerAgency = ownerProfile?.account_type === 'agency' || property.owner_type === 'agjenci';
+                  const sellerDisplayName = isSellerAgency
+                    ? (ownerProfile?.agency_name || ownerProfile?.full_name || property.owner_name)
+                    : (ownerProfile?.full_name || property.owner_name);
+                  const sellerAvatar = ownerProfile?.avatar_url;
+                  const profileHref = profileIdentifier ? `/profili/${encodeURIComponent(profileIdentifier)}` : null;
+
+                  return (
+                <div className={`rounded-2xl border p-5 shadow-sm ${
+                  isSellerAgency
+                    ? 'bg-gradient-to-b from-blue-50/60 to-white dark:from-slate-800 dark:to-slate-800 border-blue-200 dark:border-blue-800/60'
+                    : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+                }`}>
+                  <div className="flex items-center gap-3 mb-3">
+                    {profileHref ? (
+                      <Link
+                        href={profileHref}
+                        className="w-12 h-12 rounded-full bg-gradient-to-br from-[#0B192C] to-emerald-600 flex items-center justify-center text-white font-black text-lg flex-shrink-0 overflow-hidden ring-2 ring-emerald-500/30 hover:ring-emerald-500 transition-all"
+                      >
+                        {sellerAvatar ? (
+                          <img src={sellerAvatar} alt={sellerDisplayName} className="w-full h-full object-cover" />
+                        ) : (
+                          <span>{sellerDisplayName?.[0]?.toUpperCase() ?? 'P'}</span>
+                        )}
+                      </Link>
+                    ) : (
+                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#0B192C] to-emerald-600 flex items-center justify-center text-white font-black text-lg flex-shrink-0 overflow-hidden">
+                        {sellerAvatar ? (
+                          <img src={sellerAvatar} alt={sellerDisplayName} className="w-full h-full object-cover" />
+                        ) : (
+                          <span>{sellerDisplayName?.[0]?.toUpperCase() ?? 'P'}</span>
+                        )}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      {profileHref ? (
+                        <Link
+                          href={profileHref}
+                          className="font-black text-slate-900 dark:text-white text-sm hover:text-emerald-600 transition-colors block truncate"
+                        >
+                          {sellerDisplayName}
+                        </Link>
+                      ) : (
+                        <div className="font-black text-slate-900 dark:text-white text-sm truncate">{sellerDisplayName}</div>
+                      )}
                       <div className="flex items-center gap-1 mt-0.5">
                         <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                          property.owner_type === 'agjenci'
+                          isSellerAgency
                             ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400'
                             : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400'
                         }`}>
-                          {property.owner_type === 'agjenci' ? '🏢 Agjenci' : '👤 Privat'}
+                          {isSellerAgency ? '🏢 Agjenci' : '👤 Privat'}
                         </span>
-                        {property.owner_type === 'agjenci' && (
+                        {(isSellerAgency || ownerProfile?.is_verified) && (
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                         )}
                       </div>
                     </div>
                   </div>
+
+                  {ownerProfile?.bio && (
+                    <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 mb-3 leading-relaxed">
+                      {ownerProfile.bio}
+                    </p>
+                  )}
+
+                  {profileHref && (
+                    <Link
+                      href={profileHref}
+                      className="mb-3 flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-700/70 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-300 text-xs font-bold transition-colors"
+                    >
+                      <span>Shiko Profilin & Pronat</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  )}
 
                   <div className="space-y-2.5">
                     <a
@@ -794,6 +852,8 @@ function PropertyDetailContent() {
                     </div>
                   )}
                 </div>
+                  );
+                })()}
 
                 {/* Listing Info */}
                 <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 text-xs space-y-2">

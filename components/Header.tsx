@@ -239,6 +239,15 @@ function HeaderContent() {
                       </div>
 
                       <Link
+                        href="/dashboard/profili"
+                        onClick={() => setUserDropdownOpen(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-all font-medium"
+                      >
+                        <User className="w-4 h-4 text-emerald-400" />
+                        <span>Profili Im</span>
+                      </Link>
+
+                      <Link
                         href="/dashboard/pronat"
                         onClick={() => setUserDropdownOpen(false)}
                         className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-all font-medium"
@@ -364,6 +373,14 @@ function HeaderContent() {
               })}
 
               <div className="border-t border-slate-800 pt-3 mt-3 space-y-1">
+                <Link
+                  href="/dashboard/profili"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-all font-medium"
+                >
+                  <User className="w-5 h-5 text-emerald-400" />
+                  <span>Profili Im</span>
+                </Link>
                 <Link
                   href="/dashboard/pronat"
                   onClick={() => setMobileOpen(false)}

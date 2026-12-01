@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PaymentStore } from '@/lib/payments/store';
 import { requireUser } from '@/lib/auth/guards';
+import { ProfileStore } from '@/lib/profiles/store';
 
 export async function GET(
   req: NextRequest,
@@ -24,7 +25,9 @@ export async function GET(
 
       if (!error && data) {
         supabase.rpc('increment_property_views', { prop_id: id }).then(() => {});
-        return NextResponse.json({ property: data, source: 'supabase' });
+        const ownerKey = data.owner_email || data.owner_id || '';
+        const ownerProfile = ownerKey ? await ProfileStore.getByIdOrEmail(ownerKey) : null;
+        return NextResponse.json({ property: data, ownerProfile, source: 'supabase' });
       }
     } catch {}
   }
@@ -34,6 +37,8 @@ export async function GET(
   if (prop) {
     const updatedViews = (prop.views || 0) + 1;
     PaymentStore.updateProperty(id, { views: updatedViews }).catch(() => {});
+    const ownerKey = prop.owner_email || prop.owner_id || '';
+    const ownerProfile = ownerKey ? await ProfileStore.getByIdOrEmail(ownerKey) : null;
     return NextResponse.json({
       property: {
         ...prop,
@@ -41,6 +46,7 @@ export async function GET(
         settlement_name: prop.settlement_id || '',
         views: updatedViews,
       },
+      ownerProfile,
       source: 'store',
     });
   }
