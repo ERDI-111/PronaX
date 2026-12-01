@@ -93,7 +93,7 @@ export default function Footer() {
 
         {/* Bottom copyright */}
         <div className="border-t border-slate-800/80 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-          <p>© 2026 PronaX Kosovo (pronax-ks.com). Të gjitha të drejtat të rezervuara.</p>
+          <p>© 2026 PronaX Kosovo (www.pronax.online). Të gjitha të drejtat të rezervuara.</p>
           <div className="flex items-center gap-4">
             <span className="text-emerald-400 font-semibold">100% Falas • Pa Afat Skadimi</span>
             <span>•</span>

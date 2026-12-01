@@ -1,7 +1,7 @@
 import React from 'react';
 import { PRONAX_TIKTOK_URL } from '@/components/TikTokLink';
 
-const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://pronax-ks.com';
+const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://www.pronax.online';
 
 export function OrganizationJsonLd() {
   const organization = {
@@ -11,7 +11,7 @@ export function OrganizationJsonLd() {
     alternateName: 'PronaX Kosovë',
     url: BASE_URL,
     sameAs: [PRONAX_TIKTOK_URL],
-    logo: `${BASE_URL}/icon-192.svg`,
+    logo: `${BASE_URL}/icon-512.png`,
     description:
       'Prona që kërkon. Shtëpia që meriton. Tregu kryesor i pasurive të paluajtshme në Republikën e Kosovës.',
     email: 'pronaxestate@outlook.com',

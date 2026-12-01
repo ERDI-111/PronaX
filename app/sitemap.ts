@@ -2,7 +2,7 @@ import { MetadataRoute } from 'next';
 import { PaymentStore } from '@/lib/payments/store';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://pronax-ks.com';
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.pronax.online';
   const now = new Date();
 
   // Core static & legal pages
@@ -20,8 +20,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/kushtet-e-perdorimit',
     '/politika-e-privatesise',
     '/politika-e-cookies',
-    '/politika-e-pagesave',
-    '/politika-e-rimbursimit',
     '/rregullat-e-publikimit',
   ].map((route) => ({
     url: `${baseUrl}${route}`,

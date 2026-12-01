@@ -15,14 +15,14 @@ export const metadata: Metadata = {
     template: "%s | PronaX Kosovë",
   },
   description:
-    "Tregu kryesor i pasurive të paluajtshme në Republikën e Kosovës. Gjej banesa, shtëpi, troje dhe lokale afariste në të gjitha 38 komunat e Kosovës. Publiko me planet tona transparente: Falas (3 ditë), Javor (2.99 €) ose Mujor (9.99 €).",
+    "Tregu kryesor i pasurive të paluajtshme në Republikën e Kosovës. Gjej ose publiko falas banesa, shtëpi, troje dhe lokale afariste në të gjitha 38 komunat e Kosovës.",
   keywords: [
     "PronaX", "prona ne kosove", "patundshmeri prishtine",
     "banesa ne shitje kosove", "shtepi ne shitje prizren",
     "qira prishtine", "real estate kosovo", "imobiliare kosove",
     "tregu i pronave kosove", "agjenci patundshmerie",
   ],
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://pronax-ks.com"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://www.pronax.online"),
   openGraph: {
     title: "PronaX | Prona që kërkon. Shtëpia që meriton.",
     description: "Tregu modern dhe i sigurt i patundshmërive në të gjithë Kosovën.",
@@ -54,6 +54,7 @@ export const metadata: Metadata = {
   },
   verification: {
     google: process.env.GOOGLE_SITE_VERIFICATION || "",
+    ...(process.env.BING_SITE_VERIFICATION ? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } } : {}),
   },
 };
 
