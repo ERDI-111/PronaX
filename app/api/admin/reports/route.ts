@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
       id: `rep-${Date.now().toString().slice(-4)}`,
       propertyId: body.propertyId,
       propertyTitle: body.propertyTitle || 'Shpallje në PronaX',
-      reporterEmail: body.reporterEmail || 'anonim@pronax-ks.com',
+      reporterEmail: body.reporterEmail || 'anonim@pronax.online',
       reason: body.reason,
       details: body.details || '',
       status: 'pending',

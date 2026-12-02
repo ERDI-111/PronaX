@@ -15,7 +15,6 @@ import {
   ExternalLink,
   ChevronRight,
   Maximize2,
-  Sparkles,
   BedDouble,
   CheckCircle2,
   PhoneCall

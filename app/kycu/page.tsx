@@ -417,7 +417,7 @@ function LoginForm() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="shembull@pronax-ks.com"
+                    placeholder="shembull@pronax.online"
                     className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-600 transition-colors dark:text-white dark:placeholder-slate-400"
                   />
                 </div>

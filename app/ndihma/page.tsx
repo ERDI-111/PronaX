@@ -101,8 +101,8 @@ export default function HelpCenterPage() {
           <h1 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
             Si mund t&apos;ju ndihmojmë sot?
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
-            Gjeni përgjigje të shpejta rreth publikimit, 3 planeve të PronaX dhe sigurisë.
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-2">
+            Gjeni përgjigje të shpejta rreth publikimit falas, agjencive dhe sigurisë në PronaX.
           </p>
 
           {/* Search Box */}
@@ -112,7 +112,7 @@ export default function HelpCenterPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Kërkoni pyetje, p.sh. planet, skadimi, agjencitë..."
+              placeholder="Kërkoni pyetje, p.sh. publikimi, agjencitë, komunat..."
               className="w-full pl-12 pr-4 py-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-xs"
             />
           </div>
@@ -178,7 +178,7 @@ export default function HelpCenterPage() {
               Nuk gjetët përgjigjen që kërkoni?
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 max-w-lg">
-              Ekipi i mbështetjes së PronaX është në dispozicion për t&apos;ju ndihmuar me çdo paqartësi teknike ose pagese.
+              Ekipi i mbështetjes së PronaX është në dispozicion për t&apos;ju ndihmuar me çdo pyetje rreth platformës.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 shrink-0">

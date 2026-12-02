@@ -8,7 +8,7 @@ import Footer from '@/components/Footer';
 import { useFavorites } from '@/lib/favorites/useFavorites';
 import {
   MapPin, Phone, Mail, Globe, Building2, User, ShieldCheck,
-  Heart, ArrowLeft, Calendar, CheckCircle2, Sparkles, Share2, Check,
+  Heart, ArrowLeft, Calendar, CheckCircle2, Share2, Check,
   Home, Key, Layers
 } from 'lucide-react';
 
@@ -368,7 +368,7 @@ function PublicProfileContent() {
                 {properties.length > 0 && (
                   <div className="inline-flex bg-white border border-slate-200 rounded-xl p-1 gap-1 self-start sm:self-auto">
                     {[
-                      { id: 'all', label: `Të Gjitha (${properties.length})`, icon: Sparkles },
+                      { id: 'all', label: `Të Gjitha (${properties.length})`, icon: Layers },
                       { id: 'shitje', label: `Shitje (${saleCount})`, icon: Home },
                       { id: 'qira', label: `Qira (${rentCount})`, icon: Key },
                     ].map((tab) => {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
@@ -39,10 +39,24 @@ export interface Agency {
 export const KOSOVO_AGENCIES: Agency[] = [];
 
 export default function AgenciesPage() {
+  const [agencies, setAgencies] = useState<Agency[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMunicipality, setSelectedMunicipality] = useState('');
 
-  const filteredAgencies = KOSOVO_AGENCIES.filter(agency => {
+  useEffect(() => {
+    fetch('/api/agencies', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.agencies && Array.isArray(data.agencies)) {
+          setAgencies(data.agencies);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const filteredAgencies = agencies.filter(agency => {
     const matchesSearch = agency.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           agency.description.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesMunicipality = !selectedMunicipality || agency.municipality === selectedMunicipality;
@@ -98,6 +112,13 @@ export default function AgenciesPage() {
         </div>
 
         {/* Agencies Grid */}
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-56 bg-white rounded-2xl border border-slate-200 animate-pulse" />
+            ))}
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredAgencies.map((agency) => (
             <div
@@ -167,13 +188,16 @@ export default function AgenciesPage() {
             </div>
           ))}
         </div>
+        )}
 
-        {filteredAgencies.length === 0 && (
+        {!loading && filteredAgencies.length === 0 && (
           <div className="text-center py-16 bg-white rounded-2xl border border-slate-200">
             <Building2 className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <h3 className="text-base font-bold text-slate-800 mb-1">Nuk u gjet asnjë agjenci</h3>
+            <h3 className="text-base font-bold text-slate-800 mb-1">Nuk ka agjenci të regjistruara ende</h3>
             <p className="text-xs text-slate-500">
-              Provoni të ndryshoni kriteret e kërkimit ose komunën e përzgjedhur.
+              {searchQuery || selectedMunicipality
+                ? 'Provoni të ndryshoni kriteret e kërkimit ose komunën e përzgjedhur.'
+                : 'Agjencitë e regjistruara dhe të verifikuara në PronaX do të shfaqen automatikisht këtu.'}
             </p>
           </div>
         )}

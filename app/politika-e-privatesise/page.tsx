@@ -29,7 +29,7 @@ export default function PrivacyPolicyPage() {
             <ul className="list-disc pl-5 space-y-1 text-xs">
               <li><strong>Të dhënat e regjistrimit:</strong> Emri, mbiemri, email adresa dhe numri i telefonit.</li>
               <li><strong>Të dhënat e pronës:</strong> Vendndodhja (komuna, vendbanimi, rruga), çmimi, specifikat teknike dhe fotografitë.</li>
-              <li><strong>Të dhënat e pagesës:</strong> Referenca e transaksionit bankar dhe statusi. <em>Ne kurrë nuk ruajmë numra kartelash, CVV ose kode PIN.</em></li>
+              <li><strong>Të dhënat teknike të sigurisë:</strong> Regjistrat e hyrjes dhe verifikimit të llogarisë për mbrojtje nga qasjet e paautorizuara.</li>
             </ul>
           </section>
 

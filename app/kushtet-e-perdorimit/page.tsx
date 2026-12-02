@@ -5,7 +5,7 @@ import Footer from '@/components/Footer';
 
 export const metadata: Metadata = {
   title: 'Kushtet e Përdorimit | PronaX Kosovë',
-  description: 'Rregullat dhe kushtet e përdorimit të platformës së pasurive të paluajtshme PronaX (pronax-ks.com).',
+  description: 'Rregullat dhe kushtet e përdorimit të platformës së pasurive të paluajtshme PronaX (www.pronax.online).',
 };
 
 export default function TermsPage() {
@@ -24,7 +24,7 @@ export default function TermsPage() {
           <section className="space-y-2">
             <h2 className="text-base font-bold text-slate-900">1. Pranimi i Kushteve</h2>
             <p>
-              Duke hyrë dhe përdorur portalin <strong>PronaX</strong> (pronax-ks.com), ju pranoni të jeni të lidhur ligjërisht me këto Kushte të Përdorimit. Nëse nuk pajtoheni me ndonjë nga këto kushte, ju lutem mos vazhdoni me përdorimin e shërbimeve tona.
+              Duke hyrë dhe përdorur portalin <strong>PronaX</strong> (www.pronax.online), ju pranoni të jeni të lidhur ligjërisht me këto Kushte të Përdorimit. Nëse nuk pajtoheni me ndonjë nga këto kushte, ju lutem mos vazhdoni me përdorimin e shërbimeve tona.
             </p>
           </section>
 

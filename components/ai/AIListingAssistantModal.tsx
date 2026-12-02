@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Sparkles, Check, X, AlertCircle, ArrowRight, Shield } from 'lucide-react';
+import { PenLine, Check, X, AlertCircle, Shield } from 'lucide-react';
 import { ListingAssistance } from '@/lib/ai/types';
 
 interface AIListingAssistantModalProps {
@@ -93,15 +93,15 @@ export function AIListingAssistantModal({ formData, onApply }: AIListingAssistan
 
   return (
     <div>
-      {/* Butoni nxitës në formular */}
+      {/* Butoni në formular */}
       <button
         type="button"
         onClick={handleGenerate}
         disabled={isLoading}
         className="inline-flex items-center gap-2 px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 font-semibold text-xs sm:text-sm rounded-xl border border-emerald-300 dark:border-emerald-700/60 transition-all active:scale-95 shadow-sm"
       >
-        <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-        <span>Përmirëso / Gjenero me PronaX AI</span>
+        <PenLine className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+        <span>Përgatit Titullin & Përshkrimin</span>
       </button>
 
       {/* Modal Dialog */}
@@ -112,14 +112,14 @@ export function AIListingAssistantModal({ formData, onApply }: AIListingAssistan
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/80 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-                  <Sparkles className="w-4 h-4" />
+                  <PenLine className="w-4 h-4" />
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    Asistenti i Shpalljeve PronaX AI
+                    Ndihmës për Përshkrimin e Shpalljes
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Sugjerim profesional — kërkon aprovimin tuaj
+                    Tekst i strukturuar nga detajet tuaja — mund ta ndryshoni lirisht
                   </p>
                 </div>
               </div>
@@ -136,36 +136,25 @@ export function AIListingAssistantModal({ formData, onApply }: AIListingAssistan
             <div className="flex-1 overflow-y-auto py-4 space-y-4">
               {isLoading && (
                 <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-500">
-                  <Sparkles className="w-8 h-8 text-emerald-500 animate-spin" />
-                  <p className="text-sm font-medium">PronaX AI po analizon të dhënat e pronës suaj...</p>
+                  <div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+                  <p className="text-sm font-medium">Duke përgatitur tekstin sipas të dhënave të pronës...</p>
                 </div>
               )}
 
               {!isLoading && result && (
                 <>
-                  {/* Quality Score & Missing fields */}
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 text-xs">
-                    <div>
-                      <span className="font-semibold text-slate-700 dark:text-slate-200">
-                        Cilësia e Shpalljes:
-                      </span>{' '}
-                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                        {result.qualityScore} / 100
-                      </span>
+                  {/* Missing fields notice only if applicable */}
+                  {result.missingFields.length > 0 && (
+                    <div className="flex items-center gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-300 font-medium">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>Këshillë: Përshkrimi bëhet më i plotë nëse shtoni: {result.missingFields.join(', ')}</span>
                     </div>
-
-                    {result.missingFields.length > 0 && (
-                      <div className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
-                        <AlertCircle className="w-3.5 h-3.5" />
-                        <span>Mungon: {result.missingFields.join(', ')}</span>
-                      </div>
-                    )}
-                  </div>
+                  )}
 
                   {/* Titulli i Sugjeruar */}
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                      Titulli i Sugjeruar (Mund ta modifikoni):
+                      Titulli i Shpalljes (Mund ta modifikoni):
                     </label>
                     <input
                       type="text"
@@ -178,7 +167,7 @@ export function AIListingAssistantModal({ formData, onApply }: AIListingAssistan
                   {/* Përshkrimi i Sugjeruar */}
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                      Përshkrimi Profesional:
+                      Përshkrimi i Pronës:
                     </label>
                     <textarea
                       rows={6}
@@ -188,31 +177,12 @@ export function AIListingAssistantModal({ formData, onApply }: AIListingAssistan
                     />
                   </div>
 
-                  {/* Fjalët Kyçe */}
-                  {result.keywords && result.keywords.length > 0 && (
-                    <div>
-                      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 block mb-1">
-                        Fjalë Kyçe (SEO):
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {result.keywords.map((kw, idx) => (
-                          <span
-                            key={idx}
-                            className="text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded-md"
-                          >
-                            #{kw}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Siguria & Aprovimi */}
+                  {/* Aprovimi */}
                   <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 flex items-center gap-2 text-xs text-emerald-800 dark:text-emerald-300">
                     <Shield className="w-4 h-4 shrink-0 text-emerald-600" />
                     <span>
-                      Përmbajtja do të vendoset në formular vetëm pasi të klikoni butonin{' '}
-                      <strong>"Apliko në Shpallje"</strong>.
+                      Teksti vendoset në formular vetëm pasi të klikoni{' '}
+                      <strong>"Vendos në Formular"</strong>.
                     </span>
                   </div>
                 </>
@@ -236,7 +206,7 @@ export function AIListingAssistantModal({ formData, onApply }: AIListingAssistan
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl shadow transition-all active:scale-95"
               >
                 <Check className="w-4 h-4" />
-                <span>Apliko në Shpallje</span>
+                <span>Vendos në Formular</span>
               </button>
             </div>
           </div>

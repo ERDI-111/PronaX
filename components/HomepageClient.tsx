@@ -70,14 +70,14 @@ const POPULAR_LOCATIONS = [
 const HOW_IT_WORKS = [
   { step: '01', title: 'Krijo llogarinë', desc: 'Regjistrohu si shitës privat ose agjenci. Procesi zgjat 2 minuta.', icon: Users, color: 'emerald' },
   { step: '02', title: 'Hapi shpalljen', desc: 'Plotëso formularin me foto, çmim, lokacion dhe detaje të pronës.', icon: Building2, color: 'blue' },
-  { step: '03', title: 'Publiko Falas', desc: 'Publikimi është 100% falas për të gjithë — pa kartelë bankare dhe pa abonime.', icon: Sparkles, color: 'violet' },
+  { step: '03', title: 'Publiko Falas', desc: 'Publikimi është 100% falas për të gjithë — pa kartelë bankare dhe pa abonime.', icon: ShieldCheck, color: 'violet' },
   { step: '04', title: 'Gjej blerësin', desc: 'Prona shfaqet në kërkim, hartë dhe te blerësit e interesuar pa afat skadimi.', icon: CheckCircle2, color: 'emerald' },
 ];
 
 const STATS = [
   { label: 'Komuna të Mbuluara', value: '38', icon: MapPin },
   { label: 'Verifikim i Llogarive', value: '2FA', icon: ShieldCheck },
-  { label: 'Publikimi i Pronave', value: 'Falas', icon: Sparkles },
+  { label: 'Publikimi i Pronave', value: 'Falas', icon: CheckCircle2 },
   { label: 'Komision për Blerësin', value: '0%', icon: TrendingUp },
 ];
 
@@ -161,7 +161,7 @@ export default function HomepageClient() {
 
           <div className="text-center space-y-5 max-w-4xl mx-auto">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+              <MapPin className="w-3.5 h-3.5 text-emerald-400" />
               <span>Tregu Kryesor i Pasurive të Paluajtshme në Kosovë</span>
             </div>
 
@@ -188,13 +188,23 @@ export default function HomepageClient() {
                   <button
                     key={t}
                     onClick={() => setSearchType(t)}
-                    className={`px-5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                    className={`px-5 py-1.5 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1.5 ${
                       searchType === t
                         ? 'bg-[#0B192C] text-white'
                         : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700'
                     }`}
                   >
-                    {t === 'shitje' ? '🏠 Në Shitje' : '🔑 Me Qira'}
+                    {t === 'shitje' ? (
+                      <>
+                        <Home className="w-3.5 h-3.5" />
+                        <span>Në Shitje</span>
+                      </>
+                    ) : (
+                      <>
+                        <Key className="w-3.5 h-3.5" />
+                        <span>Me Qira</span>
+                      </>
+                    )}
                   </button>
                 ))}
               </div>
@@ -345,14 +355,9 @@ export default function HomepageClient() {
                 <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
                   <img
                     src={property.image}
-                    alt={property.image?.includes('/images/cities/') ? `Foto ilustruese: ${property.title}` : property.title}
+                    alt={property.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
-                  {property.image?.includes('/images/cities/') && (
-                    <span className="absolute bottom-2 right-2 text-[10px] font-medium px-2 py-0.5 rounded bg-slate-900/75 text-white/90">
-                      Foto ilustruese
-                    </span>
-                  )}
                   <div className="absolute top-2.5 left-2.5 flex flex-col gap-1.5">
                     <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full text-white ${
                       property.type === 'shitje' ? 'bg-[#0B192C]/90' : 'bg-violet-700/90'
@@ -437,7 +442,7 @@ export default function HomepageClient() {
               >
                 <img
                   src={loc.image}
-                  alt={`Foto ilustruese e qytetit ${loc.name}, Kosovë`}
+                  alt={`${loc.name}, Kosovë`}
                   className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                   onError={(e) => {
                     const target = e.currentTarget as HTMLImageElement;
@@ -516,7 +521,7 @@ export default function HomepageClient() {
               </h2>
               <div className="space-y-4">
                 {[
-                  { title: '100% Falas dhe Pa Afat Skadimi', desc: 'Publiko prona pa pagesë, pa kartelë bankare dhe pa abonime. Shpalljet nuk skadojnë.', icon: Sparkles },
+                  { title: '100% Falas dhe Pa Afat Skadimi', desc: 'Publiko prona pa pagesë, pa kartelë bankare dhe pa abonime. Shpalljet nuk skadojnë.', icon: CheckCircle2 },
                   { title: 'Mbulon të 38 komunat', desc: 'Nga Prishtina deri te Zubin Potoku — çdo pronë në çdo cep të Kosovës.', icon: MapPin },
                   { title: 'Harta interaktive', desc: 'Kërko pronën drejtpërdrejt në hartë. Shiko çmimet dhe vendoset me saktësi.', icon: Layers },
                   { title: 'Agjenci të verifikuara', desc: 'Çdo agjenci ka licencë ARBK të verifikuar manualisht nga ekipi i PronaX.', icon: ShieldCheck },
@@ -553,16 +558,16 @@ export default function HomepageClient() {
 
                 <div className="space-y-2.5 text-xs">
                   {[
-                    '✓ Dukshmëri në kërkim, hartë dhe direktori',
-                    '✓ Deri në 30 foto + video URL',
-                    '✓ Butoni WhatsApp direkt me pronarin',
-                    '✓ Statistikat e shikimeve në kohë reale',
-                    '✓ Qëndron aktive përgjithmonë — pa datë skadimi',
-                    '✓ 100% falas për shitës privatë dhe agjenci',
+                    'Dukshmëri në kërkim, hartë dhe direktori',
+                    'Deri në 30 foto + video URL',
+                    'Butoni WhatsApp direkt me pronarin',
+                    'Statistikat e shikimeve në kohë reale',
+                    'Qëndron aktive përgjithmonë — pa datë skadimi',
+                    '100% falas për shitës privatë dhe agjenci',
                   ].map((f, i) => (
                     <div key={i} className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                      <span className="text-emerald-600 font-bold">{f.split(' ')[0]}</span>
-                      <span>{f.substring(2)}</span>
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>{f}</span>
                     </div>
                   ))}
                 </div>

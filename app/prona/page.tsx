@@ -3,6 +3,7 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useFavorites } from '@/lib/favorites/useFavorites';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
@@ -11,6 +12,19 @@ import {
   PROPERTY_CATEGORIES, 
   getMunicipality 
 } from '@/lib/locations/kosovo-data';
+import type { MapPropertyItem } from '@/components/map/KosovoInteractiveMap';
+
+const KosovoInteractiveMap = dynamic(
+  () => import('@/components/map/KosovoInteractiveMap'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-full flex items-center justify-center bg-slate-100 text-xs text-slate-500">
+        Duke ngarkuar hartën interaktive...
+      </div>
+    ),
+  }
+);
 import { 
   Search, 
   SlidersHorizontal, 
@@ -33,11 +47,22 @@ function SearchPageContent() {
   const router = useRouter();
 
   // Filters state
-  const [listingType, setListingType] = useState<string>(searchParams.get('tipi') || 'te-gjitha');
-  const [propertyType, setPropertyType] = useState<string>(searchParams.get('kategoria') || 'te-gjitha');
-  const [municipality, setMunicipality] = useState<string>(searchParams.get('komuna') || 'te-gjitha');
-  const [minPrice, setMinPrice] = useState<string>(searchParams.get('cmimiMin') || '');
-  const [maxPrice, setMaxPrice] = useState<string>(searchParams.get('cmimiMax') || '');
+  const [searchKeyword, setSearchKeyword] = useState<string>(searchParams.get('q') || '');
+  const [listingType, setListingType] = useState<string>(
+    searchParams.get('tipi') || searchParams.get('listing_type') || 'te-gjitha'
+  );
+  const [propertyType, setPropertyType] = useState<string>(
+    searchParams.get('kategoria') || searchParams.get('type') || 'te-gjitha'
+  );
+  const [municipality, setMunicipality] = useState<string>(
+    searchParams.get('komuna') || searchParams.get('municipality') || 'te-gjitha'
+  );
+  const [minPrice, setMinPrice] = useState<string>(
+    searchParams.get('cmimiMin') || searchParams.get('min_price') || ''
+  );
+  const [maxPrice, setMaxPrice] = useState<string>(
+    searchParams.get('cmimiMax') || searchParams.get('max_price') || ''
+  );
   const [sortBy, setSortBy] = useState<string>('newest');
   const [viewMode, setViewMode] = useState<'grid' | 'list' | 'map'>('grid');
 
@@ -45,13 +70,14 @@ function SearchPageContent() {
   const [properties, setProperties] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const { favoriteIds: favorites, toggleFavorite } = useFavorites();
-  const [selectedMapProperty, setSelectedMapProperty] = useState<any | null>(null);
+  const [selectedMapProperty, setSelectedMapProperty] = useState<MapPropertyItem | null>(null);
 
   useEffect(() => {
     async function loadProperties() {
       setLoading(true);
       try {
         const params = new URLSearchParams();
+        if (searchKeyword.trim()) params.set('q', searchKeyword.trim());
         if (listingType && listingType !== 'te-gjitha') params.set('tipi', listingType);
         if (propertyType && propertyType !== 'te-gjitha') params.set('kategoria', propertyType);
         if (municipality && municipality !== 'te-gjitha') params.set('komuna', municipality);
@@ -74,16 +100,52 @@ function SearchPageContent() {
       }
     }
     loadProperties();
-  }, [listingType, propertyType, municipality, minPrice, maxPrice, sortBy]);
+  }, [searchKeyword, listingType, propertyType, municipality, minPrice, maxPrice, sortBy]);
 
   // Filter logic
   const filtered = properties.filter((p) => {
     if (listingType !== 'te-gjitha' && p.listing_type !== listingType) return false;
-    if (propertyType !== 'te-gjitha' && p.property_type !== propertyType) return false;
-    if (municipality !== 'te-gjitha' && p.municipality_id !== municipality) return false;
+    if (propertyType !== 'te-gjitha') {
+      const pTypeNorm = String(p.property_type || '').toLowerCase();
+      const targetNorm = propertyType.toLowerCase();
+      if (pTypeNorm !== targetNorm && !pTypeNorm.includes(targetNorm)) return false;
+    }
+    if (municipality !== 'te-gjitha') {
+      const targetMuni = getMunicipality(municipality);
+      const propMuni = getMunicipality(p.municipality_name || p.municipality_id || '');
+      const sameName = targetMuni && propMuni && targetMuni.id === propMuni.id;
+      const directMatch =
+        String(p.municipality_id || '').toLowerCase() === municipality.toLowerCase() ||
+        String(p.municipality_name || '').toLowerCase() === municipality.toLowerCase();
+      if (!sameName && !directMatch) return false;
+    }
     if (minPrice && p.price < parseFloat(minPrice)) return false;
     if (maxPrice && p.price > parseFloat(maxPrice)) return false;
+    if (searchKeyword.trim()) {
+      const needle = searchKeyword.trim().toLowerCase();
+      const hay = `${p.title || ''} ${p.description || ''} ${p.municipality_name || p.municipality_id || ''} ${p.settlement_name || p.settlement_id || ''}`.toLowerCase();
+      if (!hay.includes(needle)) return false;
+    }
     return true;
+  });
+
+  const mapProperties: MapPropertyItem[] = filtered.map((p) => {
+    const muniMeta = getMunicipality(p.municipality_name || p.municipality_id || '');
+    return {
+      id: p.id,
+      title: p.title,
+      price: Number(p.price) || 0,
+      listing_type: p.listing_type === 'qira' ? 'qira' : 'shitje',
+      property_type: p.property_type || 'Pronë',
+      municipality_name: p.municipality_name || muniMeta?.name || p.municipality_id || '',
+      settlement_name: p.settlement_name || p.settlement_id || '',
+      lat: Number(p.lat) || muniMeta?.lat || 42.6629,
+      lng: Number(p.lng) || muniMeta?.lng || 21.1655,
+      area_m2: Number(p.area_m2) || 0,
+      bedrooms: p.bedrooms ?? null,
+      cover_image: p.cover_image || (p.images && p.images[0]) || '/images/cities/prishtine.jpg',
+      status: p.status || 'published',
+    };
   });
 
   return (
@@ -152,7 +214,21 @@ function SearchPageContent() {
         </div>
 
         {/* Filter Inputs Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Fjalë kyçe</label>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={searchKeyword}
+                onChange={(e) => setSearchKeyword(e.target.value)}
+                placeholder="Lagjja, titulli, qyteti..."
+                className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 bg-white"
+              />
+            </div>
+          </div>
+
           <div>
             <label className="font-bold text-slate-700 block mb-1">Komuna</label>
             <select
@@ -220,65 +296,56 @@ function SearchPageContent() {
             className="border-0 bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
           >
             <option value="newest">Më të rejat</option>
-            <option value="lowest">Çmimi më i ulët</option>
-            <option value="highest">Çmimi më i lartë</option>
+            <option value="price_asc">Çmimi më i ulët</option>
+            <option value="price_desc">Çmimi më i lartë</option>
           </select>
         </div>
       </div>
 
       {/* VIEW: MAP VIEW */}
       {viewMode === 'map' && (
-        <div className="bg-slate-900 rounded-3xl p-6 mb-8 text-white relative overflow-hidden h-[500px] flex flex-col justify-between">
-          <div className="absolute inset-0 opacity-40 bg-[radial-gradient(#34d399_1px,transparent_1px)] [background-size:16px_16px]" />
-          
-          <div className="relative z-10 flex items-center justify-between">
-            <div className="flex items-center gap-2 bg-slate-800/80 backdrop-blur px-3 py-1.5 rounded-xl border border-slate-700 text-xs">
-              <MapPin className="w-4 h-4 text-emerald-400" />
-              <span>Harta e Pronave në Republikën e Kosovës</span>
-            </div>
-            <span className="text-[11px] text-slate-400">Markera me çmim aktiv</span>
-          </div>
+        <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden mb-8 shadow-sm">
+          <div className="h-[520px] relative">
+            <KosovoInteractiveMap
+              properties={mapProperties}
+              selectedProperty={selectedMapProperty}
+              onSelectProperty={(prop) => setSelectedMapProperty(prop)}
+              targetMunicipalityCoords={
+                municipality !== 'te-gjitha'
+                  ? (() => {
+                      const m = getMunicipality(municipality);
+                      return m ? { lat: m.lat, lng: m.lng } : null;
+                    })()
+                  : null
+              }
+            />
 
-          {/* Simulated Interactive Map Markers */}
-          <div className="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-4 my-auto">
-            {filtered.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => setSelectedMapProperty(p)}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs px-3 py-2 rounded-xl shadow-lg border border-white/20 transition-transform active:scale-95 flex items-center justify-center gap-1.5"
-              >
-                <MapPin className="w-3.5 h-3.5" />
-                <span>{p.price.toLocaleString()} €</span>
-              </button>
-            ))}
-          </div>
-
-          {/* Property Map Card Popup Preview */}
-          {selectedMapProperty ? (
-            <div className="relative z-20 bg-white text-slate-900 rounded-2xl p-4 max-w-sm flex items-center gap-3 shadow-2xl border border-slate-100 animate-in fade-in slide-in-from-bottom-2">
-              <img 
-                src={selectedMapProperty.cover_image} 
-                alt={selectedMapProperty.title} 
-                className="w-16 h-16 rounded-xl object-cover flex-shrink-0"
-              />
-              <div className="flex-1 min-w-0 text-xs">
-                <span className="font-black text-slate-900 block truncate">{selectedMapProperty.title}</span>
-                <span className="text-slate-500 text-[11px] block">{selectedMapProperty.municipality_id} • {selectedMapProperty.area_m2} m²</span>
-                <span className="text-emerald-700 font-bold block mt-0.5">{selectedMapProperty.price.toLocaleString()} €</span>
+            {selectedMapProperty && (
+              <div className="absolute bottom-4 left-4 right-4 sm:right-auto sm:max-w-sm z-[500] bg-white text-slate-900 rounded-2xl p-3.5 flex items-center gap-3 shadow-2xl border border-slate-200">
+                <img
+                  src={selectedMapProperty.cover_image}
+                  alt={selectedMapProperty.title}
+                  className="w-16 h-16 rounded-xl object-cover flex-shrink-0"
+                />
+                <div className="flex-1 min-w-0 text-xs">
+                  <span className="font-black text-slate-900 block truncate">{selectedMapProperty.title}</span>
+                  <span className="text-slate-500 text-[11px] block">
+                    {selectedMapProperty.municipality_name} • {selectedMapProperty.area_m2} m²
+                  </span>
+                  <span className="text-emerald-700 font-bold block mt-0.5">
+                    {selectedMapProperty.price.toLocaleString()} €
+                  </span>
+                </div>
+                <Link
+                  href={`/prona/${selectedMapProperty.id}`}
+                  className="p-2 rounded-xl bg-[#0B192C] text-white hover:bg-[#1E3E62]"
+                  title="Hap pronën"
+                >
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
               </div>
-              <Link
-                href={`/prona/${selectedMapProperty.id}`}
-                className="p-2 rounded-xl bg-[#0B192C] text-white hover:bg-[#1E3E62]"
-                title="Hap pronën"
-              >
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-          ) : (
-            <div className="relative z-10 text-xs text-slate-400 text-center">
-              Klikoni mbi një çmim në hartë për të parë detajet e pronës.
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
 

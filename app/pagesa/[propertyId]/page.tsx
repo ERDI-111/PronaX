@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
-import { Sparkles, CheckCircle2, ArrowRight } from 'lucide-react';
+import { CheckCircle2, ArrowRight } from 'lucide-react';
 
 function FreeListingNotice() {
   const params = useParams();
@@ -17,7 +17,7 @@ function FreeListingNotice() {
       <main className="flex-1 max-w-2xl w-full mx-auto px-4 py-16 flex items-center justify-center">
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-8 sm:p-10 text-center space-y-5 w-full">
           <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
-            <Sparkles className="w-8 h-8" />
+            <CheckCircle2 className="w-8 h-8" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-[#0B192C]">
             Publikimi është 100% Falas!

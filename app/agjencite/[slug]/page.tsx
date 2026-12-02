@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, Suspense } from 'react';
+import React, { useEffect, useState, Suspense } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import Header from '@/components/Header';
@@ -20,17 +20,52 @@ import {
   MessageSquare,
   CheckCircle2
 } from 'lucide-react';
-import { KOSOVO_AGENCIES } from '../page';
+import type { Agency } from '../page';
 
 function AgencyProfileContent() {
   const params = useParams();
   const slug = (params?.slug as string) || '';
 
-  const agency = KOSOVO_AGENCIES.find(a => a.slug === slug);
+  const [agency, setAgency] = useState<Agency | null>(null);
+  const [agencyListings, setAgencyListings] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const [phoneRevealed, setPhoneRevealed] = useState(false);
   const [inquirySent, setInquirySent] = useState(false);
+  const [inquirySending, setInquirySending] = useState(false);
+  const [senderName, setSenderName] = useState('');
+  const [senderPhone, setSenderPhone] = useState('');
+  const [senderEmail, setSenderEmail] = useState('');
   const [inquiryText, setInquiryText] = useState('');
+
+  useEffect(() => {
+    if (!slug) {
+      setLoading(false);
+      return;
+    }
+    fetch(`/api/agencies?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.agency) {
+          setAgency(data.agency);
+          setAgencyListings(Array.isArray(data.listings) ? data.listings : []);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+        <Header />
+        <main className="flex-1 flex items-center justify-center py-20">
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-emerald-600" />
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   if (!agency) {
     return (
@@ -50,13 +85,30 @@ function AgencyProfileContent() {
     );
   }
 
-  // Active listings for this agency (empty until real properties are attached)
-  const agencyListings: any[] = [];
-
-  const handleInquirySubmit = (e: React.FormEvent) => {
+  const handleInquirySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inquiryText.trim()) return;
-    setInquirySent(true);
+    if (!inquiryText.trim() || inquirySending) return;
+    setInquirySending(true);
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: senderName.trim() || 'Vizitor PronaX',
+          phone: senderPhone.trim(),
+          email: senderEmail.trim(),
+          subject: `Kërkesë për agjencinë: ${agency.name}`,
+          message: inquiryText.trim(),
+          recipientEmail: agency.email || 'pronaxestate@outlook.com',
+        }),
+      });
+      if (res.ok) {
+        setInquirySent(true);
+        setInquiryText('');
+      }
+    } finally {
+      setInquirySending(false);
+    }
   };
 
   return (
@@ -234,6 +286,8 @@ function AgencyProfileContent() {
                     <input
                       type="text"
                       required
+                      value={senderName}
+                      onChange={(e) => setSenderName(e.target.value)}
                       placeholder="p.sh. Agim Berisha"
                       className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-600"
                     />
@@ -244,6 +298,8 @@ function AgencyProfileContent() {
                     <input
                       type="tel"
                       required
+                      value={senderPhone}
+                      onChange={(e) => setSenderPhone(e.target.value)}
                       placeholder="+383 44 000 000"
                       className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-600"
                     />
@@ -254,7 +310,9 @@ function AgencyProfileContent() {
                     <input
                       type="email"
                       required
-                      placeholder="agim@example.com"
+                      value={senderEmail}
+                      onChange={(e) => setSenderEmail(e.target.value)}
+                      placeholder="emri@email.com"
                       className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-600"
                     />
                   </div>
@@ -273,9 +331,10 @@ function AgencyProfileContent() {
 
                   <button
                     type="submit"
-                    className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-md transition-all text-xs"
+                    disabled={inquirySending}
+                    className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold rounded-xl shadow-md transition-all text-xs"
                   >
-                    Dërgo Mesazhin
+                    {inquirySending ? 'Duke dërguar...' : 'Dërgo Mesazhin'}
                   </button>
                 </form>
               )}

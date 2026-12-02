@@ -89,7 +89,7 @@ const PRONAX_TOPICS: KnowledgeTopic[] = [
       '1. Hapni faqen [/publiko](/publiko) (duhet të jeni i kyçur — [/kycu](/kycu)).\n' +
       '2. **Hapi 1 — Kategoria:** Zgjidhni *Në Shitje* ose *Me Qira* dhe llojin (Banesë, Shtëpi, Vilë, Truall, Lokal, etj.).\n' +
       '3. **Hapi 2 — Detajet:** Vendosni çmimin, sipërfaqen (m²), dhomat, katin, ngrohjen dhe pajisjet.\n' +
-      '4. **Hapi 3 — Lokacioni me Google Maps:** Zgjidhni komunën (38 komuna), shkruani lagjen me **autofill të Google Maps** dhe klikoni ose tërhiqni pikën jeshile te vendndodhja e saktë. *(Këtu keni edhe PronaX AI që ju shkruan titullin dhe përshkrimin automatikisht!)*\n' +
+      '4. **Hapi 3 — Lokacioni me Google Maps:** Zgjidhni komunën (38 komuna), shkruani lagjen me **autofill** dhe klikoni ose tërhiqni pikën jeshile te vendndodhja e saktë. *(Opsionale: përdorni ndihmësin për të shkruar titullin dhe përshkrimin më shpejt.)*\n' +
       '5. **Hapi 4 & 5 — Foto/Video & Publikimi:** Ngarkoni fotot/videon dhe klikoni **"Publiko Pronën Falas Tani"** — 0 € dhe pa afat skadimi.',
     answerEn:
       '**How to publish a property on PronaX (5 steps):**\n\n' +
@@ -617,14 +617,14 @@ export async function analyzeUserQuestion(
 
   if (isGreeting) {
     return language === 'sq'
-      ? 'Përshëndetje! Jam **PronaX AI 24/7** dhe njoh çdo detaj të platformës. Mund të më pyesni për:\n\n' +
-          '• 🔍 **Kërkim pronash reale:** *"Gjej banesë në Pejë nën 80,000 €"* ose *"Shtëpi me qira në Prishtinë"*\n' +
-          '• 📢 **Publikim Falas:** Publikimi është 0 € pa afat skadimi dhe pa kartelë\n' +
-          '• 🗺️ **Harta Google Maps:** Kërkimi me autofill, sateliti, të 38 komunat\n' +
-          '• 👤 **Llogaria & Menaxhimi:** Kyçja me Google, Agjencitë (ARBK), Menaxhimi & Fshirja e pronave\n' +
-          '• 🧮 **Vegla tjera:** Kalkulatori i Kredisë, Krahasimi, Favoritet, Instalimi si App\n\n' +
-          'Çfarë dëshironi të dini?'
-      : 'Hello! I am **PronaX AI 24/7**. Ask me about finding properties in Kosovo, free unlimited publishing (0 €, no expiration), Google Maps search, agencies, mortgage calculator, or account help!';
+      ? 'Përshëndetje! Mirë se vini te **Mbështetja PronaX**. Mund të na pyesni për:\n\n' +
+          '• **Kërkim pronash reale:** *"Gjej banesë në Pejë nën 80,000 €"* ose *"Shtëpi me qira në Prishtinë"*\n' +
+          '• **Publikim Falas:** Publikimi është 0 € pa afat skadimi dhe pa kartelë\n' +
+          '• **Harta Interaktive:** Kërkimi me autofill, sateliti dhe të 38 komunat\n' +
+          '• **Llogaria & Menaxhimi:** Kyçja me Google, Agjencitë (ARBK), Menaxhimi & Fshirja e pronave\n' +
+          '• **Vegla tjera:** Kalkulatori i Kredisë, Krahasimi, Favoritet, Instalimi si App\n\n' +
+          'Si mund t\'ju ndihmojmë?'
+      : 'Hello! Welcome to **PronaX Support**. Ask us about finding properties in Kosovo, free unlimited publishing (0 €, no expiration), map search, agencies, mortgage calculator, or account help!';
   }
 
   // 4. Smart fallback for any other website question (guides user clearly without dead end)

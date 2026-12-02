@@ -72,7 +72,7 @@ export default function ContactPage() {
             Kontaktoni Ekipin e PronaX
           </h1>
           <p className="text-sm text-slate-600">
-            Jemi këtu për t'ju ndihmuar me publikimin e pronave, pagesat, bashkëpunimet me agjenci dhe çdo pyetje tjetër.
+            Jemi këtu për t'ju ndihmuar me publikimin e pronave, bashkëpunimet me agjenci dhe çdo pyetje tjetër.
           </p>
         </div>
 

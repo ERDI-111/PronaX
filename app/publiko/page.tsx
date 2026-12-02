@@ -498,7 +498,7 @@ export default function PropertyPublishingWizard() {
         <div className="mb-8">
           <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-2">
             <span className="text-emerald-600 uppercase tracking-wider flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-emerald-600" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
               <span>Hapi {currentStep} nga 8</span>
             </span>
             <span className="text-emerald-600 font-semibold">100% Falas • Pa Afat Skadimi</span>
@@ -599,14 +599,14 @@ export default function PropertyPublishingWizard() {
           {/* STEP 3: Basic Info & Kosovo Municipality */}
           {currentStep === 3 && (
             <div className="space-y-5 text-xs">
-              {/* PronaX AI Listing Assistant Header Box */}
+              {/* Listing Helper Box */}
               <div className="flex items-center justify-between p-3 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-slate-850 border border-emerald-200/80 dark:border-emerald-800/50 shadow-sm">
                 <div>
                   <h4 className="font-bold text-slate-850 dark:text-white text-xs sm:text-sm">
-                    Keni nevojë për ndihmë me tekstin?
+                    Ndihmë me tekstin e shpalljes
                   </h4>
                   <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                    PronaX AI gjeneron tituj dhe përshkrime tërheqëse për shpalljen tuaj.
+                    Krijoni shpejt një titull dhe përshkrim të qartë bazuar në të dhënat e pronës.
                   </p>
                 </div>
                 <AIListingAssistantModal
@@ -1281,7 +1281,7 @@ export default function PropertyPublishingWizard() {
             <div className="space-y-6 py-4">
               <div className="text-center max-w-xl mx-auto space-y-2">
                 <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-2">
-                  <Sparkles className="w-7 h-7" />
+                  <CheckCircle2 className="w-7 h-7" />
                 </div>
                 <h3 className="text-2xl font-black text-[#0B192C]">Gati për Publikim Falas!</h3>
                 <p className="text-xs text-slate-600 leading-relaxed">
@@ -1311,7 +1311,7 @@ export default function PropertyPublishingWizard() {
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Shfaqje në kërkim, hartë dhe PronaX AI 24/7</span>
+                    <span>Shfaqje e menjëhershme në katalog dhe në hartën interaktive</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -1331,7 +1331,7 @@ export default function PropertyPublishingWizard() {
                     <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   ) : (
                     <>
-                      <Sparkles className="w-5 h-5 text-amber-300" />
+                      <CheckCircle2 className="w-5 h-5 text-emerald-200" />
                       <span>Publiko Pronën Falas Tani</span>
                     </>
                   )}

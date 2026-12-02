@@ -10,17 +10,11 @@ import {
   ExternalLink, 
   ShieldCheck, 
   Eye, 
-  Sparkles,
   Inbox
 } from 'lucide-react';
 import { EmailTemplateType } from '@/lib/email/types';
 
 const templatesList: { type: EmailTemplateType; label: string; desc: string }[] = [
-  { type: 'payment_success', label: 'Pagesë e Suksesshme', desc: 'Dëshmi fature dhe konfirmim i periudhës së planit' },
-  { type: 'expiring_3d', label: 'Skadon pas 3 Ditësh (Paralajmërim)', desc: 'Njoftim me link për rinovim para se të ndërpritet' },
-  { type: 'expiring_1d', label: 'Skadon Nesër (Urgjente 24 orë)', desc: 'Alarm i kuq para se prona të bëhet e padukshme' },
-  { type: 'expired', label: 'Prona ka Skaduar (Riaktivizim)', desc: 'Njoftim heqjeje nga kërkimi me buton riaktivizimi' },
-  { type: 'renewed', label: 'Prona u Rinovua me Sukses', desc: 'Konfirmim i ditëve të reja të shtuara' },
   { type: 'listing_published', label: 'Prona u Publikua (Aktive)', desc: 'Njoftim se prona u aprovua dhe është publike' },
   { type: 'listing_rejected', label: 'Prona u Refuzua (Moderim)', desc: 'Njoftim me arsyet e moderimit dhe udhëzimet e korrigjimit' },
   { type: 'welcome', label: 'Mirëseardhje në PronaX', desc: 'Email mirëseardhjeje pas regjistrimit të llogarisë' },
@@ -31,7 +25,7 @@ const templatesList: { type: EmailTemplateType; label: string; desc: string }[] 
 ];
 
 export default function EmailPreviewPage() {
-  const [selectedTemplate, setSelectedTemplate] = useState<EmailTemplateType>('payment_success');
+  const [selectedTemplate, setSelectedTemplate] = useState<EmailTemplateType>('welcome');
   const [preview, setPreview] = useState<{ subject: string; html: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
@@ -68,7 +62,7 @@ export default function EmailPreviewPage() {
       });
       const data = await res.json();
       if (data.success) {
-        setSendFeedback(`✓ Email-i u dërgua me sukses (Statusi: ${data.result.simulated ? 'Simuluar në Log' : 'Dërguar me Resend'}).`);
+        setSendFeedback(`Email-i u dërgua me sukses (Statusi: ${data.result.simulated ? 'Ruajtur në Log' : 'Dërguar me Sukses'}).`);
       } else {
         setSendFeedback(`Gabim: ${data.error}`);
       }
@@ -89,12 +83,12 @@ export default function EmailPreviewPage() {
           <div>
             <div className="flex items-center gap-2 text-xs font-bold text-amber-600 uppercase tracking-wider mb-1">
               <Mail className="w-4 h-4" />
-              <span>Qendra e Njoftimeve me Email • Resend Engine</span>
+              <span>Qendra e Njoftimeve me Email</span>
             </div>
             <h1 className="text-3xl font-black text-[#0B192C] tracking-tight">
               Qendra e Shabloneve të Emaileve</h1>
             <p className="text-sm text-slate-600 mt-1">
-              Shiko dhe testo 12 shabllonet e plota të transaksioneve, skadimit 30-ditor dhe mirëseardhjes.
+              Shiko dhe testo shabllonet e njoftimeve, verifikimit 2FA dhe mirëseardhjes në PronaX.
             </p>
           </div>
         </div>

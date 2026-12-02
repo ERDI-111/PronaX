@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, Suspense } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useParams, useRouter } from 'next/navigation';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
@@ -10,12 +11,26 @@ import {
   Calendar, Heart, Share2, Flag, Phone, Mail, MessageSquare,
   CheckCircle2, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight,
   Eye, Clock, ExternalLink, Home, Square, Thermometer, Car,
-  Wind, Zap, TreePine, Maximize2, X, Star, Sparkles, Scale
+  Wind, Zap, TreePine, Maximize2, X, Star, Scale
 } from 'lucide-react';
 import { useCompare } from '@/lib/compare/CompareContext';
 import { useFavorites } from '@/lib/favorites/useFavorites';
 import { AIMarketInsightsCard } from '@/components/ai';
 import PropertyVideoSection from '@/components/PropertyVideoSection';
+import { getMunicipality } from '@/lib/locations/kosovo-data';
+import type { MapPropertyItem } from '@/components/map/KosovoInteractiveMap';
+
+const KosovoInteractiveMap = dynamic(
+  () => import('@/components/map/KosovoInteractiveMap'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-72 bg-slate-100 dark:bg-slate-800 rounded-xl flex items-center justify-center text-xs text-slate-500">
+        Duke ngarkuar hartën...
+      </div>
+    ),
+  }
+);
 
 const MOCK_PROPERTIES: Record<string, any> = {};
 
@@ -121,7 +136,7 @@ function PropertyDetailContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: contactSenderName.trim() || 'Vizitor i Interesuar',
-          email: contactSenderEmail.trim() || 'vizitor@pronax-ks.com',
+          email: contactSenderEmail.trim() || 'vizitor@pronax.online',
           phone: contactSenderPhone.trim(),
           subject: `Kërkesë për pronën: ${property?.title || propertyId}`,
           message: contactMessage.trim(),
@@ -292,18 +307,9 @@ function PropertyDetailContent() {
                 <div className="relative h-72 sm:h-96 md:h-[480px] cursor-pointer" onClick={() => setLightboxOpen(true)}>
                   <img
                     src={images[currentImageIndex]}
-                    alt={
-                      typeof images[currentImageIndex] === 'string' && images[currentImageIndex].includes('/images/cities/')
-                        ? `Foto ilustruese: ${property.title}`
-                        : property.title
-                    }
+                    alt={property.title}
                     className="w-full h-full object-cover transition-opacity duration-300"
                   />
-                  {typeof images[currentImageIndex] === 'string' && images[currentImageIndex].includes('/images/cities/') && (
-                    <span className="absolute bottom-4 left-4 px-3 py-1 bg-black/65 text-white text-xs font-semibold rounded-full backdrop-blur-sm">
-                      Foto ilustruese
-                    </span>
-                  )}
                   {/* Badges */}
                   <div className="absolute top-4 left-4 flex gap-2">
                     <span className={`text-xs font-black px-3 py-1.5 rounded-full shadow-sm ${isForSale ? 'bg-blue-600 text-white' : 'bg-purple-600 text-white'}`}>
@@ -588,51 +594,63 @@ function PropertyDetailContent() {
                 areaM2={property.area_m2}
               />
 
-              {/* Map Placeholder */}
-              <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-xs">
-                <h2 className="text-base font-black text-slate-900 dark:text-white mb-3 flex items-center gap-2">
-                  <MapPin className="w-5 h-5 text-emerald-500" /> Vendndodhja
-                </h2>
-                <div className="bg-slate-100 dark:bg-slate-700 rounded-xl h-56 flex items-center justify-center relative overflow-hidden">
-                  {/* Simple visual map placeholder */}
-                  <div className="absolute inset-0 opacity-30 dark:opacity-20"
-                    style={{
-                      backgroundImage: 'radial-gradient(circle at 50% 50%, #10B981 2px, transparent 2px), linear-gradient(0deg, #e2e8f0 1px, transparent 1px), linear-gradient(90deg, #e2e8f0 1px, transparent 1px)',
-                      backgroundSize: '48px 48px, 24px 24px, 24px 24px',
-                    }}
-                  />
-                  <div className="relative z-10 text-center px-4">
-                    <div className="w-10 h-10 bg-emerald-500 rounded-full border-4 border-white shadow-lg mx-auto mb-3 flex items-center justify-center">
-                      <MapPin className="w-5 h-5 text-white" />
-                    </div>
-                    <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{property.municipality_name || property.municipality_id}</p>
-                    {(property.settlement_name || property.settlement_id) && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400">{property.settlement_name || property.settlement_id}</p>
-                    )}
-                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">Harta interaktive kërkon Google Maps API Key</p>
-                    {property.lat && property.lng && (
+              {/* Property Map */}
+              {(() => {
+                const muniMeta = getMunicipality(property.municipality_id || property.municipality_name || '');
+                const mapLat = Number(property.lat) || muniMeta?.lat || 42.6629;
+                const mapLng = Number(property.lng) || muniMeta?.lng || 21.1655;
+                const mapItem: MapPropertyItem = {
+                  id: property.id,
+                  title: property.title,
+                  price: Number(property.price) || 0,
+                  listing_type: property.listing_type === 'qira' ? 'qira' : 'shitje',
+                  property_type: property.property_type || 'Pronë',
+                  municipality_name: property.municipality_name || muniMeta?.name || property.municipality_id || '',
+                  settlement_name: property.settlement_name || property.settlement_id || '',
+                  lat: mapLat,
+                  lng: mapLng,
+                  area_m2: Number(property.area_m2) || 0,
+                  bedrooms: property.bedrooms ?? null,
+                  cover_image: images[0] || '/images/cities/prishtine.jpg',
+                  status: property.status || 'published',
+                };
+                return (
+                  <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-xs">
+                    <div className="flex items-center justify-between gap-3 mb-3">
+                      <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                        <MapPin className="w-5 h-5 text-emerald-500" />
+                        <span>Vendndodhja</span>
+                      </h2>
                       <a
-                        href={`https://www.google.com/maps?q=${property.lat},${property.lng}`}
+                        href={`https://www.google.com/maps?q=${mapLat},${mapLng}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:underline mt-2"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:underline"
                       >
                         Hap në Google Maps <ExternalLink className="w-3 h-3" />
                       </a>
-                    )}
+                    </div>
+                    <div className="h-72 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
+                      <KosovoInteractiveMap
+                        properties={[mapItem]}
+                        selectedProperty={mapItem}
+                        onSelectProperty={() => {}}
+                        targetMunicipalityCoords={{ lat: mapLat, lng: mapLng }}
+                      />
+                    </div>
+                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
+                      {mapItem.settlement_name ? `${mapItem.settlement_name}, ` : ''}{mapItem.municipality_name} • Vendndodhja e përafërt për mbrojtje të privatësisë.
+                    </p>
                   </div>
-                </div>
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
-                  * Vendndodhja e shfaqur është e përafërt për mbrojtje të privatësisë.
-                </p>
-              </div>
+                );
+              })()}
 
               {/* Similar Properties */}
               {relatedProperties.length > 0 && (
                 <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-xs">
                   <div className="flex items-center justify-between mb-4">
                     <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                      <Sparkles className="w-5 h-5 text-amber-500" /> Prona të Ngjashme
+                      <Building2 className="w-5 h-5 text-emerald-500" /> Prona të Ngjashme
                     </h2>
                     <Link href="/prona" className="text-xs font-bold text-emerald-600 hover:underline flex items-center gap-1">
                       Të gjitha <ArrowRight className="w-3.5 h-3.5" />

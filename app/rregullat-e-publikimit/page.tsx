@@ -34,11 +34,26 @@ export default function ListingRulesPage() {
                 Çfarë Lejohet dhe Kërkohet
               </span>
               <ul className="space-y-2 text-xs text-emerald-950">
-                <li>✓ Fotografi reale, të qarta dhe të bëra në pronën aktuale.</li>
-                <li>✓ Çmim real dhe transparent në Euro (€).</li>
-                <li>✓ Përzgjedhje e saktë e komunës dhe vendbanimit në Kosovë.</li>
-                <li>✓ Përshkrim i qartë mbi katin, ngrohjen, parkingun dhe sipërfaqen në m².</li>
-                <li>✓ Numër kontakti aktiv dhe i arritshëm (mundësisht me WhatsApp).</li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>Fotografi reale, të qarta dhe të bëra në pronën aktuale.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>Çmim real dhe transparent në Euro (€).</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>Përzgjedhje e saktë e komunës dhe vendbanimit në Kosovë.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>Përshkrim i qartë mbi katin, ngrohjen, parkingun dhe sipërfaqen në m².</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>Numër kontakti aktiv dhe i arritshëm (mundësisht me WhatsApp).</span>
+                </li>
               </ul>
             </div>
 
@@ -48,11 +63,26 @@ export default function ListingRulesPage() {
                 Çfarë Ndalohet Rreptësisht
               </span>
               <ul className="space-y-2 text-xs text-red-950">
-                <li>✕ Fotografi të marra nga interneti apo projekte të huaja që nuk i përkasin pronës.</li>
-                <li>✕ Çmime mashtruese si "1 €" ose "0 €" për të tërhequr klikime.</li>
-                <li>✕ Shpallje të dyfishta (duplikate) të së njëjtës pronë nga i njëjti përdorues.</li>
-                <li>✕ Përmbajtje fyese, diskriminuese ose reklama të produkteve të tjera.</li>
-                <li>✕ Publikim i pronave me status të paqartë juridik pa autorizim.</li>
+                <li className="flex items-start gap-2">
+                  <XCircle className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
+                  <span>Fotografi të marra nga interneti apo projekte të huaja që nuk i përkasin pronës.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <XCircle className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
+                  <span>Çmime mashtruese si "1 €" ose "0 €" për të tërhequr klikime.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <XCircle className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
+                  <span>Shpallje të dyfishta (duplikate) të së njëjtës pronë nga i njëjti përdorues.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <XCircle className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
+                  <span>Përmbajtje fyese, diskriminuese ose reklama të produkteve të tjera.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <XCircle className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
+                  <span>Publikim i pronave me status të paqartë juridik pa autorizim.</span>
+                </li>
               </ul>
             </div>
           </div>
@@ -60,7 +90,7 @@ export default function ListingRulesPage() {
           <section className="space-y-2">
             <h2 className="text-base font-bold text-slate-900">Moderimi dhe Largimi i Shpalljeve</h2>
             <p>
-              Ekipi i PronaX monitoron shpalljet në mënyrë të vazhdueshme. Shpalljet që shkelin këto rregulla do të pezullohen menjëherë deri në korrigjimin e tyre, ose do të fshihen pa rimbursim në rast të shkeljeve të përsëritura mashtruese.
+              Ekipi i PronaX monitoron shpalljet në mënyrë të vazhdueshme. Shpalljet që shkelin këto rregulla do të pezullohen menjëherë deri në korrigjimin e tyre, ose do të fshihen përgjithmonë në rast të shkeljeve të përsëritura mashtruese.
             </p>
           </section>
         </div>

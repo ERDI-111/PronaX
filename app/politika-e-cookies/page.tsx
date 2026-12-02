@@ -18,7 +18,7 @@ export default function CookiesPage() {
           <div className="border-b border-slate-100 pb-4 mb-6">
             <span className="text-xs font-bold text-emerald-600 uppercase tracking-wider">Transparencë Teknike</span>
             <h1 className="text-2xl sm:text-3xl font-black text-[#0B192C] mt-1">Politika e Cookies</h1>
-            <p className="text-xs text-slate-400 mt-1">pronax-ks.com • Republika e Kosovës</p>
+            <p className="text-xs text-slate-400 mt-1">www.pronax.online • Republika e Kosovës</p>
           </div>
 
           <section className="space-y-2">
@@ -32,7 +32,7 @@ export default function CookiesPage() {
             <h2 className="text-base font-bold text-slate-900">2. Llojet e Cookies që Përdorim</h2>
             <ul className="list-disc pl-5 space-y-2 text-xs">
               <li>
-                <strong>Cookies Thelbësore (Teknike):</strong> Të nevojshme për autentikimin e përdoruesit, sesionet e sigurta dhe procesimin e shportës së pagesës. Pa to, faqja nuk mund të funksionojë siç duhet.
+                <strong>Cookies Thelbësore (Teknike):</strong> Të nevojshme për autentikimin e përdoruesit, sesionet e sigurta dhe funksionimin bazë të llogarisë suaj. Pa to, faqja nuk mund të funksionojë siç duhet.
               </li>
               <li>
                 <strong>Cookies të Preferencave:</strong> Mbajnë mend filtrat tuaj të fundit (psh. komuna e përzgjedhur, çmimi maksimal, lista apo pamja në hartë).

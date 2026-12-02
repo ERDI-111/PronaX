@@ -460,7 +460,6 @@ function AdminDashboardContent() {
     { id: 'pronat' as AdminTab, label: 'Prona (Moderim)', icon: Building2, badge: pendingProperties.length },
     { id: 'perdoruesit' as AdminTab, label: 'Përdoruesit', icon: Users },
     { id: 'agjencite' as AdminTab, label: 'Agjencitë', icon: ShieldCheck, badge: pendingAgencies.length },
-    { id: 'pagesat' as AdminTab, label: 'Transaksionet', icon: CreditCard },
     { id: 'mesazhet' as AdminTab, label: 'Mesazhet (Kontakti)', icon: MessageSquare, badge: unreadMessagesCount || undefined },
     { id: 'emailet' as AdminTab, label: 'Menaxhimi i Email-eve', icon: Mail, badge: emailData?.stats?.failed ? emailData.stats.failed : undefined },
     { id: 'logsat' as AdminTab, label: 'Logsat (Aktiviteti)', icon: ScrollText, badge: logStats.warningsOrErrors || undefined },
@@ -581,13 +580,9 @@ function AdminDashboardContent() {
               <Activity className="w-3.5 h-3.5 text-emerald-500" />
               <span className="hidden sm:inline">Sistemi</span>
             </Link>
-            <Link href="/admin/skadimet" className="text-xs font-semibold text-slate-600 bg-white border border-slate-200 px-3 py-2 rounded-xl hover:bg-slate-50 flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-amber-500" />
-              <span className="hidden sm:inline">Skadimet</span>
-            </Link>
-            <Link href="/admin/pagesat" className="text-xs font-semibold text-slate-600 bg-white border border-slate-200 px-3 py-2 rounded-xl hover:bg-slate-50 flex items-center gap-1.5">
-              <Euro className="w-3.5 h-3.5 text-blue-500" />
-              <span className="hidden sm:inline">Pagesat</span>
+            <Link href="/admin/email-preview" className="text-xs font-semibold text-slate-600 bg-white border border-slate-200 px-3 py-2 rounded-xl hover:bg-slate-50 flex items-center gap-1.5">
+              <Mail className="w-3.5 h-3.5 text-blue-500" />
+              <span className="hidden sm:inline">Shabllonet</span>
             </Link>
           </div>
         </div>
@@ -1335,7 +1330,7 @@ function AdminDashboardContent() {
                     <h2 className="text-lg font-black text-slate-900">Menaxhimi i Email-eve & Njoftimeve të Administratorit</h2>
                   </div>
                   <p className="text-xs text-slate-500 mt-1">
-                    Koordinuar nga <span className="font-bold text-slate-700">Agent 9 (Auth & 2FA)</span> dhe <span className="font-bold text-slate-700">Agent 10 (Admin Notifications)</span>.
+                    Menaxhimi i dërgimit të emaileve për autentifikim (2FA) dhe njoftime administrative.
                   </p>
                   <div className="flex flex-wrap items-center gap-2 mt-3">
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-semibold text-emerald-800">
@@ -1403,14 +1398,14 @@ function AdminDashboardContent() {
                       : 'bg-amber-100 text-amber-800'
                   }`}>
                     {emailData?.activeProvider === 'smtp'
-                      ? '✅ Outlook SMTP Aktiv'
+                      ? 'Outlook SMTP Aktiv'
                       : emailData?.activeProvider === 'resend'
-                      ? '✅ Resend API Aktiv'
+                      ? 'Resend API Aktiv'
                       : emailData?.activeProvider === 'mailersend'
-                      ? '✅ MailerSend API Aktiv'
+                      ? 'MailerSend API Aktiv'
                       : emailData?.activeProvider === 'microsoft_graph'
-                      ? '✅ Microsoft Graph Aktiv'
-                      : '⚠️ Mënyra Simulim (Pa Ofrues Email)'}
+                      ? 'Microsoft Graph Aktiv'
+                      : 'Pa Ofrues Email (Log)'}
                   </span>
                 </div>
               </div>
@@ -1530,7 +1525,7 @@ function AdminDashboardContent() {
                 <div className="text-2xl font-black text-emerald-700">
                   {(emailData?.stats?.accepted || 0) + (emailData?.stats?.delivered || 0) + (emailData?.stats?.simulated || 0)}
                 </div>
-                <div className="text-xs font-semibold text-slate-500 mt-0.5">Të Pranuara / Simuluara</div>
+                <div className="text-xs font-semibold text-slate-500 mt-0.5">Të Dërguara / Pranuara</div>
               </div>
 
               <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
@@ -1614,12 +1609,12 @@ function AdminDashboardContent() {
                                 : 'bg-rose-100 text-rose-800'
                             }`}>
                               {log.status === 'delivered'
-                                ? '✓ Dorëzuar'
+                                ? 'Dorëzuar'
                                 : log.status === 'accepted'
-                                ? '✓ Pranuar'
+                                ? 'Pranuar'
                                 : log.status === 'simulated'
-                                ? 'ℹ Simuluar'
-                                : '✗ Dështuar'}
+                                ? 'Në Log'
+                                : 'Dështuar'}
                             </span>
                           </td>
                           <td className="px-5 py-3 text-right">
@@ -1643,18 +1638,18 @@ function AdminDashboardContent() {
               )}
             </div>
 
-            {/* Inbound Assistant Card (Agent 10) */}
+            {/* Inbound Assistant Card */}
             <div className="bg-slate-900 text-white rounded-2xl p-6 shadow-md border border-slate-800">
               <div className="flex items-center gap-2 mb-2">
                 <Inbox className="w-5 h-5 text-emerald-400" />
-                <h3 className="font-bold text-sm">Menaxhimi i Email-eve Hyrëse (Agent 10 — Inbound Assistant)</h3>
+                <h3 className="font-bold text-sm">Menaxhimi i Email-eve Hyrëse</h3>
               </div>
               <p className="text-xs text-slate-300 leading-relaxed max-w-3xl">
-                Kur autorizohet me Microsoft Graph API, Agent 10 analizon mesazhet hyrëse në <code>pronaxestate@outlook.com</code>:
-                zbulon automatikisht tentativat spam, kategorizon kërkesat (Mbështetje, Ankesa, Bashkëpunim), sinjalizon rastet urgjente dhe përgatit drafte përgjigjesh në shqip dhe anglisht.
+                Kur lidhet me Microsoft Graph API, sistemi kontrollon mesazhet hyrëse në <code>pronaxestate@outlook.com</code>,
+                filtron mesazhet e padëshiruara (spam), kategorizon kërkesat dhe sinjalizon rastet urgjente.
               </p>
               <div className="mt-4 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
-                <span className="text-emerald-400 font-medium">✓ Rregull i rreptë sigurie: Asnjë email nuk fshihet apo dërgohet automatikisht pa autorizimin e administratorit.</span>
+                <span className="text-emerald-400 font-medium">Asnjë email nuk fshihet apo dërgohet automatikisht pa aprovimin e administratorit.</span>
                 <span className="font-mono text-[11px]">pronaxestate@outlook.com</span>
               </div>
             </div>
@@ -1832,7 +1827,7 @@ function AdminDashboardContent() {
                                   log.status === 'warning' ? 'bg-amber-50 text-amber-700' : 'bg-rose-100 text-rose-700'
                                 }`}
                               >
-                                {log.status === 'warning' ? '⚠' : '✗'}
+                                {log.status === 'warning' ? 'Kujdes' : 'Gabim'}
                               </span>
                             )}
                           </td>

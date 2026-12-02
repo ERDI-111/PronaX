@@ -25,7 +25,7 @@ export default function Footer() {
             </p>
             <div className="flex items-center gap-2 text-xs text-emerald-400 font-medium">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Transaksione të enkriptuara 256-bit SSL</span>
+              <span>Lidhje e sigurt dhe e enkriptuar SSL</span>
             </div>
             <div className="pt-1">
               <a
@@ -81,11 +81,6 @@ export default function Footer() {
               <div className="flex items-center gap-2">
                 <MapPin className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Prishtinë, Kosovë</span>
-              </div>
-              <div className="pt-2 border-t border-slate-800">
-                <Link href="/admin/email-preview" className="text-[11px] text-amber-400 hover:underline">
-                  Qendra e Emaileve (Admin)
-                </Link>
               </div>
             </div>
           </div>

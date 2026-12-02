@@ -4,7 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
-import { Sparkles, ArrowRight } from 'lucide-react';
+import { CheckCircle2, ArrowRight } from 'lucide-react';
 
 export default function UserPaymentsPage() {
   return (
@@ -13,7 +13,7 @@ export default function UserPaymentsPage() {
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-10 text-center space-y-4">
           <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
-            <Sparkles className="w-8 h-8" />
+            <CheckCircle2 className="w-8 h-8" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-[#0B192C]">
             Publikimi në PronaX është 100% Falas

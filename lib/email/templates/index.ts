@@ -50,8 +50,8 @@ function wrapEmail(contentHtml: string, previewText: string = ''): string {
     </div>
     <div class="footer">
       <p style="margin: 0 0 6px 0;"><strong>PronaX</strong> – Prona që kërkon. Shtëpia që meriton.</p>
-      <p style="margin: 0 0 6px 0;">pronax-ks.com • Email administrativ: <a href="mailto:pronaxestate@outlook.com">pronaxestate@outlook.com</a></p>
-      <p style="margin: 0; color: #94a3b8;">Republika e Kosovës. Kjo është një porosi e automatizuar nga sistemi.</p>
+      <p style="margin: 0 0 6px 0;">www.pronax.online • Email administrativ: <a href="mailto:pronaxestate@outlook.com">pronaxestate@outlook.com</a></p>
+      <p style="margin: 0; color: #94a3b8;">Republika e Kosovës • Platforma e Pasurive të Paluajtshme</p>
     </div>
   </div>
 </body>
@@ -61,15 +61,15 @@ function wrapEmail(contentHtml: string, previewText: string = ''): string {
 
 export class EmailTemplateRenderer {
   static render(type: EmailTemplateType, data: Record<string, any>): { subject: string; html: string } {
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://pronax-ks.com';
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.pronax.online';
 
     switch (type) {
       case 'welcome': {
         const subject = 'Mirëseerdhët në PronaX Kosovë!';
         const html = wrapEmail(`
           <h1>Përshëndetje ${data.name || 'Përdorues'},</h1>
-          <p>Mirëseerdhët në platformën kryesore të pasurive të paluajtshme në të gjithë Republikën e Kosovës.</p>
-          <p>Tani mund të hulumtoni prona në të 38 komunat, të ruani kërkimet tuaja të preferuara ose të publikoni pronën tuaj me <strong>3 planet tona: Falas (3 ditë), Javor (2.99 €) ose Mujor (9.99 €)</strong>.</p>
+          <p>Mirëseerdhët në platformën e pasurive të paluajtshme në Republikën e Kosovës.</p>
+          <p>Tani mund të hulumtoni prona në të 38 komunat, të ruani kërkimet tuaja të preferuara ose të publikoni pronën tuaj <strong>100% falas dhe pa afat skadimi</strong>.</p>
           <a href="${baseUrl}/dashboard/pronat" class="cta-btn">Shko te Paneli Juaj</a>
           <p style="color: #64748b; font-size: 12px; margin-top: 24px;">Nëse keni nevojë për ndihmë, na kontaktoni në çdo kohë në pronaxestate@outlook.com.</p>
         `, 'Mirëseerdhët në PronaX - Tregu i Patundshmërive në Kosovë');
@@ -98,10 +98,10 @@ export class EmailTemplateRenderer {
 
             <div class="info-card" style="background-color: #f8fafc; border-left: 4px solid #059669; padding: 14px 16px;">
               <div style="color: #334155; font-size: 13px; margin-bottom: 6px;">
-                ⏱ <strong>Ky kod skadon pas 5 minutash.</strong>
+                <strong>Ky kod skadon pas 5 minutash.</strong>
               </div>
               <div style="color: #64748b; font-size: 12px;">
-                🔒 Mos e ndaj këtë kod me asnjë person. Ekipi i PronaX nuk do t'ju kërkojë kurrë kodin tuaj të sigurisë.
+                Mos e ndaj këtë kod me asnjë person. Ekipi i PronaX nuk do t'ju kërkojë kurrë kodin tuaj të sigurisë.
               </div>
             </div>
 
@@ -112,7 +112,7 @@ export class EmailTemplateRenderer {
           return { subject, html };
         }
 
-        const verifyUrl = data.verificationUrl || `${baseUrl}/auth/verify?token=demo`;
+        const verifyUrl = data.verificationUrl || `${baseUrl}/kycu`;
         const html = wrapEmail(`
           <h1>Verifikimi i Llogarisë Tuaj</h1>
           <p>Ju lutem klikoni butonin më poshtë për të verifikuar adresën tuaj të email-it dhe për të aktivizuar plotësisht llogarinë tuaj në PronaX.</p>
@@ -124,7 +124,7 @@ export class EmailTemplateRenderer {
 
       case 'password_reset': {
         const subject = 'Kërkesë për rivendosjen e fjalëkalimit – PronaX';
-        const resetUrl = data.resetUrl || `${baseUrl}/auth/reset-password?token=demo`;
+        const resetUrl = data.resetUrl || `${baseUrl}/fjalekalimi-harruar`;
         const html = wrapEmail(`
           <h1>Rivendosja e Fjalëkalimit</h1>
           <p>Kemi pranuar një kërkesë për të ndryshuar fjalëkalimin e llogarisë tuaj në PronaX.</p>
@@ -160,10 +160,10 @@ export class EmailTemplateRenderer {
         const subject = `Prona juaj "${data.propertyTitle}" është publikuar!`;
         const html = wrapEmail(`
           <h1>Prona Juaj është Tani Publike!</h1>
-          <p>Prona juaj <strong>"${data.propertyTitle}"</strong> u miratua dhe është e dukshme për mijëra blerës potencialë në të gjithë Kosovën.</p>
+          <p>Prona juaj <strong>"${data.propertyTitle}"</strong> u publikua dhe është e dukshme për blerësit e interesuar në të gjithë Kosovën.</p>
           <div class="info-card">
             <div><strong>Data e Aktivizimit:</strong> ${data.publishedAt || new Date().toLocaleDateString('sq-AL')}</div>
-            <div><strong>Data e Skadimit:</strong> ${data.expiresAt || 'Sipas planit'}</div>
+            <div><strong>Afati:</strong> ${data.expiresAt || 'Pa afat skadimi (100% Falas)'}</div>
             <div><strong>Statusi:</strong> E Publikuar dhe Aktive</div>
           </div>
           <a href="${baseUrl}/dashboard/pronat" class="cta-btn">Shiko Pronën Tënde</a>
@@ -313,10 +313,10 @@ export class EmailTemplateRenderer {
 
           <div class="info-card" style="background-color: #f8fafc; border-left: 4px solid #059669; padding: 14px 16px;">
             <div style="color: #334155; font-size: 13px; margin-bottom: 6px;">
-              ⏱ <strong>${isSq ? 'Kodi skadon pas 5 minutash.' : 'This code expires in 5 minutes.'}</strong>
+              <strong>${isSq ? 'Kodi skadon pas 5 minutash.' : 'This code expires in 5 minutes.'}</strong>
             </div>
             <div style="color: #64748b; font-size: 12px;">
-              🔒 ${isSq ? 'Kodi është për përdorim të njëhershëm. Mos e ndani me askënd.' : 'This code is single-use. Do not share it with anyone.'}
+              ${isSq ? 'Kodi është për përdorim të njëhershëm. Mos e ndani me askënd.' : 'This code is single-use. Do not share it with anyone.'}
             </div>
           </div>
 
@@ -337,9 +337,6 @@ export class EmailTemplateRenderer {
 
         const html = wrapEmail(`
           <div style="text-align: center; margin-bottom: 24px;">
-            <div style="display: inline-block; width: 48px; height: 48px; line-height: 48px; border-radius: 14px; background-color: #eff6ff; color: #2563eb; font-size: 24px; font-weight: bold; margin-bottom: 12px;">
-              🔐
-            </div>
             <h1 style="color: #0B192C; font-size: 22px; font-weight: 800; margin: 0 0 8px 0;">
               ${isSq ? 'Verifikimi me Dy Faktorë (2FA)' : 'Two-Factor Login Verification'}
             </h1>
@@ -356,7 +353,7 @@ export class EmailTemplateRenderer {
 
           <div class="info-card" style="background-color: #f8fafc; border-left: 4px solid #2563eb; padding: 14px 16px;">
             <div style="color: #334155; font-size: 13px; margin-bottom: 6px;">
-              ⏱ <strong>${isSq ? 'Vlefshmëria: 5 minuta' : 'Validity: 5 minutes'}</strong>
+              <strong>${isSq ? 'Vlefshmëria: 5 minuta' : 'Validity: 5 minutes'}</strong>
             </div>
             <div style="color: #64748b; font-size: 12px;">
               ${data.ipAddress ? `<div><strong>IP:</strong> ${data.ipAddress}</div>` : ''}
@@ -381,9 +378,6 @@ export class EmailTemplateRenderer {
 
         const html = wrapEmail(`
           <div style="text-align: center; margin-bottom: 24px;">
-            <div style="display: inline-block; width: 48px; height: 48px; line-height: 48px; border-radius: 14px; background-color: #fef2f2; color: #dc2626; font-size: 24px; font-weight: bold; margin-bottom: 12px;">
-              🔑
-            </div>
             <h1 style="color: #0B192C; font-size: 22px; font-weight: 800; margin: 0 0 8px 0;">
               ${isSq ? 'Rivendosja e Fjalëkalimit' : 'Password Recovery'}
             </h1>
@@ -400,7 +394,7 @@ export class EmailTemplateRenderer {
 
           <div class="info-card" style="background-color: #f8fafc; border-left: 4px solid #dc2626; padding: 14px 16px;">
             <div style="color: #334155; font-size: 13px; margin-bottom: 6px;">
-              ⏱ <strong>${isSq ? 'Kodi skadon pas 5 minutash.' : 'Code expires in 5 minutes.'}</strong>
+              <strong>${isSq ? 'Kodi skadon pas 5 minutash.' : 'Code expires in 5 minutes.'}</strong>
             </div>
             <div style="color: #64748b; font-size: 12px;">
               ${isSq ? 'Nëse nuk e keni kërkuar këtë, llogaria juaj mbetet e sigurt.' : 'If you didn\'t request this, your account remains secure.'}
@@ -435,7 +429,7 @@ export class EmailTemplateRenderer {
           </div>
 
           <div class="info-card">
-            <div>⏱ ${isSq ? 'Afati: 5 minuta' : 'Expires in: 5 minutes'}</div>
+            <div>${isSq ? 'Afati: 5 minuta' : 'Expires in: 5 minutes'}</div>
           </div>
         `, `Kodi: ${code}`);
         return { subject, html };
@@ -445,14 +439,11 @@ export class EmailTemplateRenderer {
         const lang = data.language || 'sq';
         const isSq = lang === 'sq';
         const subject = isSq
-          ? `⚠️ Njoftim Sigurie për Llogarinë tuaj PronaX`
-          : `⚠️ Security Alert for Your PronaX Account`;
+          ? `Njoftim Sigurie për Llogarinë tuaj PronaX`
+          : `Security Alert for Your PronaX Account`;
 
         const html = wrapEmail(`
           <div style="text-align: center; margin-bottom: 20px;">
-            <div style="display: inline-block; width: 48px; height: 48px; line-height: 48px; border-radius: 14px; background-color: #fef2f2; color: #dc2626; font-size: 24px; font-weight: bold; margin-bottom: 12px;">
-              ⚠️
-            </div>
             <h1 style="color: #dc2626; font-size: 20px; font-weight: 800;">
               ${data.title || (isSq ? 'Aktivitet i Ri Sigurie' : 'Security Activity Alert')}
             </h1>
@@ -486,7 +477,7 @@ export class EmailTemplateRenderer {
         const safeSubject = escapeEmailHtml(data.subject) || 'Pa subjekt';
         const safeMessage = escapeEmailHtml(data.message);
         const safePropRef = escapeEmailHtml(data.propertyTitle || data.propertyId);
-        const subject = `📬 [PronaX Kontakt] ${data.subject || 'Mesazh i ri nga vizitori'} – ${data.name || 'Anonim'}`;
+        const subject = `[PronaX Kontakt] ${data.subject || 'Mesazh i ri nga vizitori'} – ${data.name || 'Anonim'}`;
         const adminUrl = `${baseUrl}/admin/dashboard?tab=mesazhet`;
         const html = wrapEmail(`
           <div style="border-bottom: 2px solid #059669; padding-bottom: 12px; margin-bottom: 20px;">
@@ -521,7 +512,7 @@ export class EmailTemplateRenderer {
         const safeEmail = escapeEmailHtml(data.email);
         const safeCategory = escapeEmailHtml(data.category);
         const safeRequest = escapeEmailHtml(data.request);
-        const subject = `🆘 [PronaX Mbështetje ${ref}] ${data.category || 'Kërkesë e përgjithshme'} – ${data.name || 'Përdorues'}`;
+        const subject = `[PronaX Mbështetje ${ref}] ${data.category || 'Kërkesë e përgjithshme'} – ${data.name || 'Përdorues'}`;
         const adminUrl = `${baseUrl}/admin/dashboard?tab=mesazhet`;
         const html = wrapEmail(`
           <div style="border-bottom: 2px solid #2563eb; padding-bottom: 12px; margin-bottom: 20px;">
@@ -553,13 +544,13 @@ export class EmailTemplateRenderer {
       case 'admin_new_property': {
         const isPending = data.requiresModeration === true;
         const subject = isPending
-          ? `📋 [Moderim Pronë] "${data.title}" – ${data.municipality} (${data.price} €)`
-          : `🏡 [Pronë e Re] "${data.title}" – ${data.municipality} (${data.price} €)`;
+          ? `[Moderim Pronë] "${data.title}" – ${data.municipality} (${data.price} €)`
+          : `[Pronë e Re] "${data.title}" – ${data.municipality} (${data.price} €)`;
         const adminUrl = `${baseUrl}/admin/dashboard?tab=pronat`;
         const html = wrapEmail(`
           <div style="border-bottom: 2px solid ${isPending ? '#f59e0b' : '#059669'}; padding-bottom: 12px; margin-bottom: 20px;">
             <span style="background-color: ${isPending ? '#fef3c7' : '#ecfdf5'}; color: ${isPending ? '#b45309' : '#059669'}; font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 6px; text-transform: uppercase;">
-              ${isPending ? '⏳ Në Pritje të Moderimit' : '✅ Publikuar Menjëherë'}
+              ${isPending ? 'Në Pritje të Moderimit' : 'Publikuar Menjëherë'}
             </span>
             <h1 style="color: #0B192C; font-size: 20px; font-weight: 800; margin: 8px 0 0 0;">Pronë e Re e Dorëzuar</h1>
           </div>
@@ -569,7 +560,7 @@ export class EmailTemplateRenderer {
             <div class="info-row"><strong>Kategoria:</strong> <span>${data.category} (${data.listingType === 'qira' ? 'Me Qira' : 'Në Shitje'})</span></div>
             <div class="info-row"><strong>Komuna:</strong> <span>${data.municipality}</span></div>
             <div class="info-row"><strong>Çmimi i Shpallur:</strong> <span style="font-weight: 800; color: #059669;">${data.price} €</span></div>
-            <div class="info-row"><strong>Plani i Zgjedhur:</strong> <span>${data.planName || (data.planId === 'free' ? 'Falas (3 ditë)' : data.planId)}</span></div>
+            <div class="info-row"><strong>Publikimi:</strong> <span>${data.planName || '100% Falas (Pa afat skadimi)'}</span></div>
             <div class="info-row"><strong>Email i Pronarit:</strong> <a href="mailto:${data.ownerEmail}">${data.ownerEmail}</a></div>
             <div class="info-row"><strong>Telefoni:</strong> <span>${data.ownerPhone || '—'}</span></div>
             <div class="info-row"><strong>Data e Dorëzimit:</strong> <span>${data.timestamp || new Date().toLocaleString('sq-AL')}</span></div>
@@ -577,7 +568,7 @@ export class EmailTemplateRenderer {
 
           ${isPending ? `
             <div style="background-color: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 12px; margin: 16px 0; color: #92400e; font-size: 13px;">
-              ⚠️ Kjo pronë kërkon aprovimin tuaj para se të shfaqet publikisht në faqe dhe hartë.
+              Kjo pronë kërkon aprovimin tuaj para se të shfaqet publikisht në faqe dhe hartë.
             </div>
           ` : ''}
 
@@ -589,8 +580,8 @@ export class EmailTemplateRenderer {
       case 'admin_payment_event': {
         const isSuccess = data.status === 'successful';
         const subject = isSuccess
-          ? `💰 [Pagesë e Konfirmuar] ${data.amount} ${data.currency || 'EUR'} – Plani ${data.planName || data.plan}`
-          : `⚠️ [Problem Pagese] ${data.status} – ${data.paymentId || 'Ref'}`;
+          ? `[Pagesë e Konfirmuar] ${data.amount} ${data.currency || 'EUR'} – Plani ${data.planName || data.plan}`
+          : `[Problem Pagese] ${data.status} – ${data.paymentId || 'Ref'}`;
         const adminUrl = `${baseUrl}/admin/pagesat`;
         const html = wrapEmail(`
           <div style="border-bottom: 2px solid ${isSuccess ? '#059669' : '#dc2626'}; padding-bottom: 12px; margin-bottom: 20px;">
@@ -616,8 +607,8 @@ export class EmailTemplateRenderer {
       }
 
       case 'admin_security_alert': {
-        const subject = `🚨 [URGJENTE Siguri] ${data.title || 'Alert i ri i sigurisë në PronaX'}`;
-        const adminUrl = `${baseUrl}/admin/ai`;
+        const subject = `[URGJENTE Siguri] ${data.title || 'Alert i ri i sigurisë në PronaX'}`;
+        const adminUrl = `${baseUrl}/admin/dashboard`;
         const html = wrapEmail(`
           <div style="border-bottom: 2px solid #dc2626; padding-bottom: 12px; margin-bottom: 20px;">
             <span style="background-color: #fef2f2; color: #dc2626; font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 6px; text-transform: uppercase;">
@@ -638,16 +629,16 @@ export class EmailTemplateRenderer {
             <div style="margin-top: 6px; white-space: pre-wrap;">${data.details}</div>
           </div>
 
-          <a href="${adminUrl}" class="cta-btn" style="background-color: #dc2626;">Hap Qendrën e Sigurisë & AI</a>
+          <a href="${adminUrl}" class="cta-btn" style="background-color: #dc2626;">Hap Panelin e Sigurisë</a>
         `, `Alert Sigurie: ${data.title}`);
         return { subject, html };
       }
 
       case 'admin_platform_digest': {
-        const subject = `📊 [PronaX Digest] Përmbledhja Ditore e Platformës – ${new Date().toLocaleDateString('sq-AL')}`;
+        const subject = `[PronaX Digest] Përmbledhja Ditore e Platformës – ${new Date().toLocaleDateString('sq-AL')}`;
         const html = wrapEmail(`
           <h1>Përmbledhja Ditore e Platformës PronaX</h1>
-          <p>Kjo është përmbledhja automatike e aktiviteteve dhe statusit të sistemit:</p>
+          <p>Përmbledhja ditore e aktiviteteve dhe statusit të platformës:</p>
           <div class="info-card">
             <div class="info-row"><strong>Prona që skadojnë së shpejti:</strong> <span>${data.expiringSoon || 0}</span></div>
             <div class="info-row"><strong>Prona të skaduara sot:</strong> <span>${data.expiredToday || 0}</span></div>
@@ -661,12 +652,9 @@ export class EmailTemplateRenderer {
       }
 
       case 'admin_test_email': {
-        const subject = `🧪 [PronaX Test] Email Testues i Konfirmuar – ${new Date().toLocaleTimeString('sq-AL')}`;
+        const subject = `[PronaX Test] Email Testues i Konfirmuar – ${new Date().toLocaleTimeString('sq-AL')}`;
         const html = wrapEmail(`
           <div style="text-align: center; margin-bottom: 20px;">
-            <div style="display: inline-block; width: 48px; height: 48px; line-height: 48px; border-radius: 14px; background-color: #ecfdf5; color: #059669; font-size: 24px; font-weight: bold; margin-bottom: 12px;">
-              ✓
-            </div>
             <h1 style="color: #0B192C; font-size: 20px; font-weight: 800;">Email Testues i Suksesshëm!</h1>
             <p style="color: #64748b; font-size: 14px;">Ky email konfirmon që lidhja me kutinë e administratorit (${data.adminEmail || 'pronaxestate@outlook.com'}) funksionon me sukses.</p>
           </div>
@@ -674,7 +662,7 @@ export class EmailTemplateRenderer {
           <div class="info-card">
             <div class="info-row"><strong>Ofruesi Aktiv:</strong> <span>${data.provider || 'Konfiguruar'}</span></div>
             <div class="info-row"><strong>Dërguar Më:</strong> <span>${new Date().toLocaleString('sq-AL')}</span></div>
-            <div class="info-row"><strong>Serveri:</strong> <span>PronaX Production (Render.com)</span></div>
+            <div class="info-row"><strong>Platforma:</strong> <span>PronaX (www.pronax.online)</span></div>
           </div>
         `, 'Email Testues i PronaX');
         return { subject, html };

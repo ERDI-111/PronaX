@@ -189,4 +189,33 @@ export class ProfileStore {
     saveLocalProfiles(map);
     return record;
   }
+
+  static async listAgencies(): Promise<UserProfileRecord[]> {
+    const byEmail = new Map<string, UserProfileRecord>();
+
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        const { data, error } = await sb
+          .from('user_profiles')
+          .select('*')
+          .eq('account_type', 'agency');
+        if (!error && Array.isArray(data)) {
+          for (const row of data) {
+            const p = rowToProfile(row);
+            byEmail.set(p.email, p);
+          }
+        }
+      }
+    } catch {}
+
+    const localMap = loadLocalProfiles();
+    for (const prof of Object.values(localMap)) {
+      if (prof.account_type === 'agency' && !byEmail.has(prof.email)) {
+        byEmail.set(prof.email, prof);
+      }
+    }
+
+    return Array.from(byEmail.values());
+  }
 }

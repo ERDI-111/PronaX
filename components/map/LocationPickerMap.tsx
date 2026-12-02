@@ -84,13 +84,13 @@ export default function LocationPickerMap({
     marker.on('dragend', () => {
       const pos = marker.getLatLng();
       onChangeRef.current(Number(pos.lat.toFixed(6)), Number(pos.lng.toFixed(6)));
-      setStatusMsg('📍 Pozicioni u vendos me tërhequr.');
+      setStatusMsg('Pozicioni u vendos me tërheqje.');
     });
 
     map.on('click', (e: L.LeafletMouseEvent) => {
       marker.setLatLng(e.latlng);
       onChangeRef.current(Number(e.latlng.lat.toFixed(6)), Number(e.latlng.lng.toFixed(6)));
-      setStatusMsg('📍 Pozicioni u vendos me klikim.');
+      setStatusMsg('Pozicioni u vendos me klikim.');
     });
 
     mapRef.current = map;
@@ -148,9 +148,9 @@ export default function LocationPickerMap({
       onChange(coords.lat, coords.lng);
       mapRef.current?.setView([coords.lat, coords.lng], 17, { animate: true });
       markerRef.current?.setLatLng([coords.lat, coords.lng]);
-      setStatusMsg(`✅ U gjet: ${prediction.main_text}`);
+      setStatusMsg(`U gjet: ${prediction.main_text}`);
     } else {
-      setStatusMsg('⚠️ Nuk u gjetën koordinatat. Klikoni mbi hartë për ta vendosur pikën.');
+      setStatusMsg('Nuk u gjetën koordinatat. Klikoni mbi hartë për ta vendosur pikën.');
     }
   };
 
@@ -169,7 +169,7 @@ export default function LocationPickerMap({
         mapRef.current?.setView([newLat, newLng], 17, { animate: true });
         markerRef.current?.setLatLng([newLat, newLng]);
         setGpsLoading(false);
-        setStatusMsg('📡 Pozicioni GPS u vendos.');
+        setStatusMsg('Pozicioni GPS u vendos.');
       },
       () => {
         setStatusMsg('Nuk u lejua qasja në GPS. Vendosni pikën me klikim në hartë.');

@@ -7,14 +7,12 @@ import {
   MessageSquare,
   X,
   Send,
-  Sparkles,
   Minimize2,
   Maximize2,
-  Bot,
+  Headphones,
   User,
   ShieldCheck,
   HelpCircle,
-  ExternalLink,
 } from 'lucide-react';
 
 interface ChatMessage {
@@ -101,17 +99,17 @@ function renderRichChatText(text: string): React.ReactNode {
 }
 
 const QUICK_QUESTIONS_SQ = [
-  '🔍 Gjej banesë në Prishtinë nën 80,000 €',
+  'Gjej banesë në Prishtinë nën 80,000 €',
   'A është publikimi falas dhe pa afat skadimi?',
-  'Si të publikoj një pronë me Google Maps?',
+  'Si të publikoj një pronë me hartë?',
   'Si funksionon kalkulatori i kredisë?',
   'Si ta menaxhoj ose fshij pronën time?',
 ];
 
 const QUICK_QUESTIONS_EN = [
-  '🔍 Find apartment in Prishtina under €80,000',
+  'Find apartment in Prishtina under €80,000',
   'Is publishing free with no expiration?',
-  'How do I publish a property with Google Maps?',
+  'How do I publish a property with map?',
   'How do I register as an Agency?',
   'How do I manage or delete my listing?',
 ];
@@ -129,12 +127,12 @@ function AICustomerChatbotInner() {
       id: 'welcome',
       role: 'assistant',
       content:
-        'Përshëndetje! Jam **PronaX AI 24/7**. ' +
-        'Analizoj çdo pyetje rreth faqes dhe ju ndihmoj në çast:\n' +
-        '• Kërkim pronash reale në 38 komunat e Kosovës\n' +
-        '• Publikim 100% falas (0 €), pa afat skadimi & Google Maps\n' +
-        '• Llogaria, agjencitë, menaxhimi/fshirja, kalkulatori & krahasimi\n\n' +
-        'Çfarë dëshironi të dini?',
+        'Përshëndetje! Mirë se vini te **Mbështetja PronaX**. ' +
+        'Mund t\'ju ndihmojmë shpejt për:\n' +
+        '• Kërkimin e pronave reale në 38 komunat e Kosovës\n' +
+        '• Publikimin 100% falas (0 €), pa afat skadimi dhe vendosjen në hartë\n' +
+        '• Llogarinë, agjencitë, menaxhimin e shpalljeve dhe pyetjet e tjera\n\n' +
+        'Si mund t\'ju ndihmojmë sot?',
       timestamp: 'Tani',
     },
   ]);
@@ -234,22 +232,21 @@ function AICustomerChatbotInner() {
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          aria-label="Hap bisedën me AI Asistentin"
-          className="group relative flex items-center gap-2 sm:gap-2.5 px-3 py-2.5 sm:px-4 sm:py-3 bg-[#0B192C] hover:bg-[#11243E] text-white rounded-full shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 border border-emerald-500/30 hover:border-emerald-500"
+          aria-label="Hap bisedën me Mbështetjen PronaX"
+          className="group relative flex items-center gap-2 sm:gap-2.5 px-3.5 py-2.5 sm:px-4 sm:py-3 bg-[#0B192C] hover:bg-[#11243E] text-white rounded-full shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 border border-emerald-500/30 hover:border-emerald-500"
         >
           <div className="relative">
-            <Bot className="w-6 h-6 text-emerald-400 transition-transform group-hover:rotate-6" />
-            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-500 rounded-full animate-ping" />
-            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-500 rounded-full" />
+            <MessageSquare className="w-5 h-5 text-emerald-400" />
+            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-500 rounded-full border-2 border-[#0B192C]" />
           </div>
-          <span className="text-sm font-semibold pr-1">PronaX AI</span>
+          <span className="text-sm font-semibold pr-1">Ndihma PronaX</span>
           <span className="hidden sm:inline-block text-xs bg-emerald-600/80 text-white font-medium px-2 py-0.5 rounded-full">
-            Ndihmë 24/7
+            Online
           </span>
         </button>
       )}
 
-      {/* Dritarja e Chatbot-it */}
+      {/* Dritarja e Mbështetjes */}
       {isOpen && (
         <div
           className={`bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col transition-all duration-300 overflow-hidden ${
@@ -262,14 +259,14 @@ function AICustomerChatbotInner() {
           <div className="bg-[#0B192C] text-white px-4 py-3 flex items-center justify-between select-none">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-full bg-emerald-600/30 border border-emerald-500/50 flex items-center justify-center">
-                <Bot className="w-4 h-4 text-emerald-400" />
+                <Headphones className="w-4 h-4 text-emerald-400" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-white">PronaX AI Asistenti</h3>
+                  <h3 className="text-sm font-bold text-white">Mbështetja PronaX</h3>
                   <span className="w-2 h-2 rounded-full bg-emerald-400" title="Online" />
                 </div>
-                <p className="text-[11px] text-slate-300">Mbështetje Inteligjente Kosovë</p>
+                <p className="text-[11px] text-slate-300">Shërbimi ndaj Klientit • Kosovë</p>
               </div>
             </div>
 
@@ -314,7 +311,7 @@ function AICustomerChatbotInner() {
                     >
                       {isBot && (
                         <div className="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700/60 flex items-center justify-center shrink-0 mt-0.5">
-                          <Bot className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+                          <Headphones className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                         </div>
                       )}
 
@@ -356,10 +353,8 @@ function AICustomerChatbotInner() {
 
                 {isLoading && (
                   <div className="flex items-center gap-2 text-slate-400 text-xs py-1">
-                    <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center">
-                      <Sparkles className="w-3 h-3 text-emerald-500 animate-spin" />
-                    </div>
-                    <span>PronaX AI po përgjigjet...</span>
+                    <div className="w-5 h-5 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
+                    <span>Duke kontrolluar...</span>
                   </div>
                 )}
 
@@ -414,7 +409,7 @@ function AICustomerChatbotInner() {
                 <div className="mt-1.5 flex items-center justify-between text-[10px] text-slate-400">
                   <span className="flex items-center gap-1">
                     <ShieldCheck className="w-3 h-3 text-emerald-500" />
-                    PronaX AI i Mbrojtur
+                    Lidhje e sigurt • PronaX
                   </span>
                   <span>Publikimi: 100% Falas • Pa Afat Skadimi</span>
                 </div>
