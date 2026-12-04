@@ -14,6 +14,7 @@ import {
   Wind, Zap, TreePine, Maximize2, X, Star, Scale
 } from 'lucide-react';
 import { useCompare } from '@/lib/compare/CompareContext';
+import type { PropertyMarketComparison } from '@/lib/market/stats';
 import { useFavorites } from '@/lib/favorites/useFavorites';
 import { AIMarketInsightsCard } from '@/components/ai';
 import PropertyVideoSection from '@/components/PropertyVideoSection';
@@ -70,6 +71,7 @@ function PropertyDetailContent() {
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportReason, setReportReason] = useState('');
   const [reportSent, setReportSent] = useState(false);
+  const [marketComparison, setMarketComparison] = useState<PropertyMarketComparison | null>(null);
 
   const { addToCompare, removeFromCompare, isInCompare } = useCompare();
   const compared = property ? isInCompare(property.id) : false;
@@ -112,6 +114,21 @@ function PropertyDetailContent() {
     }
     if (propertyId) load();
   }, [propertyId]);
+
+  useEffect(() => {
+    if (!property || !property.price || !property.area_m2) return;
+    const komuna = property.municipality_name || property.municipality_id || '';
+    if (!komuna) return;
+    const tipi = property.listing_type === 'qira' ? 'qira' : 'shitje';
+    fetch(
+      `/api/market-stats?only_comparison=1&komuna=${encodeURIComponent(komuna)}&tipi=${tipi}&price=${property.price}&area_m2=${property.area_m2}`
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.comparison) setMarketComparison(data.comparison);
+      })
+      .catch(() => {});
+  }, [property]);
 
   const handleShare = async () => {
     const url = window.location.href;
@@ -407,6 +424,21 @@ function PropertyDetailContent() {
                       <div className="text-xs text-slate-400 mt-0.5">
                         {Math.round(property.price / property.area_m2).toLocaleString()} €/m²
                       </div>
+                    )}
+                    {marketComparison && (
+                      <Link
+                        href="/statistika"
+                        className={`inline-flex items-center gap-1 mt-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-opacity hover:opacity-90 ${
+                          marketComparison.verdict === 'good_deal'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : marketComparison.verdict === 'above_market'
+                              ? 'bg-amber-50 text-amber-700 border-amber-200'
+                              : 'bg-slate-100 text-slate-700 border-slate-200'
+                        }`}
+                        title={`Mesatarja në ${marketComparison.municipalityName}: ${marketComparison.marketAvgPerM2} €/m²`}
+                      >
+                        {marketComparison.label}
+                      </Link>
                     )}
                   </div>
                 </div>
