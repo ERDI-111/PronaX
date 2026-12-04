@@ -190,6 +190,7 @@ function HeaderContent() {
 
             {/* Language switcher (SQ / EN / DE) */}
             <div
+              data-no-translate="true"
               className="flex items-center bg-slate-800/80 border border-slate-700 rounded-xl p-0.5 text-[10px] font-bold"
               role="group"
               aria-label="Zgjidh gjuhën"

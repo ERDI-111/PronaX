@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { applyDomTranslation } from './dom-translator';
 import { Lang, TRANSLATIONS, TranslationKey } from './translations';
 
 interface LanguageContextType {
@@ -37,6 +38,40 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {}
   }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || !document.body) return;
+
+    applyDomTranslation(lang);
+
+    if (lang === 'sq') return;
+
+    let rafId: number | null = null;
+    const observer = new MutationObserver(() => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        observer.disconnect();
+        applyDomTranslation(lang);
+        observer.observe(document.body, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+        });
+      });
+    });
+
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+
+    return () => {
+      observer.disconnect();
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, [lang]);
 
   const setLang = useCallback((next: Lang) => {
     setLangState(next);
