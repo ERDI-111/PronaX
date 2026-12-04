@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { KOSOVO_MUNICIPALITIES } from '@/lib/locations/kosovo-data';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { useLanguage } from '@/lib/i18n/LanguageProvider';
 import { AISmartSearchBar } from '@/components/ai';
 import { useFavorites } from '@/lib/favorites/useFavorites';
 
@@ -92,6 +93,7 @@ const PROPERTY_TYPES = [
 
 export default function HomepageClient() {
   const { isDark, toggleTheme } = useTheme();
+  const { t } = useLanguage();
   const { isFavorite, toggleFavorite } = useFavorites();
   const [searchType, setSearchType] = useState<'shitje' | 'qira'>('shitje');
   const [searchMunicipality, setSearchMunicipality] = useState('');
@@ -162,17 +164,16 @@ export default function HomepageClient() {
           <div className="text-center space-y-5 max-w-4xl mx-auto">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">
               <MapPin className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Tregu Kryesor i Pasurive të Paluajtshme në Kosovë</span>
+              <span>{t('hero.badge')}</span>
             </div>
 
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight">
-              Prona që kërkon.<br />
-              <span className="text-emerald-400">Shtëpia që meriton.</span>
+              {t('hero.title1')}<br />
+              <span className="text-emerald-400">{t('hero.title2')}</span>
             </h1>
 
             <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
-              Gjej banesën, shtëpinë apo investimin tënd të ardhshëm në të gjitha 38 komunat e Kosovës.
-              <strong className="text-white"> Publiko falas dhe lidhu drejtpërdrejt me blerësit e duhur, pa komisione.</strong>
+              {t('hero.subtitle')}
             </p>
 
             {/* AI Smart Search Bar */}

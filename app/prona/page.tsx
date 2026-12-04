@@ -44,10 +44,12 @@ import {
 } from 'lucide-react';
 import SaveSearchModal from '@/components/search/SaveSearchModal';
 import TrustBadge from '@/components/property/TrustBadge';
+import { useLanguage } from '@/lib/i18n/LanguageProvider';
 
 function SearchPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { t } = useLanguage();
 
   // Filters state
   const [searchKeyword, setSearchKeyword] = useState<string>(searchParams.get('q') || '');
@@ -173,7 +175,7 @@ function SearchPageContent() {
                 listingType === 'te-gjitha' ? 'bg-[#0B192C] text-white' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Të Gjitha
+              {t('filter.all')}
             </button>
             <button
               onClick={() => setListingType('shitje')}
@@ -181,7 +183,7 @@ function SearchPageContent() {
                 listingType === 'shitje' ? 'bg-[#0B192C] text-white' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Në Shitje
+              {t('filter.sale')}
             </button>
             <button
               onClick={() => setListingType('qira')}
@@ -189,7 +191,7 @@ function SearchPageContent() {
                 listingType === 'qira' ? 'bg-[#0B192C] text-white' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Me Qira
+              {t('filter.rent')}
             </button>
           </div>
 
@@ -202,7 +204,7 @@ function SearchPageContent() {
                 ownerTypeFilter === 'te-gjitha' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Të Gjitha
+              {t('filter.all')}
             </button>
             <button
               type="button"
@@ -211,7 +213,7 @@ function SearchPageContent() {
                 ownerTypeFilter === 'privat' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Pronar Direkt (0% Komision)
+              {t('filter.directOwner')}
             </button>
             <button
               type="button"
@@ -220,7 +222,7 @@ function SearchPageContent() {
                 ownerTypeFilter === 'agjenci' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Agjenci
+              {t('filter.agency')}
             </button>
           </div>
 
@@ -330,7 +332,7 @@ function SearchPageContent() {
 
       {/* Active Results Summary */}
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 mb-6 px-1">
-        <span>U gjetën <strong>{filtered.length} prona aktive</strong> në Kosovë</span>
+        <span>{t('filter.foundPrefix')} <strong>{filtered.length}</strong> {t('filter.foundSuffix')}</span>
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -338,18 +340,18 @@ function SearchPageContent() {
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold transition-colors"
           >
             <Bell className="w-3.5 h-3.5" />
-            <span>Ruaj Kërkimin</span>
+            <span>{t('filter.saveSearch')}</span>
           </button>
           <div className="flex items-center gap-2">
-            <span>Rendit sipas:</span>
+            <span>{t('filter.sortBy')}</span>
             <select 
               value={sortBy} 
               onChange={(e) => setSortBy(e.target.value)}
               className="border-0 bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
             >
-              <option value="newest">Më të rejat</option>
-              <option value="price_asc">Çmimi më i ulët</option>
-              <option value="price_desc">Çmimi më i lartë</option>
+              <option value="newest">{t('filter.sortNewest')}</option>
+              <option value="price_asc">{t('filter.sortPriceAsc')}</option>
+              <option value="price_desc">{t('filter.sortPriceDesc')}</option>
             </select>
           </div>
         </div>

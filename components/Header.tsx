@@ -29,6 +29,8 @@ import {
 } from 'lucide-react';
 import NotificationBell from './NotificationBell';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { useLanguage } from '@/lib/i18n/LanguageProvider';
+import { SUPPORTED_LANGS } from '@/lib/i18n/translations';
 import { useCompare } from '@/lib/compare/CompareContext';
 
 function HeaderContent() {
@@ -36,6 +38,7 @@ function HeaderContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { isDark, toggleTheme } = useTheme();
+  const { lang, setLang, t } = useLanguage();
   const { items: compareItems } = useCompare();
 
   const [currentUser, setCurrentUser] = useState<{ email: string; fullName?: string; role?: string; avatarUrl?: string } | null>(null);
@@ -109,14 +112,14 @@ function HeaderContent() {
   };
 
   const navLinks = [
-    { href: '/', label: 'Ballina', icon: Home },
-    { href: '/prona?tipi=shitje', label: 'Blej Pronë', icon: ShoppingBag },
-    { href: '/prona?tipi=qira', label: 'Me Qira', icon: Key },
-    { href: '/harta', label: 'Harta', icon: MapIcon },
-    { href: '/krahaso', label: 'Krahaso', icon: Scale },
-    { href: '/kalkulatori', label: 'Kalkulatori', icon: Calculator },
-    { href: '/agjencite', label: 'Agjencitë', icon: Users },
-    { href: '/dashboard/favoritet', label: 'Favoritet', icon: Heart },
+    { href: '/', label: t('nav.home'), icon: Home },
+    { href: '/prona?tipi=shitje', label: t('nav.buy'), icon: ShoppingBag },
+    { href: '/prona?tipi=qira', label: t('nav.rent'), icon: Key },
+    { href: '/harta', label: t('nav.map'), icon: MapIcon },
+    { href: '/krahaso', label: t('nav.compare'), icon: Scale },
+    { href: '/kalkulatori', label: t('nav.calculator'), icon: Calculator },
+    { href: '/agjencite', label: t('nav.agencies'), icon: Users },
+    { href: '/dashboard/favoritet', label: t('nav.favorites'), icon: Heart },
   ];
 
   return (
@@ -184,6 +187,29 @@ function HeaderContent() {
                 </span>
               )}
             </Link>
+
+            {/* Language switcher (SQ / EN / DE) */}
+            <div
+              className="flex items-center bg-slate-800/80 border border-slate-700 rounded-xl p-0.5 text-[10px] font-bold"
+              role="group"
+              aria-label="Zgjidh gjuhën"
+            >
+              {SUPPORTED_LANGS.map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  onClick={() => setLang(item.code)}
+                  title={item.name}
+                  className={`px-2 py-1 rounded-lg transition-colors ${
+                    lang === item.code
+                      ? 'bg-emerald-500 text-[#0B192C]'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
 
             {/* Dark mode toggle */}
             <button
@@ -316,7 +342,7 @@ function HeaderContent() {
                   className="text-xs font-semibold text-slate-300 hover:text-white px-3 py-2 rounded-xl hover:bg-slate-800 transition-all flex items-center gap-1.5"
                 >
                   <LogIn className="w-3.5 h-3.5" />
-                  <span>Kyçu</span>
+                  <span>{t('nav.login')}</span>
                 </Link>
               </div>
             )}
@@ -327,7 +353,7 @@ function HeaderContent() {
               className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-2.5 rounded-xl shadow-md shadow-emerald-900/30 transition-all text-xs whitespace-nowrap"
             >
               <PlusCircle className="w-4 h-4" />
-              <span className="hidden sm:inline">Publiko Pronën</span>
+              <span className="hidden sm:inline">{t('nav.publish')}</span>
               <span className="sm:hidden">+</span>
             </Link>
 
