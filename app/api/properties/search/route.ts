@@ -13,6 +13,7 @@ export interface PropertySearchParams {
   siperfaqja_min?: number;
   siperfaqja_max?: number;
   dhoma?: number;
+  pronari?: 'privat' | 'agjenci';
   sort?: 'newest' | 'price_asc' | 'price_desc' | 'area_desc';
   page?: number;
   per_page?: number;
@@ -33,6 +34,10 @@ export async function GET(req: NextRequest) {
     cmimi_max: searchParams.get('cmimi_max') ? Number(searchParams.get('cmimi_max')) : undefined,
     siperfaqja_min: searchParams.get('siperfaqja_min') ? Number(searchParams.get('siperfaqja_min')) : undefined,
     dhoma: searchParams.get('dhoma') ? Number(searchParams.get('dhoma')) : undefined,
+    pronari:
+      searchParams.get('pronari') === 'privat' || searchParams.get('pronari') === 'agjenci'
+        ? (searchParams.get('pronari') as 'privat' | 'agjenci')
+        : undefined,
     sort: (searchParams.get('sort') as PropertySearchParams['sort']) || 'newest',
     page: Number(searchParams.get('page') || '1'),
     per_page: Math.min(Number(searchParams.get('per_page') || '12'), 48),
@@ -61,6 +66,7 @@ export async function GET(req: NextRequest) {
       if (params.cmimi_min) query = query.gte('price', params.cmimi_min);
       if (params.cmimi_max) query = query.lte('price', params.cmimi_max);
       if (params.siperfaqja_min) query = query.gte('area_m2', params.siperfaqja_min);
+      if (params.pronari) query = query.eq('owner_type', params.pronari);
 
       const sortMap: Record<string, { column: string; ascending: boolean }> = {
         newest: { column: 'published_at', ascending: false },

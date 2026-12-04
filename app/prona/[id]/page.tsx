@@ -17,6 +17,7 @@ import { useCompare } from '@/lib/compare/CompareContext';
 import type { PropertyMarketComparison } from '@/lib/market/stats';
 import { buildViberUrl, buildWhatsAppUrl } from '@/lib/utils/phone';
 import BookViewingModal from '@/components/property/BookViewingModal';
+import TrustBadge from '@/components/property/TrustBadge';
 import { useFavorites } from '@/lib/favorites/useFavorites';
 import { AIMarketInsightsCard } from '@/components/ai';
 import PropertyVideoSection from '@/components/PropertyVideoSection';
@@ -779,17 +780,11 @@ function PropertyDetailContent() {
                       ) : (
                         <div className="font-black text-slate-900 dark:text-white text-sm truncate">{sellerDisplayName}</div>
                       )}
-                      <div className="flex items-center gap-1 mt-0.5">
-                        <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                          isSellerAgency
-                            ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400'
-                            : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400'
-                        }`}>
-                          {isSellerAgency ? '🏢 Agjenci' : '👤 Privat'}
-                        </span>
-                        {(isSellerAgency || ownerProfile?.is_verified) && (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                        )}
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <TrustBadge
+                          ownerType={isSellerAgency ? 'agjenci' : 'privat'}
+                          isVerified={Boolean(isSellerAgency || ownerProfile?.is_verified)}
+                        />
                       </div>
                     </div>
                   </div>

@@ -43,6 +43,7 @@ import {
   Bell
 } from 'lucide-react';
 import SaveSearchModal from '@/components/search/SaveSearchModal';
+import TrustBadge from '@/components/property/TrustBadge';
 
 function SearchPageContent() {
   const searchParams = useSearchParams();
@@ -65,6 +66,9 @@ function SearchPageContent() {
   const [maxPrice, setMaxPrice] = useState<string>(
     searchParams.get('cmimi_max') || searchParams.get('cmimiMax') || searchParams.get('max_price') || ''
   );
+  const [ownerTypeFilter, setOwnerTypeFilter] = useState<string>(
+    searchParams.get('pronari') || 'te-gjitha'
+  );
   const [sortBy, setSortBy] = useState<string>('newest');
   const [viewMode, setViewMode] = useState<'grid' | 'list' | 'map'>('grid');
   const [saveModalOpen, setSaveModalOpen] = useState(false);
@@ -86,6 +90,7 @@ function SearchPageContent() {
         if (municipality && municipality !== 'te-gjitha') params.set('komuna', municipality);
         if (minPrice) params.set('cmimi_min', minPrice);
         if (maxPrice) params.set('cmimi_max', maxPrice);
+        if (ownerTypeFilter && ownerTypeFilter !== 'te-gjitha') params.set('pronari', ownerTypeFilter);
         if (sortBy) params.set('sort', sortBy);
 
         const res = await fetch(`/api/properties/search?${params.toString()}`);
@@ -103,7 +108,7 @@ function SearchPageContent() {
       }
     }
     loadProperties();
-  }, [searchKeyword, listingType, propertyType, municipality, minPrice, maxPrice, sortBy]);
+  }, [searchKeyword, listingType, propertyType, municipality, minPrice, maxPrice, ownerTypeFilter, sortBy]);
 
   // Filter logic
   const filtered = properties.filter((p) => {
@@ -124,6 +129,10 @@ function SearchPageContent() {
     }
     if (minPrice && p.price < parseFloat(minPrice)) return false;
     if (maxPrice && p.price > parseFloat(maxPrice)) return false;
+    if (ownerTypeFilter !== 'te-gjitha') {
+      const pOwner = p.owner_type || 'privat';
+      if (pOwner !== ownerTypeFilter) return false;
+    }
     if (searchKeyword.trim()) {
       const needle = searchKeyword.trim().toLowerCase();
       const hay = `${p.title || ''} ${p.description || ''} ${p.municipality_name || p.municipality_id || ''} ${p.settlement_name || p.settlement_id || ''}`.toLowerCase();
@@ -181,6 +190,37 @@ function SearchPageContent() {
               }`}
             >
               Me Qira
+            </button>
+          </div>
+
+          {/* Direct Owner / Agency Trust Filter */}
+          <div className="flex gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setOwnerTypeFilter('te-gjitha')}
+              className={`px-3 py-1.5 rounded-lg transition-colors ${
+                ownerTypeFilter === 'te-gjitha' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Të Gjitha
+            </button>
+            <button
+              type="button"
+              onClick={() => setOwnerTypeFilter('privat')}
+              className={`px-3 py-1.5 rounded-lg transition-colors ${
+                ownerTypeFilter === 'privat' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Pronar Direkt (0% Komision)
+            </button>
+            <button
+              type="button"
+              onClick={() => setOwnerTypeFilter('agjenci')}
+              className={`px-3 py-1.5 rounded-lg transition-colors ${
+                ownerTypeFilter === 'agjenci' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Agjenci
             </button>
           </div>
 
@@ -420,9 +460,12 @@ function SearchPageContent() {
                   </div>
 
                   <div className="p-5 space-y-2 flex-1">
-                    <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                      <MapPin className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>{p.settlement_id ? `${p.settlement_id}, ` : ''}{p.municipality_id}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-xs text-slate-500 min-w-0">
+                        <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span className="truncate">{p.settlement_id ? `${p.settlement_id}, ` : ''}{p.municipality_id}</span>
+                      </div>
+                      <TrustBadge ownerType={p.owner_type} compact className="shrink-0" />
                     </div>
 
                     <h3 className="font-bold text-sm text-[#0B192C] line-clamp-2 leading-snug group-hover:text-emerald-600 transition-colors">

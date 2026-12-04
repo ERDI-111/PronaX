@@ -366,6 +366,7 @@ export class PaymentStore {
     siperfaqja_min?: number;
     siperfaqja_max?: number;
     dhoma?: number;
+    pronari?: 'privat' | 'agjenci' | string;
     sort?: 'newest' | 'price_asc' | 'price_desc' | 'area_desc';
     page?: number;
     per_page?: number;
@@ -395,6 +396,7 @@ export class PaymentStore {
         if (params.cmimi_max) query = query.lte('price', params.cmimi_max);
         if (params.siperfaqja_min) query = query.gte('area_m2', params.siperfaqja_min);
         if (params.dhoma) query = query.eq('bedrooms', params.dhoma);
+        if (params.pronari && params.pronari !== 'te-gjitha') query = query.eq('owner_type', params.pronari);
 
         // Sort
         const sort = params.sort || 'newest';
@@ -471,6 +473,9 @@ export class PaymentStore {
     if (params.cmimi_max) list = list.filter(p => p.price <= params.cmimi_max!);
     if (params.siperfaqja_min) list = list.filter(p => (p.area_m2 || 0) >= params.siperfaqja_min!);
     if (params.dhoma) list = list.filter(p => (p.bedrooms || 0) === params.dhoma);
+    if (params.pronari && params.pronari !== 'te-gjitha') {
+      list = list.filter(p => (p.owner_type || 'privat') === params.pronari);
+    }
 
     const sort = params.sort || 'newest';
     list.sort((a, b) => {

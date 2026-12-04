@@ -5,6 +5,7 @@ import type { Municipality } from '@/lib/locations/kosovo-data';
 import type { PropertySummary } from '@/lib/payments/types';
 import { SEO_CATEGORY_CONFIGS, type SeoCategoryConfig } from '@/lib/seo/komuna-seo';
 import { getSiteUrl } from '@/lib/seo/site-url';
+import TrustBadge from '@/components/property/TrustBadge';
 
 interface KomunaListingsViewProps {
   municipality: Municipality;
@@ -248,12 +249,15 @@ export default function KomunaListingsView({
                     <h2 className="text-base font-bold text-slate-900 group-hover:text-emerald-700 transition-colors line-clamp-1">
                       {p.title}
                     </h2>
-                    <div className="flex items-center gap-1 text-xs text-slate-500 mt-1">
-                      <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                      <span className="truncate">
-                        {p.settlement_id ? `${p.settlement_id}, ` : ''}
-                        {municipality.name}
-                      </span>
+                    <div className="flex items-center justify-between gap-2 mt-1">
+                      <div className="flex items-center gap-1 text-xs text-slate-500 min-w-0">
+                        <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span className="truncate">
+                          {p.settlement_id ? `${p.settlement_id}, ` : ''}
+                          {municipality.name}
+                        </span>
+                      </div>
+                      <TrustBadge ownerType={p.owner_type} compact className="shrink-0" />
                     </div>
                   </div>
 
