@@ -20,7 +20,7 @@ export default function Footer() {
                 alt="PronaX Real Estate Kosovo"
                 className="w-11 h-11 rounded-xl object-cover border border-emerald-500/30 shadow-md"
               />
-              <span className="text-2xl font-black text-white">Prona<span className="text-emerald-400">X</span></span>
+              <span className="text-2xl font-black text-white" data-no-translate="true">Prona<span className="text-emerald-400">X</span></span>
               <span className="text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold uppercase tracking-wider ml-1">
                 Kosovë
               </span>

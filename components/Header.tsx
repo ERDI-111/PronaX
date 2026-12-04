@@ -135,7 +135,7 @@ function HeaderContent() {
               className="w-11 h-11 rounded-xl object-cover shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform border border-emerald-500/30"
             />
             <div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5" data-no-translate="true">
                 <span className="text-xl font-black tracking-tight text-white">Prona</span>
                 <span className="text-xl font-black text-emerald-400">X</span>
                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold uppercase tracking-wider ml-1 hidden sm:inline">
@@ -143,7 +143,7 @@ function HeaderContent() {
                 </span>
               </div>
               <p className="text-[10px] text-slate-400 font-medium tracking-wide hidden lg:block">
-                Prona që kërkon. Shtëpia që meriton.
+                {t('hero.title1')} {t('hero.title2')}
               </p>
             </div>
           </Link>
