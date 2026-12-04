@@ -337,6 +337,10 @@ export async function POST(req: NextRequest) {
             expiresAt: 'Pa afat skadimi',
           }).catch(() => {});
         }
+
+        import('@/lib/saved-searches/matcher')
+          .then(({ notifyMatchingSavedSearches }) => notifyMatchingSavedSearches(updated))
+          .catch(() => {});
       } else {
         PaymentStore.createNotification({
           user_id: updated.owner_id,

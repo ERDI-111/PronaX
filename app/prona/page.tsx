@@ -39,8 +39,10 @@ import {
   ArrowRight,
   Filter,
   CheckCircle2,
-  X
+  X,
+  Bell
 } from 'lucide-react';
+import SaveSearchModal from '@/components/search/SaveSearchModal';
 
 function SearchPageContent() {
   const searchParams = useSearchParams();
@@ -58,13 +60,14 @@ function SearchPageContent() {
     searchParams.get('komuna') || searchParams.get('municipality') || 'te-gjitha'
   );
   const [minPrice, setMinPrice] = useState<string>(
-    searchParams.get('cmimiMin') || searchParams.get('min_price') || ''
+    searchParams.get('cmimi_min') || searchParams.get('cmimiMin') || searchParams.get('min_price') || ''
   );
   const [maxPrice, setMaxPrice] = useState<string>(
-    searchParams.get('cmimiMax') || searchParams.get('max_price') || ''
+    searchParams.get('cmimi_max') || searchParams.get('cmimiMax') || searchParams.get('max_price') || ''
   );
   const [sortBy, setSortBy] = useState<string>('newest');
   const [viewMode, setViewMode] = useState<'grid' | 'list' | 'map'>('grid');
+  const [saveModalOpen, setSaveModalOpen] = useState(false);
 
   // Properties data
   const [properties, setProperties] = useState<any[]>([]);
@@ -286,19 +289,29 @@ function SearchPageContent() {
       </div>
 
       {/* Active Results Summary */}
-      <div className="flex items-center justify-between text-xs text-slate-500 mb-6 px-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 mb-6 px-1">
         <span>U gjetën <strong>{filtered.length} prona aktive</strong> në Kosovë</span>
-        <div className="flex items-center gap-2">
-          <span>Rendit sipas:</span>
-          <select 
-            value={sortBy} 
-            onChange={(e) => setSortBy(e.target.value)}
-            className="border-0 bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setSaveModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold transition-colors"
           >
-            <option value="newest">Më të rejat</option>
-            <option value="price_asc">Çmimi më i ulët</option>
-            <option value="price_desc">Çmimi më i lartë</option>
-          </select>
+            <Bell className="w-3.5 h-3.5" />
+            <span>Ruaj Kërkimin</span>
+          </button>
+          <div className="flex items-center gap-2">
+            <span>Rendit sipas:</span>
+            <select 
+              value={sortBy} 
+              onChange={(e) => setSortBy(e.target.value)}
+              className="border-0 bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
+            >
+              <option value="newest">Më të rejat</option>
+              <option value="price_asc">Çmimi më i ulët</option>
+              <option value="price_desc">Çmimi më i lartë</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -485,6 +498,19 @@ function SearchPageContent() {
           )}
         </>
       )}
+
+      <SaveSearchModal
+        isOpen={saveModalOpen}
+        onClose={() => setSaveModalOpen(false)}
+        filters={{
+          q: searchKeyword.trim() || undefined,
+          tipi: listingType === 'shitje' || listingType === 'qira' ? listingType : undefined,
+          kategoria: propertyType !== 'te-gjitha' ? propertyType : undefined,
+          komuna: municipality !== 'te-gjitha' ? municipality : undefined,
+          cmimi_min: minPrice ? Number(minPrice) : undefined,
+          cmimi_max: maxPrice ? Number(maxPrice) : undefined,
+        }}
+      />
     </main>
   );
 }

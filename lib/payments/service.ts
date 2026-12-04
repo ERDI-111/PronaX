@@ -350,6 +350,16 @@ export class PaymentService {
               expiresAt: expirationDate.toLocaleDateString('sq-AL'),
             }).catch(() => {});
           }
+
+          import('@/lib/saved-searches/matcher')
+            .then(({ notifyMatchingSavedSearches }) =>
+              notifyMatchingSavedSearches({
+                ...property,
+                status: 'published',
+                published_at: now.toISOString(),
+              })
+            )
+            .catch(() => {});
         }
       } else if (payment.purpose === 'renewal') {
         // Manual renewal based on plan duration

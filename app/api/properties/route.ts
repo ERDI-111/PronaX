@@ -177,6 +177,11 @@ export async function POST(req: NextRequest) {
       }).catch(() => {});
     }
 
+    // Notify users with matching saved search alerts
+    import('@/lib/saved-searches/matcher')
+      .then(({ notifyMatchingSavedSearches }) => notifyMatchingSavedSearches(saved))
+      .catch(() => {});
+
     const redirectUrl = `/prona/${id}?published=1`;
 
     await ActivityLogger.log({

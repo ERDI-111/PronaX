@@ -24,7 +24,8 @@ import {
   Sun,
   Moon,
   Scale,
-  Calculator
+  Calculator,
+  Bell
 } from 'lucide-react';
 import NotificationBell from './NotificationBell';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -263,6 +264,15 @@ function HeaderContent() {
                       >
                         <Heart className="w-4 h-4 text-rose-400" />
                         <span>Favoritet</span>
+                      </Link>
+
+                      <Link
+                        href="/dashboard/kerkimet"
+                        onClick={() => setUserDropdownOpen(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-all font-medium"
+                      >
+                        <Bell className="w-4 h-4 text-emerald-400" />
+                        <span>Kërkimet e Ruajtura</span>
                       </Link>
 
                       <Link
