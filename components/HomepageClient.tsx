@@ -11,6 +11,7 @@ import {
 import { KOSOVO_MUNICIPALITIES } from '@/lib/locations/kosovo-data';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { useLanguage } from '@/lib/i18n/LanguageProvider';
+import { translateCategory } from '@/lib/i18n/translations';
 import { AISmartSearchBar } from '@/components/ai';
 import { useFavorites } from '@/lib/favorites/useFavorites';
 
@@ -93,7 +94,7 @@ const PROPERTY_TYPES = [
 
 export default function HomepageClient() {
   const { isDark, toggleTheme } = useTheme();
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const { isFavorite, toggleFavorite } = useFavorites();
   const [searchType, setSearchType] = useState<'shitje' | 'qira'>('shitje');
   const [searchMunicipality, setSearchMunicipality] = useState('');
@@ -219,13 +220,13 @@ export default function HomepageClient() {
                     className="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="">{t('hero.allTypes')}</option>
-                    <option value="Banesë">Banesë</option>
-                    <option value="Shtëpi">Shtëpi</option>
-                    <option value="Vilë">Vilë</option>
-                    <option value="Truall">Truall</option>
-                    <option value="Lokal afarist">Lokal afarist</option>
-                    <option value="Zyrë">Zyrë</option>
-                    <option value="Tokë bujqësore">Tokë bujqësore</option>
+                    <option value="Banesë">{translateCategory('Banesë', lang)}</option>
+                    <option value="Shtëpi">{translateCategory('Shtëpi', lang)}</option>
+                    <option value="Vilë">{translateCategory('Vilë', lang)}</option>
+                    <option value="Truall">{translateCategory('Truall', lang)}</option>
+                    <option value="Lokal afarist">{translateCategory('Lokal afarist', lang)}</option>
+                    <option value="Zyrë">{translateCategory('Zyrë', lang)}</option>
+                    <option value="Tokë bujqësore">{translateCategory('Tokë bujqësore', lang)}</option>
                   </select>
                 </div>
                 <div className="sm:col-span-1">
@@ -273,7 +274,7 @@ export default function HomepageClient() {
                     className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 text-[11px] font-semibold transition-all"
                   >
                     <pt.icon className="w-3 h-3" />
-                    <span>{pt.label}</span>
+                    <span>{translateCategory(pt.label, lang)}</span>
                   </Link>
                 ))}
               </div>
@@ -286,7 +287,12 @@ export default function HomepageClient() {
       <section className="bg-emerald-700 dark:bg-emerald-900 text-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {STATS.map((stat, i) => {
+            {[
+              { label: t('home.stat1Label'), value: '38', icon: MapPin },
+              { label: t('home.stat2Label'), value: '2FA', icon: ShieldCheck },
+              { label: t('home.stat3Label'), value: t('home.stat3Value'), icon: CheckCircle2 },
+              { label: t('home.stat4Label'), value: '0%', icon: TrendingUp },
+            ].map((stat, i) => {
               const Icon = stat.icon;
               return (
                 <div key={i} className="flex items-center gap-3">
@@ -335,15 +341,15 @@ export default function HomepageClient() {
               // Empty state - no demo data shown
               <div className="col-span-full flex flex-col items-center justify-center py-16 text-center">
                 <Building2 className="w-12 h-12 text-slate-300 mb-4" />
-                <h3 className="text-lg font-bold text-slate-500 dark:text-slate-400 mb-2">Prona e para po vijnë</h3>
+                <h3 className="text-lg font-bold text-slate-500 dark:text-slate-400 mb-2">{t('home.noFeaturedTitle')}</h3>
                 <p className="text-sm text-slate-400 dark:text-slate-500 mb-6 max-w-md">
-                  Jini të parët! Publikoni pronën tuaj dhe shfaqeni te blerësit dhe qiramarrësit në Kosovë.
+                  {t('home.noFeaturedDesc')}
                 </p>
                 <Link
                   href="/publiko"
                   className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2.5 rounded-xl transition-all text-sm"
                 >
-                  <span>Publiko Pronën Tënde</span>
+                  <span>{t('home.postFirst')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               </div>
@@ -363,7 +369,7 @@ export default function HomepageClient() {
                     <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full text-white ${
                       property.type === 'shitje' ? 'bg-[#0B192C]/90' : 'bg-violet-700/90'
                     }`}>
-                      {property.type === 'shitje' ? 'Shitje' : 'Qira'}
+                      {property.type === 'shitje' ? t('filter.saleShort') : t('filter.rentShort')}
                     </span>
                     {property.badge && (
                       <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-600/90 text-white">
@@ -389,7 +395,7 @@ export default function HomepageClient() {
                 <div className="p-4 flex flex-col flex-1">
                   <div className="text-lg font-black text-emerald-700 dark:text-emerald-400 mb-1">
                     {property.price.toLocaleString()} €
-                    {property.type === 'qira' && <span className="text-xs font-normal text-slate-400">/muaj</span>}
+                    {property.type === 'qira' && <span className="text-xs font-normal text-slate-400">{t('home.perMonth')}</span>}
                   </div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-2 line-clamp-2 leading-snug group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">
                     {property.title}
@@ -400,8 +406,8 @@ export default function HomepageClient() {
                   </p>
                   <div className="flex items-center gap-3 mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400">
                     <span>{property.area_m2} m²</span>
-                    {property.rooms && <span>· {property.rooms} dhoma</span>}
-                    <span>· {property.category}</span>
+                    {property.rooms && <span>· {property.rooms} {t('home.roomsLower')}</span>}
+                    <span>· {translateCategory(property.category, lang)}</span>
                   </div>
                 </div>
               </Link>
@@ -561,12 +567,12 @@ export default function HomepageClient() {
 
                 <div className="space-y-2.5 text-xs">
                   {[
-                    'Dukshmëri në kërkim, hartë dhe direktori',
-                    'Deri në 30 foto + video URL',
-                    'Butoni WhatsApp direkt me pronarin',
-                    'Statistikat e shikimeve në kohë reale',
-                    'Qëndron aktive përgjithmonë — pa datë skadimi',
-                    '100% falas për shitës privatë dhe agjenci',
+                    t('home.costFeat1'),
+                    t('home.costFeat2'),
+                    t('home.costFeat3'),
+                    t('home.costFeat4'),
+                    t('home.costFeat5'),
+                    t('home.costFeat6'),
                   ].map((f, i) => (
                     <div key={i} className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />

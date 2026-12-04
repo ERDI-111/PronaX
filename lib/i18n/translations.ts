@@ -6,6 +6,34 @@ export const SUPPORTED_LANGS: { code: Lang; label: string; name: string }[] = [
   { code: 'de', label: 'DE', name: 'Deutsch' },
 ];
 
+const CATEGORY_MAP: Record<string, { sq: string; en: string; de: string }> = {
+  'banese': { sq: 'Banesë', en: 'Apartment', de: 'Wohnung' },
+  'shtepi': { sq: 'Shtëpi', en: 'House', de: 'Haus' },
+  'vile': { sq: 'Vilë', en: 'Villa', de: 'Villa' },
+  'truall': { sq: 'Truall', en: 'Land / Plot', de: 'Grundstück' },
+  'toke bujqesore': { sq: 'Tokë bujqësore', en: 'Agricultural Land', de: 'Ackerland' },
+  'lokal afarist': { sq: 'Lokal afarist', en: 'Commercial Space', de: 'Gewerbefläche' },
+  'lokal': { sq: 'Lokal', en: 'Commercial', de: 'Gewerbe' },
+  'zyre': { sq: 'Zyrë', en: 'Office', de: 'Büro' },
+  'depo': { sq: 'Depo', en: 'Warehouse', de: 'Lager' },
+  'garazh': { sq: 'Garazh', en: 'Garage', de: 'Garage' },
+  'parking': { sq: 'Parking', en: 'Parking', de: 'Parkplatz' },
+  'ndertese': { sq: 'Ndërtesë', en: 'Building', de: 'Gebäude' },
+  'objekt industrial': { sq: 'Objekt industrial', en: 'Industrial Property', de: 'Industrieobjekt' },
+  'objekt komercial': { sq: 'Objekt komercial', en: 'Commercial Building', de: 'Geschäftshaus' },
+  'prone tjeter': { sq: 'Pronë tjetër', en: 'Other Property', de: 'Sonstige Immobilie' },
+};
+
+export function translateCategory(rawCategory: string | undefined | null, lang: Lang): string {
+  if (!rawCategory) return '';
+  const norm = rawCategory
+    .toLowerCase()
+    .replace(/ë/g, 'e')
+    .replace(/ç/g, 'c')
+    .trim();
+  return CATEGORY_MAP[norm]?.[lang] || rawCategory;
+}
+
 export const TRANSLATIONS = {
   sq: {
     // Nav & User Menu
@@ -26,6 +54,7 @@ export const TRANSLATIONS = {
     'nav.messages': 'Mesazhet',
     'nav.admin': 'Paneli Administrator',
     'nav.logout': 'Çkyçu (Dil)',
+    'nav.navigation': 'Navigimi',
 
     // Hero & Homepage Search
     'hero.badge': 'Tregu Kryesor i Pasurive të Paluajtshme në Kosovë',
@@ -37,6 +66,7 @@ export const TRANSLATIONS = {
     'hero.muniLabel': 'Komuna',
     'hero.allMunis': 'Të gjitha (38 Komuna)',
     'hero.maxPriceLabel': 'Çmimi Max (€)',
+    'hero.pricePlaceholder': 'p.sh. 150000',
     'hero.searchBtn': 'Kërko Pronën',
 
     // Homepage Sections
@@ -44,12 +74,15 @@ export const TRANSLATIONS = {
     'home.stat2Label': 'Verifikim i Llogarive',
     'home.stat3Label': 'Publikimi i Pronave',
     'home.stat3Value': 'Falas',
-    'home.stat4Label': 'Mbështetje 24/7',
+    'home.stat4Label': 'Komision për Blerësin',
     'home.featuredEyebrow': 'Shpalljet e Dallimit',
     'home.featuredTitle': 'Prona të Zgjedhura',
     'home.viewAll': 'Shiko të gjitha',
-    'home.noFeatured': 'Ende nuk ka prona të publikuara.',
-    'home.postFirst': 'Publiko Pronën e Parë',
+    'home.noFeaturedTitle': 'Pronat e para po vijnë',
+    'home.noFeaturedDesc': 'Jini të parët! Publikoni pronën tuaj dhe shfaqeni te blerësit dhe qiramarrësit në Kosovë.',
+    'home.postFirst': 'Publiko Pronën Tënde',
+    'home.perMonth': '/muaj',
+    'home.roomsLower': 'dhoma',
     'home.citiesEyebrow': 'Eksploro Kosovën',
     'home.citiesTitle': 'Qytetet Kryesore',
     'home.seeMap': 'Shiko hartën e plotë me të 38 komunat',
@@ -79,6 +112,12 @@ export const TRANSLATIONS = {
     'home.costFree': '0 € — FALAS',
     'home.costSub': 'Publikim Pa Pagesë & Pa Skadim',
     'home.costNote': 'Pa kartelë bankare • Pa abonime • Shpallje të pakufizuara',
+    'home.costFeat1': 'Dukshmëri në kërkim, hartë dhe direktori',
+    'home.costFeat2': 'Deri në 30 foto + video URL',
+    'home.costFeat3': 'Butoni WhatsApp direkt me pronarin',
+    'home.costFeat4': 'Statistikat e shikimeve në kohë reale',
+    'home.costFeat5': 'Qëndron aktive përgjithmonë — pa datë skadimi',
+    'home.costFeat6': '100% falas për shitës privatë dhe agjenci',
     'home.costCta': 'Publiko Pronën Tënde Tani',
     'home.costBadge': 'Pa komisione!',
     'home.agencyBadge': 'Partneritet Profesional',
@@ -91,6 +130,8 @@ export const TRANSLATIONS = {
     'filter.all': 'Të Gjitha',
     'filter.sale': 'Në Shitje',
     'filter.rent': 'Me Qira',
+    'filter.saleShort': 'Shitje',
+    'filter.rentShort': 'Qira',
     'filter.directOwner': 'Pronar Direkt (0% Komision)',
     'filter.agency': 'Agjenci',
     'filter.keyword': 'Fjalë kyçe',
@@ -149,6 +190,17 @@ export const TRANSLATIONS = {
     'trust.agencyVerified': 'Agjenci e Verifikuar',
     'trust.agency': 'Agjenci',
 
+    // Estimator
+    'est.badge': 'Vlerësuesi i Shpejtë i Pronës',
+    'est.title': 'Sa vlen prona juaj në tregun aktual?',
+    'est.subtitle': 'Zgjidhni komunën dhe sipërfaqen në m² për të parë vlerën e përafërt sipas të dhënave të PronaX.',
+    'est.areaLabel': 'Sipërfaqja (m²)',
+    'est.estimateFor': 'Vlerësimi për',
+    'est.in': 'në',
+    'est.liveBadge': 'Nga shpalljet reale',
+    'est.refBadge': 'Referencë tregu',
+    'est.cta': 'Publiko Pronën Falas',
+
     // Footer
     'footer.tagline': 'Platforma kryesore e pasurive të paluajtshme në Republikën e Kosovës. "Prona që kërkon. Shtëpia që meriton."',
     'footer.ssl': 'Lidhje e sigurt dhe e enkriptuar SSL',
@@ -193,6 +245,7 @@ export const TRANSLATIONS = {
     'nav.messages': 'Messages',
     'nav.admin': 'Admin Panel',
     'nav.logout': 'Sign Out',
+    'nav.navigation': 'Navigation',
 
     // Hero & Homepage Search
     'hero.badge': 'Leading Real Estate Marketplace in Kosovo',
@@ -204,6 +257,7 @@ export const TRANSLATIONS = {
     'hero.muniLabel': 'Municipality',
     'hero.allMunis': 'All (38 Municipalities)',
     'hero.maxPriceLabel': 'Max Price (€)',
+    'hero.pricePlaceholder': 'e.g. 150000',
     'hero.searchBtn': 'Search Properties',
 
     // Homepage Sections
@@ -211,12 +265,15 @@ export const TRANSLATIONS = {
     'home.stat2Label': 'Account Verification',
     'home.stat3Label': 'Listing Publication',
     'home.stat3Value': 'Free',
-    'home.stat4Label': '24/7 Support',
+    'home.stat4Label': 'Buyer Commission',
     'home.featuredEyebrow': 'Featured Listings',
     'home.featuredTitle': 'Selected Properties',
     'home.viewAll': 'View all',
-    'home.noFeatured': 'No properties published yet.',
-    'home.postFirst': 'Post the First Property',
+    'home.noFeaturedTitle': 'First listings arriving soon',
+    'home.noFeaturedDesc': 'Be the first! Post your property for free and reach buyers and renters across Kosovo.',
+    'home.postFirst': 'Post Your Property',
+    'home.perMonth': '/mo',
+    'home.roomsLower': 'rooms',
     'home.citiesEyebrow': 'Explore Kosovo',
     'home.citiesTitle': 'Major Cities',
     'home.seeMap': 'View full map with all 38 municipalities',
@@ -246,6 +303,12 @@ export const TRANSLATIONS = {
     'home.costFree': '0 € — FREE',
     'home.costSub': 'Free Publishing & No Expiration',
     'home.costNote': 'No bank card • No subscriptions • Unlimited listings',
+    'home.costFeat1': 'Visibility in search, map, and directory',
+    'home.costFeat2': 'Up to 30 photos + video URL',
+    'home.costFeat3': 'Direct WhatsApp & Viber contact with owner',
+    'home.costFeat4': 'Real-time listing view statistics',
+    'home.costFeat5': 'Stays active forever — no expiration date',
+    'home.costFeat6': '100% free for private sellers & agencies',
     'home.costCta': 'Post Your Property Now',
     'home.costBadge': '0% Commission!',
     'home.agencyBadge': 'Professional Partnership',
@@ -258,6 +321,8 @@ export const TRANSLATIONS = {
     'filter.all': 'All',
     'filter.sale': 'For Sale',
     'filter.rent': 'For Rent',
+    'filter.saleShort': 'Sale',
+    'filter.rentShort': 'Rent',
     'filter.directOwner': 'Direct Owner (0% Fee)',
     'filter.agency': 'Agency',
     'filter.keyword': 'Keyword',
@@ -316,6 +381,17 @@ export const TRANSLATIONS = {
     'trust.agencyVerified': 'Verified Agency',
     'trust.agency': 'Agency',
 
+    // Estimator
+    'est.badge': 'Quick Property Estimator',
+    'est.title': 'What is your property worth today?',
+    'est.subtitle': 'Select the municipality and area in m² to see the estimated market value based on PronaX data.',
+    'est.areaLabel': 'Area (m²)',
+    'est.estimateFor': 'Estimate for',
+    'est.in': 'in',
+    'est.liveBadge': 'Live listings data',
+    'est.refBadge': 'Market reference',
+    'est.cta': 'Post Property Free',
+
     // Footer
     'footer.tagline': 'Leading real estate platform in the Republic of Kosovo. "The property you seek. The home you deserve."',
     'footer.ssl': 'Secure SSL-encrypted connection',
@@ -360,6 +436,7 @@ export const TRANSLATIONS = {
     'nav.messages': 'Nachrichten',
     'nav.admin': 'Admin-Bereich',
     'nav.logout': 'Abmelden',
+    'nav.navigation': 'Navigation',
 
     // Hero & Homepage Search
     'hero.badge': 'Führender Immobilienmarkt im Kosovo',
@@ -371,6 +448,7 @@ export const TRANSLATIONS = {
     'hero.muniLabel': 'Gemeinde',
     'hero.allMunis': 'Alle (38 Gemeinden)',
     'hero.maxPriceLabel': 'Höchstpreis (€)',
+    'hero.pricePlaceholder': 'z.B. 150000',
     'hero.searchBtn': 'Immobilien suchen',
 
     // Homepage Sections
@@ -378,12 +456,15 @@ export const TRANSLATIONS = {
     'home.stat2Label': 'Kontoverifizierung',
     'home.stat3Label': 'Inserate veröffentlichen',
     'home.stat3Value': 'Gratis',
-    'home.stat4Label': '24/7 Support',
+    'home.stat4Label': 'Käuferprovision',
     'home.featuredEyebrow': 'Empfohlene Inserate',
     'home.featuredTitle': 'Ausgewählte Immobilien',
     'home.viewAll': 'Alle ansehen',
-    'home.noFeatured': 'Noch keine Immobilien veröffentlicht.',
-    'home.postFirst': 'Erste Immobilie inserieren',
+    'home.noFeaturedTitle': 'Erste Inserate folgen in Kürze',
+    'home.noFeaturedDesc': 'Seien Sie der Erste! Inserieren Sie Ihre Immobilie kostenlos für Käufer und Mieter im Kosovo.',
+    'home.postFirst': 'Immobilie inserieren',
+    'home.perMonth': '/Monat',
+    'home.roomsLower': 'Zimmer',
     'home.citiesEyebrow': 'Kosovo entdecken',
     'home.citiesTitle': 'Wichtige Städte',
     'home.seeMap': 'Vollständige Karte mit allen 38 Gemeinden ansehen',
@@ -413,6 +494,12 @@ export const TRANSLATIONS = {
     'home.costFree': '0 € — GRATIS',
     'home.costSub': 'Kostenlose Veröffentlichung & Kein Ablauf',
     'home.costNote': 'Keine Kreditkarte • Keine Abos • Unbegrenzte Inserate',
+    'home.costFeat1': 'Sichtbarkeit in Suche, Karte & Verzeichnis',
+    'home.costFeat2': 'Bis zu 30 Fotos + Video-URL',
+    'home.costFeat3': 'Direkter WhatsApp- & Viber-Kontakt',
+    'home.costFeat4': 'Echtzeit-Aufrufstatistiken',
+    'home.costFeat5': 'Bleibt dauerhaft aktiv — kein Ablaufdatum',
+    'home.costFeat6': '100% gratis für Privatverkäufer & Agenturen',
     'home.costCta': 'Jetzt kostenlos inserieren',
     'home.costBadge': '0% Provision!',
     'home.agencyBadge': 'Professionelle Partnerschaft',
@@ -425,6 +512,8 @@ export const TRANSLATIONS = {
     'filter.all': 'Alle',
     'filter.sale': 'Zum Verkauf',
     'filter.rent': 'Zur Miete',
+    'filter.saleShort': 'Verkauf',
+    'filter.rentShort': 'Miete',
     'filter.directOwner': 'Direkt vom Eigentümer (0% Provision)',
     'filter.agency': 'Agentur',
     'filter.keyword': 'Stichwort',
@@ -482,6 +571,17 @@ export const TRANSLATIONS = {
     'trust.directFull': 'Direkt vom Eigentümer • 0% Provision',
     'trust.agencyVerified': 'Geprüfte Agentur',
     'trust.agency': 'Agentur',
+
+    // Estimator
+    'est.badge': 'Schneller Immobilienrechner',
+    'est.title': 'Was ist Ihre Immobilie heute wert?',
+    'est.subtitle': 'Wählen Sie Gemeinde und Fläche in m², um den geschätzten Marktwert anhand von PronaX-Daten zu sehen.',
+    'est.areaLabel': 'Fläche (m²)',
+    'est.estimateFor': 'Schätzung für',
+    'est.in': 'in',
+    'est.liveBadge': 'Aus aktiven Inseraten',
+    'est.refBadge': 'Marktreferenz',
+    'est.cta': 'Gratis inserieren',
 
     // Footer
     'footer.tagline': 'Führende Immobilienplattform in der Republik Kosovo. "Die Immobilie, die du suchst. Das Zuhause, das du verdienst."',

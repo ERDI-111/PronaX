@@ -4,12 +4,14 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Calculator, PlusCircle, TrendingUp } from 'lucide-react';
 import type { MunicipalityMarketStat } from '@/lib/market/stats';
+import { useLanguage } from '@/lib/i18n/LanguageProvider';
 
 interface MarketEstimatorProps {
   municipalities: MunicipalityMarketStat[];
 }
 
 export default function MarketEstimator({ municipalities }: MarketEstimatorProps) {
+  const { t } = useLanguage();
   const sortedByName = useMemo(
     () => [...municipalities].sort((a, b) => a.municipalityName.localeCompare(b.municipalityName)),
     [municipalities]
@@ -66,19 +68,19 @@ export default function MarketEstimator({ municipalities }: MarketEstimatorProps
         <div className="space-y-2 max-w-xl">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold border border-emerald-400/30">
             <Calculator className="w-3.5 h-3.5" />
-            <span>Vlerësuesi i Shpejtë i Pronës</span>
+            <span>{t('est.badge')}</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black tracking-tight">
-            Sa vlen prona juaj në tregun aktual?
+            {t('est.title')}
           </h2>
           <p className="text-xs sm:text-sm text-slate-300">
-            Zgjidhni komunën dhe sipërfaqen në m² për të parë vlerën e përafërt sipas të dhënave të PronaX.
+            {t('est.subtitle')}
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full lg:w-auto lg:min-w-[480px]">
           <div>
-            <label className="block text-[11px] font-bold text-slate-300 mb-1">Komuna</label>
+            <label className="block text-[11px] font-bold text-slate-300 mb-1">{t('filter.municipality')}</label>
             <select
               value={selectedMuniId}
               onChange={(e) => setSelectedMuniId(e.target.value)}
@@ -93,19 +95,19 @@ export default function MarketEstimator({ municipalities }: MarketEstimatorProps
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-300 mb-1">Lloji</label>
+            <label className="block text-[11px] font-bold text-slate-300 mb-1">{t('hero.typeLabel')}</label>
             <select
               value={listingType}
               onChange={(e) => setListingType(e.target.value === 'qira' ? 'qira' : 'shitje')}
               className="w-full px-3 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-400"
             >
-              <option value="shitje" className="text-slate-900">Në Shitje</option>
-              <option value="qira" className="text-slate-900">Me Qira</option>
+              <option value="shitje" className="text-slate-900">{t('filter.sale')}</option>
+              <option value="qira" className="text-slate-900">{t('filter.rent')}</option>
             </select>
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-300 mb-1">Sipërfaqja (m²)</label>
+            <label className="block text-[11px] font-bold text-slate-300 mb-1">{t('est.areaLabel')}</label>
             <input
               type="number"
               min={1}
@@ -124,11 +126,11 @@ export default function MarketEstimator({ municipalities }: MarketEstimatorProps
             <div className="text-xs text-slate-300 flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-emerald-400" />
               <span>
-                Vlerësimi për <strong>{areaNum} m²</strong> në <strong>{selected.municipalityName}</strong> (
+                {t('est.estimateFor')} <strong>{areaNum} m²</strong> {t('est.in')} <strong>{selected.municipalityName}</strong> (
                 {estimate.rateLabel})
               </span>
               <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold text-emerald-300">
-                {estimate.isLive ? 'Nga shpalljet reale' : 'Referencë tregu'}
+                {estimate.isLive ? t('est.liveBadge') : t('est.refBadge')}
               </span>
             </div>
             <div className="text-2xl sm:text-3xl font-black text-emerald-400">
@@ -141,7 +143,7 @@ export default function MarketEstimator({ municipalities }: MarketEstimatorProps
             className="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#0B192C] text-xs font-black transition-colors inline-flex items-center gap-2 self-start sm:self-auto"
           >
             <PlusCircle className="w-4 h-4" />
-            <span>Publiko Pronën Falas</span>
+            <span>{t('est.cta')}</span>
           </Link>
         </div>
       )}

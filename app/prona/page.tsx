@@ -45,11 +45,12 @@ import {
 import SaveSearchModal from '@/components/search/SaveSearchModal';
 import TrustBadge from '@/components/property/TrustBadge';
 import { useLanguage } from '@/lib/i18n/LanguageProvider';
+import { translateCategory } from '@/lib/i18n/translations';
 
 function SearchPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
 
   // Filters state
   const [searchKeyword, setSearchKeyword] = useState<string>(searchParams.get('q') || '');
@@ -300,7 +301,7 @@ function SearchPageContent() {
               <option value="te-gjitha">{t('filter.allCategories')}</option>
               {PROPERTY_CATEGORIES.map((c) => (
                 <option key={c.id} value={c.label}>
-                  {c.label}
+                  {translateCategory(c.label, lang)}
                 </option>
               ))}
             </select>
@@ -408,20 +409,20 @@ function SearchPageContent() {
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20">
           <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-4" />
-          <p className="text-sm font-semibold text-slate-500">Duke kërkuar prona aktive...</p>
+          <p className="text-sm font-semibold text-slate-500">{t('filter.loading')}</p>
         </div>
       ) : filtered.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center bg-white rounded-3xl border border-slate-200/80 p-8 shadow-xs">
           <Building2 className="w-14 h-14 text-slate-300 mb-4" />
-          <h3 className="text-lg font-bold text-slate-800 mb-1">Nuk u gjet asnjë pronë me këto filtra</h3>
+          <h3 className="text-lg font-bold text-slate-800 mb-1">{t('filter.emptyTitle')}</h3>
           <p className="text-sm text-slate-500 mb-6 max-w-md">
-            Prona të reja shtohen çdo ditë në Kosovë. Publiko pronën tënde dhe bëhu i pari në këtë kategori!
+            {t('filter.emptyDesc')}
           </p>
           <Link
             href="/publiko"
             className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-6 py-3 rounded-2xl shadow-lg shadow-emerald-700/20 text-sm transition-all"
           >
-            <span>Publiko Pronën Tënde</span>
+            <span>{t('home.postFirst')}</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
@@ -443,7 +444,7 @@ function SearchPageContent() {
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <span className="absolute top-3 left-3 bg-emerald-600 text-white font-bold text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-lg shadow">
-                      {p.listing_type === 'shitje' ? 'Në Shitje' : 'Me Qira'}
+                      {p.listing_type === 'shitje' ? t('filter.sale') : t('filter.rent')}
                     </span>
                     
                     <button
@@ -477,11 +478,11 @@ function SearchPageContent() {
                     <div className="flex items-center gap-3 pt-3 border-t border-slate-100 text-xs text-slate-600 font-semibold">
                       <span>{p.area_m2} m²</span>
                       <span>•</span>
-                      <span>{p.property_type}</span>
+                      <span>{translateCategory(p.property_type, lang)}</span>
                       {p.bedrooms > 0 && (
                         <>
                           <span>•</span>
-                          <span>{p.bedrooms} Dhomë</span>
+                          <span>{p.bedrooms} {t('filter.rooms')}</span>
                         </>
                       )}
                     </div>
@@ -507,7 +508,7 @@ function SearchPageContent() {
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <span className="absolute top-2 left-2 bg-emerald-600 text-white font-bold text-[10px] uppercase px-2 py-0.5 rounded">
-                      {p.listing_type === 'shitje' ? 'Shitje' : 'Qira'}
+                      {p.listing_type === 'shitje' ? t('filter.saleShort') : t('filter.rentShort')}
                     </span>
                   </div>
 

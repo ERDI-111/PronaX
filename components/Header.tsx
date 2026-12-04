@@ -382,7 +382,7 @@ function HeaderContent() {
           {/* Drawer */}
           <div className="relative ml-auto w-72 bg-[#0B192C] h-full shadow-2xl flex flex-col border-l border-slate-800 overflow-y-auto">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">
-              <span className="text-sm font-black text-white">Navigimi</span>
+              <span className="text-sm font-black text-white">{t('nav.navigation')}</span>
               <button
                 onClick={() => setMobileOpen(false)}
                 aria-label="Mbyll menunë"
@@ -415,7 +415,7 @@ function HeaderContent() {
                   className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-all font-medium"
                 >
                   <User className="w-5 h-5 text-emerald-400" />
-                  <span>Profili Im</span>
+                  <span>{t('nav.profile')}</span>
                 </Link>
                 <Link
                   href="/dashboard/pronat"
@@ -423,7 +423,7 @@ function HeaderContent() {
                   className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-all font-medium"
                 >
                   <Building2 className="w-5 h-5 text-blue-400" />
-                  <span>Pronat e Mia</span>
+                  <span>{t('nav.myProperties')}</span>
                 </Link>
                 <Link
                   href="/dashboard/mesazhet"
@@ -431,7 +431,7 @@ function HeaderContent() {
                   className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-all font-medium"
                 >
                   <MessageSquare className="w-5 h-5 text-sky-400" />
-                  <span>Mesazhet</span>
+                  <span>{t('nav.messages')}</span>
                 </Link>
               </div>
 
@@ -453,7 +453,7 @@ function HeaderContent() {
                       className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-rose-400 hover:bg-rose-950/30 transition-all font-medium text-left"
                     >
                       <LogOut className="w-5 h-5" />
-                      <span>Çkyçu (Dil)</span>
+                      <span>{t('nav.logout')}</span>
                     </button>
                   </>
                 ) : (
@@ -464,7 +464,7 @@ function HeaderContent() {
                       className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-all font-medium"
                     >
                       <LogIn className="w-5 h-5 text-slate-400" />
-                      <span>Kyçu</span>
+                      <span>{t('nav.login')}</span>
                     </Link>
                     <Link
                       href="/regjistrohu"
@@ -472,7 +472,7 @@ function HeaderContent() {
                       className="flex items-center gap-3 px-4 py-3 rounded-xl bg-emerald-700/30 text-emerald-300 hover:bg-emerald-700/50 transition-all font-semibold"
                     >
                       <UserPlus className="w-5 h-5" />
-                      <span>Regjistrohu Falas</span>
+                      <span>{t('nav.register')}</span>
                     </Link>
                   </>
                 )}
