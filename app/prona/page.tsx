@@ -261,27 +261,27 @@ function SearchPageContent() {
         {/* Filter Inputs Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
           <div>
-            <label className="font-bold text-slate-700 block mb-1">Fjalë kyçe</label>
+            <label className="font-bold text-slate-700 block mb-1">{t('filter.keyword')}</label>
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
               <input
                 type="text"
                 value={searchKeyword}
                 onChange={(e) => setSearchKeyword(e.target.value)}
-                placeholder="Lagjja, titulli, qyteti..."
+                placeholder={t('filter.keywordPlaceholder')}
                 className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 bg-white"
               />
             </div>
           </div>
 
           <div>
-            <label className="font-bold text-slate-700 block mb-1">Komuna</label>
+            <label className="font-bold text-slate-700 block mb-1">{t('filter.municipality')}</label>
             <select
               value={municipality}
               onChange={(e) => setMunicipality(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
             >
-              <option value="te-gjitha">Të gjitha komunat (38)</option>
+              <option value="te-gjitha">{t('filter.allMunicipalities')}</option>
               {KOSOVO_MUNICIPALITIES.map((m) => (
                 <option key={m.id} value={m.name}>
                   {m.name}
@@ -291,13 +291,13 @@ function SearchPageContent() {
           </div>
 
           <div>
-            <label className="font-bold text-slate-700 block mb-1">Lloji i Pronës</label>
+            <label className="font-bold text-slate-700 block mb-1">{t('filter.propertyType')}</label>
             <select
               value={propertyType}
               onChange={(e) => setPropertyType(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
             >
-              <option value="te-gjitha">Të gjitha kategoritë</option>
+              <option value="te-gjitha">{t('filter.allCategories')}</option>
               {PROPERTY_CATEGORIES.map((c) => (
                 <option key={c.id} value={c.label}>
                   {c.label}
@@ -307,7 +307,7 @@ function SearchPageContent() {
           </div>
 
           <div>
-            <label className="font-bold text-slate-700 block mb-1">Çmimi Min (€)</label>
+            <label className="font-bold text-slate-700 block mb-1">{t('filter.minPrice')}</label>
             <input
               type="number"
               value={minPrice}
@@ -318,7 +318,7 @@ function SearchPageContent() {
           </div>
 
           <div>
-            <label className="font-bold text-slate-700 block mb-1">Çmimi Max (€)</label>
+            <label className="font-bold text-slate-700 block mb-1">{t('filter.maxPrice')}</label>
             <input
               type="number"
               value={maxPrice}

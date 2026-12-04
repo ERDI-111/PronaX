@@ -185,25 +185,25 @@ export default function HomepageClient() {
             <div className="bg-white dark:bg-slate-800 rounded-3xl p-4 sm:p-5 shadow-2xl max-w-4xl mx-auto text-left border border-slate-100 dark:border-slate-700 mt-4">
               {/* Tabs */}
               <div className="flex gap-2 border-b border-slate-100 dark:border-slate-700 pb-3 mb-4">
-                {(['shitje', 'qira'] as const).map(t => (
+                {(['shitje', 'qira'] as const).map(tVal => (
                   <button
-                    key={t}
-                    onClick={() => setSearchType(t)}
+                    key={tVal}
+                    onClick={() => setSearchType(tVal)}
                     className={`px-5 py-1.5 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1.5 ${
-                      searchType === t
+                      searchType === tVal
                         ? 'bg-[#0B192C] text-white'
                         : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700'
                     }`}
                   >
-                    {t === 'shitje' ? (
+                    {tVal === 'shitje' ? (
                       <>
                         <Home className="w-3.5 h-3.5" />
-                        <span>Në Shitje</span>
+                        <span>{t('filter.sale')}</span>
                       </>
                     ) : (
                       <>
                         <Key className="w-3.5 h-3.5" />
-                        <span>Me Qira</span>
+                        <span>{t('filter.rent')}</span>
                       </>
                     )}
                   </button>
@@ -212,13 +212,13 @@ export default function HomepageClient() {
 
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div className="sm:col-span-1">
-                  <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">Lloji</label>
+                  <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">{t('hero.typeLabel')}</label>
                   <select
                     value={searchCategory}
                     onChange={e => setSearchCategory(e.target.value)}
                     className="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
                   >
-                    <option value="">Të gjitha llojet</option>
+                    <option value="">{t('hero.allTypes')}</option>
                     <option value="Banesë">Banesë</option>
                     <option value="Shtëpi">Shtëpi</option>
                     <option value="Vilë">Vilë</option>
@@ -229,20 +229,20 @@ export default function HomepageClient() {
                   </select>
                 </div>
                 <div className="sm:col-span-1">
-                  <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">Komuna</label>
+                  <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">{t('hero.muniLabel')}</label>
                   <select
                     value={searchMunicipality}
                     onChange={e => setSearchMunicipality(e.target.value)}
                     className="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
                   >
-                    <option value="">Të gjitha (38 Komuna)</option>
+                    <option value="">{t('hero.allMunis')}</option>
                     {KOSOVO_MUNICIPALITIES.map(m => (
                       <option key={m.id} value={m.name}>{m.name}</option>
                     ))}
                   </select>
                 </div>
                 <div className="sm:col-span-1">
-                  <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">Çmimi Max (€)</label>
+                  <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">{t('hero.maxPriceLabel')}</label>
                   <input
                     type="number"
                     min="0"
@@ -259,7 +259,7 @@ export default function HomepageClient() {
                     className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl shadow-md shadow-emerald-900/20 transition-all text-xs"
                   >
                     <Search className="w-4 h-4" />
-                    <span>Kërko Pronën</span>
+                    <span>{t('hero.searchBtn')}</span>
                   </Link>
                 </div>
               </div>
@@ -307,13 +307,13 @@ export default function HomepageClient() {
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between mb-8">
             <div>
-              <div className="text-xs font-bold text-emerald-600 uppercase tracking-wider mb-1">Shpalljet e Dallimit</div>
+              <div className="text-xs font-bold text-emerald-600 uppercase tracking-wider mb-1">{t('home.featuredEyebrow')}</div>
               <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-                Prona të Zgjedhura
+                {t('home.featuredTitle')}
               </h2>
             </div>
             <Link href="/prona" className="hidden sm:flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline">
-              <span>Shiko të gjitha</span>
+              <span>{t('home.viewAll')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -414,7 +414,7 @@ export default function HomepageClient() {
               href="/prona"
               className="inline-flex items-center gap-2 bg-[#0B192C] dark:bg-slate-700 hover:bg-slate-800 text-white font-bold px-6 py-3 rounded-xl shadow-md transition-all text-xs"
             >
-              <span>Shiko të gjitha shpalljet</span>
+              <span>{t('home.viewAll')}</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
@@ -425,13 +425,10 @@ export default function HomepageClient() {
       <section className="bg-slate-50 dark:bg-slate-950 py-16 px-4 sm:px-6 lg:px-8">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-10">
-            <div className="text-xs font-bold text-emerald-600 uppercase tracking-wider mb-1">Destinacionet e Preferuara</div>
+            <div className="text-xs font-bold text-emerald-600 uppercase tracking-wider mb-1">{t('home.citiesEyebrow')}</div>
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-              Lokacionet Popullore
+              {t('home.citiesTitle')}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 max-w-xl mx-auto">
-              Gjeni prona në të gjitha komunat e Kosovës — nga kryeqyteti deri në fshatrat më të largëta.
-            </p>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-3">
@@ -470,7 +467,7 @@ export default function HomepageClient() {
               href="/harta"
               className="inline-flex items-center gap-2 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
             >
-              <span>Shiko hartën e plotë me të 38 komunat</span>
+              <span>{t('home.seeMap')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -481,12 +478,17 @@ export default function HomepageClient() {
       <section className="bg-white dark:bg-slate-900 py-16 px-4 sm:px-6 lg:px-8">
         <div className="max-w-5xl mx-auto">
           <div className="text-center mb-10">
-            <div className="text-xs font-bold text-emerald-600 uppercase tracking-wider mb-1">Procesi i Thjeshtë</div>
-            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">Si Funksionon PronaX?</h2>
+            <div className="text-xs font-bold text-emerald-600 uppercase tracking-wider mb-1">{t('home.howEyebrow')}</div>
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">{t('home.howTitle')}</h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {HOW_IT_WORKS.map((step, i) => {
+            {[
+              { step: '01', title: t('home.step1Title'), desc: t('home.step1Desc'), icon: Users, color: 'emerald' },
+              { step: '02', title: t('home.step2Title'), desc: t('home.step2Desc'), icon: Building2, color: 'blue' },
+              { step: '03', title: t('home.step3Title'), desc: t('home.step3Desc'), icon: ShieldCheck, color: 'violet' },
+              { step: '04', title: t('home.step4Title'), desc: t('home.step4Desc'), icon: CheckCircle2, color: 'emerald' },
+            ].map((step, i) => {
               const Icon = step.icon;
               const colorMap: Record<string, string> = {
                 emerald: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 border-emerald-200 dark:border-emerald-700',
@@ -516,17 +518,17 @@ export default function HomepageClient() {
         <div className="max-w-6xl mx-auto">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             <div>
-              <div className="text-xs font-bold text-emerald-600 uppercase tracking-wider mb-2">Pse PronaX?</div>
+              <div className="text-xs font-bold text-emerald-600 uppercase tracking-wider mb-2">{t('home.whyEyebrow')}</div>
               <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mb-5">
-                Platforma e Pasurive të Paluajtshme Ndërtuar për Kosovën
+                {t('home.whyTitle')}
               </h2>
               <div className="space-y-4">
                 {[
-                  { title: '100% Falas dhe Pa Afat Skadimi', desc: 'Publiko prona pa pagesë, pa kartelë bankare dhe pa abonime. Shpalljet nuk skadojnë.', icon: CheckCircle2 },
-                  { title: 'Mbulon të 38 komunat', desc: 'Nga Prishtina deri te Zubin Potoku — çdo pronë në çdo cep të Kosovës.', icon: MapPin },
-                  { title: 'Harta interaktive', desc: 'Kërko pronën drejtpërdrejt në hartë. Shiko çmimet dhe vendoset me saktësi.', icon: Layers },
-                  { title: 'Agjenci të verifikuara', desc: 'Çdo agjenci ka licencë ARBK të verifikuar manualisht nga ekipi i PronaX.', icon: ShieldCheck },
-                  { title: 'Komunikim i drejtpërdrejtë', desc: 'Kontakto shitësin me WhatsApp, telefon ose mesazh direkt.', icon: MessageSquare },
+                  { title: t('home.why1Title'), desc: t('home.why1Desc'), icon: CheckCircle2 },
+                  { title: t('home.why2Title'), desc: t('home.why2Desc'), icon: MapPin },
+                  { title: t('home.why3Title'), desc: t('home.why3Desc'), icon: Layers },
+                  { title: t('home.why4Title'), desc: t('home.why4Desc'), icon: ShieldCheck },
+                  { title: t('home.why5Title'), desc: t('home.why5Desc'), icon: MessageSquare },
                 ].map((item, i) => {
                   const Icon = item.icon;
                   return (
@@ -548,13 +550,13 @@ export default function HomepageClient() {
               <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700 p-6 shadow-lg">
                 <div className="text-sm font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
                   <BarChart3 className="w-4 h-4 text-emerald-600" />
-                  <span>Kosto e Publikimit</span>
+                  <span>{t('home.costTitle')}</span>
                 </div>
 
                 <div className="bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-700 rounded-2xl p-5 text-center mb-4">
-                  <div className="text-3xl sm:text-4xl font-black text-emerald-700 dark:text-emerald-400">0 € — FALAS</div>
-                  <div className="text-sm font-bold text-slate-700 dark:text-slate-300 mt-1">Publikim Pa Pagesë & Pa Skadim</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Pa kartelë bankare • Pa abonime • Shpallje të pakufizuara</div>
+                  <div className="text-3xl sm:text-4xl font-black text-emerald-700 dark:text-emerald-400">{t('home.costFree')}</div>
+                  <div className="text-sm font-bold text-slate-700 dark:text-slate-300 mt-1">{t('home.costSub')}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('home.costNote')}</div>
                 </div>
 
                 <div className="space-y-2.5 text-xs">
@@ -577,14 +579,14 @@ export default function HomepageClient() {
                   href="/publiko"
                   className="mt-5 w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 rounded-xl shadow-md transition-all text-sm"
                 >
-                  <span>Publiko Pronën Tënde Tani</span>
+                  <span>{t('home.costCta')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               </div>
 
               {/* Floating badge */}
               <div className="absolute -top-4 -right-4 bg-amber-400 text-amber-900 font-black text-xs px-3 py-1.5 rounded-full shadow-lg rotate-6">
-                Pa komisione!
+                {t('home.costBadge')}
               </div>
             </div>
           </div>
@@ -596,14 +598,13 @@ export default function HomepageClient() {
         <div className="max-w-5xl mx-auto text-center text-white">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold mb-5">
             <Award className="w-3.5 h-3.5" />
-            <span>Partneritet Profesional</span>
+            <span>{t('home.agencyBadge')}</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-black mb-3">
-            Jeni agjenci e licencuar patundshmërish?
+            {t('home.agencyTitle')}
           </h2>
           <p className="text-sm text-slate-300 max-w-2xl mx-auto mb-7">
-            Bashkohuni me rrjetin e agjencive të verifikuara të PronaX. Merrni profilin e plotë, 
-            badge-in e verifikimit ARBK dhe dukshmëri shtesë për të gjitha shpalljet tuaja.
+            {t('home.agencyDesc')}
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <Link
@@ -611,13 +612,13 @@ export default function HomepageClient() {
               className="px-6 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-lg transition-all text-xs flex items-center gap-2"
             >
               <ShieldCheck className="w-4 h-4" />
-              <span>Regjistro Agjencinë Tënde</span>
+              <span>{t('home.agencyCta1')}</span>
             </Link>
             <Link
               href="/agjencite"
               className="px-6 py-3.5 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl transition-all text-xs flex items-center gap-2 border border-slate-700"
             >
-              <span>Shfleto Agjencitë</span>
+              <span>{t('home.agencyCta2')}</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>

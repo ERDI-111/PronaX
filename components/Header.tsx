@@ -271,7 +271,7 @@ function HeaderContent() {
                         className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-all font-medium"
                       >
                         <User className="w-4 h-4 text-emerald-400" />
-                        <span>Profili Im</span>
+                        <span>{t('nav.profile')}</span>
                       </Link>
 
                       <Link
@@ -280,7 +280,7 @@ function HeaderContent() {
                         className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-all font-medium"
                       >
                         <Building2 className="w-4 h-4 text-emerald-400" />
-                        <span>Pronat e Mia</span>
+                        <span>{t('nav.myProperties')}</span>
                       </Link>
 
                       <Link
@@ -289,7 +289,7 @@ function HeaderContent() {
                         className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-all font-medium"
                       >
                         <Heart className="w-4 h-4 text-rose-400" />
-                        <span>Favoritet</span>
+                        <span>{t('nav.favorites')}</span>
                       </Link>
 
                       <Link
@@ -298,7 +298,7 @@ function HeaderContent() {
                         className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-all font-medium"
                       >
                         <Bell className="w-4 h-4 text-emerald-400" />
-                        <span>Kërkimet e Ruajtura</span>
+                        <span>{t('nav.savedSearches')}</span>
                       </Link>
 
                       <Link
@@ -307,7 +307,7 @@ function HeaderContent() {
                         className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-all font-medium"
                       >
                         <MessageSquare className="w-4 h-4 text-sky-400" />
-                        <span>Mesazhet</span>
+                        <span>{t('nav.messages')}</span>
                       </Link>
 
                       {currentUser.role === 'admin' && (
@@ -317,7 +317,7 @@ function HeaderContent() {
                           className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-amber-300 hover:bg-amber-950/40 hover:text-amber-200 transition-all font-medium"
                         >
                           <Activity className="w-4 h-4 text-amber-400" />
-                          <span>Paneli Administrator</span>
+                          <span>{t('nav.admin')}</span>
                         </Link>
                       )}
 
@@ -328,7 +328,7 @@ function HeaderContent() {
                           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-rose-400 hover:bg-rose-950/30 hover:text-rose-300 transition-all font-medium text-left"
                         >
                           <LogOut className="w-4 h-4" />
-                          <span>Çkyçu (Dil)</span>
+                          <span>{t('nav.logout')}</span>
                         </button>
                       </div>
                     </div>

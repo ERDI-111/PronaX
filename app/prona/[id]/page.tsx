@@ -18,6 +18,7 @@ import type { PropertyMarketComparison } from '@/lib/market/stats';
 import { buildViberUrl, buildWhatsAppUrl } from '@/lib/utils/phone';
 import BookViewingModal from '@/components/property/BookViewingModal';
 import TrustBadge from '@/components/property/TrustBadge';
+import { useLanguage } from '@/lib/i18n/LanguageProvider';
 import { useFavorites } from '@/lib/favorites/useFavorites';
 import { AIMarketInsightsCard } from '@/components/ai';
 import PropertyVideoSection from '@/components/PropertyVideoSection';
@@ -78,6 +79,7 @@ function PropertyDetailContent() {
   const [showViewingModal, setShowViewingModal] = useState(false);
 
   const { addToCompare, removeFromCompare, isInCompare } = useCompare();
+  const { t } = useLanguage();
   const compared = property ? isInCompare(property.id) : false;
 
   useEffect(() => {
@@ -416,7 +418,7 @@ function PropertyDetailContent() {
                       )}
                       <span className="flex items-center gap-1.5">
                         <Eye className="w-4 h-4 text-slate-400" />
-                        {property.views?.toLocaleString()} shikime
+                        {property.views?.toLocaleString()} {t('prop.views')}
                       </span>
                     </div>
                   </div>
@@ -857,7 +859,7 @@ function PropertyDetailContent() {
                       className="flex items-center justify-center gap-2 w-full py-2.5 bg-emerald-50 dark:bg-emerald-900/20 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-xl font-bold text-xs transition-colors"
                     >
                       <Calendar className="w-4 h-4" />
-                      Rezervo Vizitë në Pronë
+                      {t('prop.bookViewing')}
                     </button>
 
                     <button
@@ -865,7 +867,7 @@ function PropertyDetailContent() {
                       className="flex items-center justify-center gap-2 w-full py-3 border-2 border-slate-200 dark:border-slate-600 hover:border-emerald-500 hover:text-emerald-600 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-sm transition-all"
                     >
                       <MessageSquare className="w-4 h-4" />
-                      Dërgo Mesazh
+                      {t('prop.sendMessage')}
                     </button>
                   </div>
 

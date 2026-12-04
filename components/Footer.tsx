@@ -1,8 +1,13 @@
+'use client';
+
 import Link from 'next/link';
-import { ShieldCheck, Mail, MapPin, Globe, Lock, FileText, HelpCircle } from 'lucide-react';
+import { ShieldCheck, Mail, MapPin } from 'lucide-react';
 import { PRONAX_TIKTOK_HANDLE, PRONAX_TIKTOK_URL, TikTokIcon } from '@/components/TikTokLink';
+import { useLanguage } from '@/lib/i18n/LanguageProvider';
 
 export default function Footer() {
+  const { t } = useLanguage();
+
   return (
     <footer className="bg-[#0B192C] text-slate-300 border-t border-slate-800 mt-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -21,11 +26,11 @@ export default function Footer() {
               </span>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
-              Platforma kryesore e pasurive të paluajtshme në Republikën e Kosovës. "Prona që kërkon. Shtëpia që meriton."
+              {t('footer.tagline')}
             </p>
             <div className="flex items-center gap-2 text-xs text-emerald-400 font-medium">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Lidhje e sigurt dhe e enkriptuar SSL</span>
+              <span>{t('footer.ssl')}</span>
             </div>
             <div className="pt-1">
               <a
@@ -36,45 +41,45 @@ export default function Footer() {
                 className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-emerald-500/15 border border-slate-700/80 hover:border-emerald-500/50 text-xs font-semibold text-white hover:text-emerald-300 transition-colors"
               >
                 <TikTokIcon className="w-4 h-4 text-emerald-400" />
-                <span>Na ndiqni në TikTok ({PRONAX_TIKTOK_HANDLE})</span>
+                <span>{t('footer.tiktok')} ({PRONAX_TIKTOK_HANDLE})</span>
               </a>
             </div>
           </div>
 
           {/* Platform Navigation */}
           <div>
-            <h4 className="text-white font-bold text-xs mb-4 uppercase tracking-wider">Navigimi</h4>
+            <h4 className="text-white font-bold text-xs mb-4 uppercase tracking-wider">{t('footer.nav')}</h4>
             <ul className="space-y-2.5 text-xs text-slate-400">
-              <li><Link href="/" className="hover:text-emerald-400 transition-colors">Ballina</Link></li>
-              <li><Link href="/komuna" className="hover:text-emerald-400 transition-colors">Prona sipas Komunave</Link></li>
-              <li><Link href="/statistika" className="hover:text-emerald-400 transition-colors">Statistikat e Tregut</Link></li>
-              <li><Link href="/dashboard/pronat" className="hover:text-emerald-400 transition-colors">Pronat e Mia</Link></li>
-              <li><Link href="/publiko" className="hover:text-emerald-400 transition-colors">Publiko Pronën</Link></li>
-              <li><Link href="/krahaso" className="hover:text-emerald-400 transition-colors">Krahaso Pronat</Link></li>
-              <li><Link href="/kalkulatori" className="hover:text-emerald-400 transition-colors">Kalkulatori i Kredisë</Link></li>
-              <li><Link href="/ndihma" className="hover:text-emerald-400 transition-colors">Qendra e Ndihmës</Link></li>
-              <li><Link href="/faq" className="hover:text-emerald-400 transition-colors">Pyetjet e Shpeshta (FAQ)</Link></li>
+              <li><Link href="/" className="hover:text-emerald-400 transition-colors">{t('nav.home')}</Link></li>
+              <li><Link href="/komuna" className="hover:text-emerald-400 transition-colors">{t('footer.municipalities')}</Link></li>
+              <li><Link href="/statistika" className="hover:text-emerald-400 transition-colors">{t('footer.stats')}</Link></li>
+              <li><Link href="/dashboard/pronat" className="hover:text-emerald-400 transition-colors">{t('footer.myProperties')}</Link></li>
+              <li><Link href="/publiko" className="hover:text-emerald-400 transition-colors">{t('footer.publish')}</Link></li>
+              <li><Link href="/krahaso" className="hover:text-emerald-400 transition-colors">{t('footer.compare')}</Link></li>
+              <li><Link href="/kalkulatori" className="hover:text-emerald-400 transition-colors">{t('footer.calculator')}</Link></li>
+              <li><Link href="/ndihma" className="hover:text-emerald-400 transition-colors">{t('footer.help')}</Link></li>
+              <li><Link href="/faq" className="hover:text-emerald-400 transition-colors">{t('footer.faq')}</Link></li>
             </ul>
           </div>
 
           {/* Legal & Policies */}
           <div>
-            <h4 className="text-white font-bold text-xs mb-4 uppercase tracking-wider">Politikat & Ligji</h4>
+            <h4 className="text-white font-bold text-xs mb-4 uppercase tracking-wider">{t('footer.legal')}</h4>
             <ul className="space-y-2.5 text-xs text-slate-400">
-              <li><Link href="/kushtet-e-perdorimit" className="hover:text-emerald-400 transition-colors">Kushtet e Përdorimit</Link></li>
-              <li><Link href="/politika-e-privatesise" className="hover:text-emerald-400 transition-colors">Politika e Privatësisë</Link></li>
-              <li><Link href="/rregullat-e-publikimit" className="hover:text-emerald-400 transition-colors">Rregullat e Publikimit</Link></li>
-              <li><Link href="/politika-e-cookies" className="hover:text-emerald-400 transition-colors">Politika e Cookies</Link></li>
+              <li><Link href="/kushtet-e-perdorimit" className="hover:text-emerald-400 transition-colors">{t('footer.terms')}</Link></li>
+              <li><Link href="/politika-e-privatesise" className="hover:text-emerald-400 transition-colors">{t('footer.privacy')}</Link></li>
+              <li><Link href="/rregullat-e-publikimit" className="hover:text-emerald-400 transition-colors">{t('footer.rules')}</Link></li>
+              <li><Link href="/politika-e-cookies" className="hover:text-emerald-400 transition-colors">{t('footer.cookies')}</Link></li>
             </ul>
           </div>
 
           {/* Contact & Company */}
           <div>
-            <h4 className="text-white font-bold text-xs mb-4 uppercase tracking-wider">Kompania & Kontakti</h4>
+            <h4 className="text-white font-bold text-xs mb-4 uppercase tracking-wider">{t('footer.company')}</h4>
             <div className="space-y-3 text-xs text-slate-400">
               <ul className="space-y-2.5">
-                <li><Link href="/rreth-nesh" className="hover:text-emerald-400 transition-colors">Rreth Nesh</Link></li>
-                <li><Link href="/kontakti" className="hover:text-emerald-400 transition-colors">Kontakti & Ndihma</Link></li>
+                <li><Link href="/rreth-nesh" className="hover:text-emerald-400 transition-colors">{t('footer.about')}</Link></li>
+                <li><Link href="/kontakti" className="hover:text-emerald-400 transition-colors">{t('footer.contact')}</Link></li>
               </ul>
               <div className="flex items-center gap-2 pt-1">
                 <Mail className="w-3.5 h-3.5 text-emerald-400" />
@@ -90,11 +95,11 @@ export default function Footer() {
 
         {/* Bottom copyright */}
         <div className="border-t border-slate-800/80 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-          <p>© 2026 PronaX Kosovo (www.pronax.online). Të gjitha të drejtat të rezervuara.</p>
+          <p>© 2026 PronaX Kosovo (www.pronax.online). {t('footer.rights')}</p>
           <div className="flex items-center gap-4">
-            <span className="text-emerald-400 font-semibold">100% Falas • Pa Afat Skadimi</span>
+            <span className="text-emerald-400 font-semibold">{t('footer.freeBadge')}</span>
             <span>•</span>
-            <span className="text-emerald-400 font-medium">Standardi i Patundshmërive në Kosovë</span>
+            <span className="text-emerald-400 font-medium">{t('footer.standard')}</span>
           </div>
         </div>
       </div>
