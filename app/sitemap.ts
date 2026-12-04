@@ -1,8 +1,9 @@
 import { MetadataRoute } from 'next';
 import { PaymentStore } from '@/lib/payments/store';
+import { getSiteUrl } from '@/lib/seo/site-url';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.pronax.online';
+  const baseUrl = getSiteUrl();
   const now = new Date();
 
   // Core static & legal pages

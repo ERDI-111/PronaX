@@ -4,6 +4,7 @@ import { OrganizationJsonLd } from "@/components/JsonLd";
 import { ThemeProvider } from "@/lib/theme/ThemeProvider";
 import { CompareProvider } from "@/lib/compare/CompareContext";
 import { AICustomerChatbot } from "@/components/ai";
+import { getSiteUrl } from "@/lib/seo/site-url";
 
 export const viewport: Viewport = {
   themeColor: "#0B192C",
@@ -22,7 +23,7 @@ export const metadata: Metadata = {
     "qira prishtine", "real estate kosovo", "imobiliare kosove",
     "tregu i pronave kosove", "agjenci patundshmerie",
   ],
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://www.pronax.online"),
+  metadataBase: new URL(getSiteUrl()),
   openGraph: {
     title: "PronaX | Prona që kërkon. Shtëpia që meriton.",
     description: "Tregu modern dhe i sigurt i patundshmërive në të gjithë Kosovën.",

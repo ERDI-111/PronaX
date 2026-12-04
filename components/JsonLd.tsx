@@ -1,7 +1,8 @@
 import React from 'react';
 import { PRONAX_TIKTOK_URL } from '@/components/TikTokLink';
+import { getSiteUrl } from '@/lib/seo/site-url';
 
-const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://www.pronax.online';
+const BASE_URL = getSiteUrl();
 
 export function OrganizationJsonLd() {
   const organization = {
