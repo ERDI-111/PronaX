@@ -46,6 +46,7 @@ export default function Footer() {
             <h4 className="text-white font-bold text-xs mb-4 uppercase tracking-wider">Navigimi</h4>
             <ul className="space-y-2.5 text-xs text-slate-400">
               <li><Link href="/" className="hover:text-emerald-400 transition-colors">Ballina</Link></li>
+              <li><Link href="/komuna" className="hover:text-emerald-400 transition-colors">Prona sipas Komunave</Link></li>
               <li><Link href="/dashboard/pronat" className="hover:text-emerald-400 transition-colors">Pronat e Mia</Link></li>
               <li><Link href="/publiko" className="hover:text-emerald-400 transition-colors">Publiko Pronën</Link></li>
               <li><Link href="/krahaso" className="hover:text-emerald-400 transition-colors">Krahaso Pronat</Link></li>
