@@ -14,6 +14,8 @@ import {
   ShieldCheck,
   HelpCircle,
 } from 'lucide-react';
+import { useLanguage } from '@/lib/i18n/LanguageProvider';
+import type { Lang } from '@/lib/i18n/translations';
 
 interface ChatMessage {
   id: string;
@@ -98,44 +100,88 @@ function renderRichChatText(text: string): React.ReactNode {
   });
 }
 
-const QUICK_QUESTIONS_SQ = [
-  'Gjej banesë në Prishtinë nën 80,000 €',
-  'A është publikimi falas dhe pa afat skadimi?',
-  'Si të publikoj një pronë me hartë?',
-  'Si funksionon kalkulatori i kredisë?',
-  'Si ta menaxhoj ose fshij pronën time?',
-];
+const QUICK_QUESTIONS: Record<Lang, string[]> = {
+  sq: [
+    'Gjej banesë në Prishtinë nën 80,000 €',
+    'A është publikimi falas dhe pa afat skadimi?',
+    'Si të publikoj një pronë me hartë?',
+    'Si funksionon kalkulatori i kredisë?',
+    'Si ta menaxhoj ose fshij pronën time?',
+  ],
+  en: [
+    'Find apartment in Prishtina under €80,000',
+    'Is publishing free with no expiration?',
+    'How do I publish a property with map?',
+    'How do I register as an Agency?',
+    'How do I manage or delete my listing?',
+  ],
+  de: [
+    'Wohnung in Prishtina unter 80.000 € finden',
+    'Ist das Inserieren kostenlos und unbefristet?',
+    'Wie veröffentliche ich eine Immobilie mit Karte?',
+    'Wie registriere ich eine Agentur?',
+    'Wie verwalte oder lösche ich mein Inserat?',
+  ],
+};
 
-const QUICK_QUESTIONS_EN = [
-  'Find apartment in Prishtina under €80,000',
-  'Is publishing free with no expiration?',
-  'How do I publish a property with map?',
-  'How do I register as an Agency?',
-  'How do I manage or delete my listing?',
-];
+function getWelcomeContent(lang: Lang): string {
+  if (lang === 'en') {
+    return (
+      'Hello! Welcome to **PronaX Support**. How can we help you today?\n' +
+      '• Search real properties across all 38 Kosovo municipalities\n' +
+      '• 100% free publishing (0 €), no expiration & map placement\n' +
+      '• Account, agencies, managing listings & other questions'
+    );
+  }
+  if (lang === 'de') {
+    return (
+      'Hallo! Willkommen beim **PronaX Support**. Wie können wir helfen?\n' +
+      '• Immobilien in allen 38 Gemeinden des Kosovo suchen\n' +
+      '• 100% kostenlos inserieren (0 €), ohne Ablaufdatum & mit Karte\n' +
+      '• Konto, Agenturen, Inserate verwalten & weitere Fragen'
+    );
+  }
+  return (
+    'Përshëndetje! Mirë se vini te **Mbështetja PronaX**. ' +
+    'Mund t\'ju ndihmojmë shpejt për:\n' +
+    '• Kërkimin e pronave reale në 38 komunat e Kosovës\n' +
+    '• Publikimin 100% falas (0 €), pa afat skadimi dhe vendosjen në hartë\n' +
+    '• Llogarinë, agjencitë, menaxhimin e shpalljeve dhe pyetjet e tjera\n\n' +
+    'Si mund t\'ju ndihmojmë sot?'
+  );
+}
 
 function AICustomerChatbotInner() {
+  const { lang, setLang } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [language, setLanguage] = useState<'sq' | 'en'>('sq');
   const [conversationId, setConversationId] = useState<string>('');
 
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
       role: 'assistant',
-      content:
-        'Përshëndetje! Mirë se vini te **Mbështetja PronaX**. ' +
-        'Mund t\'ju ndihmojmë shpejt për:\n' +
-        '• Kërkimin e pronave reale në 38 komunat e Kosovës\n' +
-        '• Publikimin 100% falas (0 €), pa afat skadimi dhe vendosjen në hartë\n' +
-        '• Llogarinë, agjencitë, menaxhimin e shpalljeve dhe pyetjet e tjera\n\n' +
-        'Si mund t\'ju ndihmojmë sot?',
+      content: getWelcomeContent('sq'),
       timestamp: 'Tani',
     },
   ]);
+
+  // Sync welcome bubble when site language changes before user starts chatting
+  useEffect(() => {
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === 'welcome'
+          ? {
+              ...m,
+              content: getWelcomeContent(lang),
+              timestamp: lang === 'en' ? 'Now' : lang === 'de' ? 'Jetzt' : 'Tani',
+            }
+          : m
+      )
+    );
+  }, [lang]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -181,7 +227,7 @@ function AICustomerChatbotInner() {
           message: text,
           messages: historyPayload,
           conversationId: conversationId || undefined,
-          language,
+          language: lang === 'en' ? 'en' : lang === 'de' ? 'de' : 'sq',
         }),
       });
 
@@ -194,19 +240,30 @@ function AICustomerChatbotInner() {
       const botMessage: ChatMessage = {
         id: `a-${Date.now()}`,
         role: 'assistant',
-        content: data.content || (language === 'sq' ? 'Më falni, nuk arrita të përgjigjem. Provoni përsëri.' : 'Sorry, could not process request.'),
+        content:
+          data.content ||
+          (lang === 'de'
+            ? 'Entschuldigung, die Anfrage konnte nicht verarbeitet werden.'
+            : lang === 'en'
+            ? 'Sorry, could not process request.'
+            : 'Më falni, nuk arrita të përgjigjem. Provoni përsëri.'),
         timestamp: new Date().toLocaleTimeString('sq-AL', { hour: '2-digit', minute: '2-digit' }),
         escalated: data.escalated,
       };
 
       setMessages((prev) => [...prev, botMessage]);
-    } catch (err) {
+    } catch {
       setMessages((prev) => [
         ...prev,
         {
           id: `err-${Date.now()}`,
           role: 'assistant',
-          content: 'Ndodhi një gabim lidhjeje. Ju lutem provoni përsëri ose na kontaktoni në pronaxestate@outlook.com.',
+          content:
+            lang === 'de'
+              ? 'Verbindungsfehler. Bitte versuchen Sie es erneut oder schreiben Sie an pronaxestate@outlook.com.'
+              : lang === 'en'
+              ? 'Connection error. Please try again or contact pronaxestate@outlook.com.'
+              : 'Ndodhi një gabim lidhjeje. Ju lutem provoni përsëri ose na kontaktoni në pronaxestate@outlook.com.',
           timestamp: new Date().toLocaleTimeString('sq-AL', { hour: '2-digit', minute: '2-digit' }),
         },
       ]);
@@ -272,11 +329,11 @@ function AICustomerChatbotInner() {
 
             <div className="flex items-center gap-1">
               <button
-                onClick={() => setLanguage(language === 'sq' ? 'en' : 'sq')}
+                onClick={() => setLang(lang === 'sq' ? 'en' : lang === 'en' ? 'de' : 'sq')}
                 className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-200 hover:bg-slate-700 transition-colors mr-1"
-                title="Ndërro gjuhën (SQ/EN)"
+                title="Ndërro gjuhën (SQ/EN/DE)"
               >
-                {language.toUpperCase()}
+                {lang.toUpperCase()}
               </button>
 
               <button
@@ -364,7 +421,7 @@ function AICustomerChatbotInner() {
               {/* Sugjerime pyetjesh të shpejta */}
               {messages.length <= 2 && (
                 <div className="px-3 py-2 bg-slate-100/70 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 flex gap-1.5 overflow-x-auto scrollbar-none">
-                  {(language === 'en' ? QUICK_QUESTIONS_EN : QUICK_QUESTIONS_SQ).map((q, idx) => (
+                  {QUICK_QUESTIONS[lang].map((q, idx) => (
                     <button
                       key={idx}
                       onClick={() => handleSendMessage(q)}
@@ -390,7 +447,13 @@ function AICustomerChatbotInner() {
                     type="text"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
-                    placeholder={language === 'sq' ? 'Shkruani pyetjen tuaj këtu...' : 'Type your question here...'}
+                    placeholder={
+                      lang === 'de'
+                        ? 'Schreiben Sie Ihre Frage hier...'
+                        : lang === 'en'
+                        ? 'Type your question here...'
+                        : 'Shkruani pyetjen tuaj këtu...'
+                    }
                     maxLength={1000}
                     disabled={isLoading}
                     className="flex-1 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border border-transparent focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-colors"

@@ -57,6 +57,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
           childList: true,
           subtree: true,
           characterData: true,
+          attributes: true,
+          attributeFilter: ['placeholder', 'title', 'aria-label'],
         });
       });
     });
@@ -65,6 +67,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       childList: true,
       subtree: true,
       characterData: true,
+      attributes: true,
+      attributeFilter: ['placeholder', 'title', 'aria-label'],
     });
 
     return () => {
