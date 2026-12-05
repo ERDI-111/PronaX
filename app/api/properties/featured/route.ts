@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { PaymentStore } from '@/lib/payments/store';
+import { hasPanoramaTour, splitPropertyImages } from '@/lib/media/panorama';
+import { getPropertyVideoSources } from '@/lib/media/video';
 
 /**
  * GET /api/properties/featured
@@ -59,19 +61,26 @@ export async function GET() {
     const storeProps = await PaymentStore.getPublicProperties();
     const properties = storeProps
       .slice(0, 6)
-      .map(p => ({
-        id: p.id,
-        title: p.title,
-        price: p.price,
-        type: p.listing_type,
-        category: p.property_type,
-        municipality: p.municipality_id,
-        settlement: p.settlement_id || '',
-        area_m2: p.area_m2 || 0,
-        rooms: p.bedrooms || null,
-        badge: p.plan_id === 'monthly' ? '⭐ Premium' : null,
-        image: p.cover_image || (p.images && p.images[0]) || null,
-      }))
+      .map(p => {
+        const { galleryImages, panoramas } = splitPropertyImages(p.images, p.cover_image);
+        const videoSources = getPropertyVideoSources(p);
+        return {
+          id: p.id,
+          title: p.title,
+          price: p.price,
+          type: p.listing_type,
+          category: p.property_type,
+          municipality: p.municipality_id,
+          settlement: p.settlement_id || '',
+          area_m2: p.area_m2 || 0,
+          rooms: p.bedrooms || null,
+          badge: p.plan_id === 'monthly' ? '⭐ Premium' : null,
+          image: galleryImages[0] || null,
+          has_360: panoramas.length > 0 || hasPanoramaTour(p.images),
+          has_video: videoSources.hasAnyVideo,
+          is_reel: videoSources.isReel,
+        };
+      })
       .filter(p => p.image);
 
     return NextResponse.json({ properties });

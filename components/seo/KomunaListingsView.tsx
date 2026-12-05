@@ -6,6 +6,9 @@ import type { PropertySummary } from '@/lib/payments/types';
 import { SEO_CATEGORY_CONFIGS, type SeoCategoryConfig } from '@/lib/seo/komuna-seo';
 import { getSiteUrl } from '@/lib/seo/site-url';
 import TrustBadge from '@/components/property/TrustBadge';
+import PropertyMediaBadges from '@/components/media/PropertyMediaBadges';
+import { hasPanoramaTour, splitPropertyImages } from '@/lib/media/panorama';
+import { getPropertyVideoSources } from '@/lib/media/video';
 
 interface KomunaListingsViewProps {
   municipality: Municipality;
@@ -208,7 +211,8 @@ export default function KomunaListingsView({
       ) : (
         <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
           {properties.map((p) => {
-            const cover = p.cover_image || (Array.isArray(p.images) ? p.images[0] : null);
+            const cover = splitPropertyImages(p.images, p.cover_image).galleryImages[0] || null;
+            const videoSources = getPropertyVideoSources(p);
             return (
               <Link
                 key={p.id}
@@ -242,6 +246,12 @@ export default function KomunaListingsView({
                       {p.property_type}
                     </span>
                   </div>
+                  <PropertyMediaBadges
+                    has360={hasPanoramaTour(p.images)}
+                    hasVideo={videoSources.hasAnyVideo}
+                    isReel={videoSources.isReel}
+                    className="absolute bottom-3 left-3 z-10"
+                  />
                 </div>
 
                 <div className="p-5 flex-1 flex flex-col justify-between space-y-4">

@@ -14,6 +14,7 @@ import { useLanguage } from '@/lib/i18n/LanguageProvider';
 import { translateCategory } from '@/lib/i18n/translations';
 import { AISmartSearchBar } from '@/components/ai';
 import { useFavorites } from '@/lib/favorites/useFavorites';
+import PropertyMediaBadges from '@/components/media/PropertyMediaBadges';
 
 interface FeaturedPropertyItem {
   id: string;
@@ -27,6 +28,9 @@ interface FeaturedPropertyItem {
   rooms: number | null;
   badge?: string | null;
   image: string;
+  has_360?: boolean;
+  has_video?: boolean;
+  is_reel?: boolean;
 }
 
 const FEATURED_PROPERTIES: FeaturedPropertyItem[] = [];
@@ -390,6 +394,12 @@ export default function HomepageClient() {
                   >
                     <Heart className={`w-3.5 h-3.5 ${isFavorite(property.id) ? 'fill-current' : ''}`} />
                   </button>
+                  <PropertyMediaBadges
+                    has360={property.has_360}
+                    hasVideo={property.has_video}
+                    isReel={property.is_reel}
+                    className="absolute bottom-2.5 left-2.5 z-10"
+                  />
                 </div>
 
                 <div className="p-4 flex flex-col flex-1">

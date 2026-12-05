@@ -11,7 +11,7 @@ import {
   Calendar, Heart, Share2, Flag, Phone, Mail, MessageSquare,
   CheckCircle2, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight,
   Eye, Clock, ExternalLink, Home, Square, Thermometer, Car,
-  Wind, Zap, TreePine, Maximize2, X, Star, Scale
+  Wind, Zap, TreePine, Maximize2, X, Star, Scale, Compass, Film
 } from 'lucide-react';
 import { useCompare } from '@/lib/compare/CompareContext';
 import type { PropertyMarketComparison } from '@/lib/market/stats';
@@ -22,6 +22,9 @@ import { useLanguage } from '@/lib/i18n/LanguageProvider';
 import { useFavorites } from '@/lib/favorites/useFavorites';
 import { AIMarketInsightsCard } from '@/components/ai';
 import PropertyVideoSection from '@/components/PropertyVideoSection';
+import VirtualTour360Viewer from '@/components/media/VirtualTour360Viewer';
+import { splitPropertyImages } from '@/lib/media/panorama';
+import { getPropertyVideoSources } from '@/lib/media/video';
 import { getMunicipality } from '@/lib/locations/kosovo-data';
 import type { MapPropertyItem } from '@/components/map/KosovoInteractiveMap';
 
@@ -189,8 +192,11 @@ function PropertyDetailContent() {
     setTimeout(() => setShowReportModal(false), 2000);
   };
 
+  const { galleryImages, panoramas } = splitPropertyImages(property?.images, property?.cover_image);
+  const videoSources = getPropertyVideoSources(property);
+
   const prevImage = () => setCurrentImageIndex(i => Math.max(0, i - 1));
-  const nextImage = () => setCurrentImageIndex(i => Math.min((property?.images?.length ?? 1) - 1, i + 1));
+  const nextImage = () => setCurrentImageIndex(i => Math.min(Math.max(0, galleryImages.length - 1), i + 1));
 
   if (loading) {
     return (
@@ -226,7 +232,7 @@ function PropertyDetailContent() {
     );
   }
 
-  const images = property.images || [property.cover_image];
+  const images = galleryImages;
   const isForSale = property.listing_type === 'shitje';
   const relatedProperties = Object.values(MOCK_PROPERTIES)
     .filter((p: any) => p.id !== property.id && p.listing_type === property.listing_type)
@@ -343,6 +349,16 @@ function PropertyDetailContent() {
                         <Star className="w-3 h-3" /> Premium
                       </span>
                     )}
+                    {panoramas.length > 0 && (
+                      <span className="text-xs font-black px-3 py-1.5 rounded-full bg-emerald-600/95 text-white shadow-sm flex items-center gap-1">
+                        <Compass className="w-3.5 h-3.5" /> 360° Tur
+                      </span>
+                    )}
+                    {videoSources.hasAnyVideo && (
+                      <span className="text-xs font-black px-3 py-1.5 rounded-full bg-slate-900/85 text-white shadow-sm flex items-center gap-1">
+                        <Film className="w-3.5 h-3.5 text-emerald-400" /> {videoSources.isReel ? 'Video Reel' : 'Video'}
+                      </span>
+                    )}
                   </div>
                   {/* Expand button */}
                   <button className="absolute top-4 right-4 p-2 bg-black/40 text-white rounded-lg hover:bg-black/60 transition-colors backdrop-blur-sm">
@@ -394,6 +410,11 @@ function PropertyDetailContent() {
                 videoFileUrl={property.video_file_url}
                 videoUrl={property.video_url}
               />
+
+              {/* Interactive 360° Virtual Tour */}
+              {panoramas.length > 0 && (
+                <VirtualTour360Viewer scenes={panoramas} />
+              )}
 
               {/* Title & Price */}
               <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-xs">

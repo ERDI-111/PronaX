@@ -7,6 +7,9 @@ import dynamic from 'next/dynamic';
 import { useFavorites } from '@/lib/favorites/useFavorites';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import PropertyMediaBadges from '@/components/media/PropertyMediaBadges';
+import { hasPanoramaTour, splitPropertyImages } from '@/lib/media/panorama';
+import { getPropertyVideoSources } from '@/lib/media/video';
 import { 
   KOSOVO_MUNICIPALITIES, 
   PROPERTY_CATEGORIES, 
@@ -439,13 +442,19 @@ function SearchPageContent() {
                 >
                   <div className="relative aspect-video bg-slate-100 overflow-hidden">
                     <img
-                      src={p.cover_image || (p.images && p.images[0]) || '/images/cities/prishtine.jpg'}
+                      src={splitPropertyImages(p.images, p.cover_image).galleryImages[0] || '/images/cities/prishtine.jpg'}
                       alt={p.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <span className="absolute top-3 left-3 bg-emerald-600 text-white font-bold text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-lg shadow">
                       {p.listing_type === 'shitje' ? t('filter.sale') : t('filter.rent')}
                     </span>
+                    <PropertyMediaBadges
+                      has360={hasPanoramaTour(p.images)}
+                      hasVideo={getPropertyVideoSources(p).hasAnyVideo}
+                      isReel={getPropertyVideoSources(p).isReel}
+                      className="absolute bottom-3 left-3 z-10"
+                    />
                     
                     <button
                       onClick={(e) => toggleFavorite(p.id, e)}

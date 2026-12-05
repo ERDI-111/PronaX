@@ -14,6 +14,9 @@ import {
 import { SecuritySanitizer } from '@/lib/security/sanitize';
 import { AIListingAssistantModal } from '@/components/ai';
 import PropertyVideoSection from '@/components/PropertyVideoSection';
+import VirtualTour360Viewer from '@/components/media/VirtualTour360Viewer';
+import { decodePanoramaScene, encodePanoramaUrl } from '@/lib/media/panorama';
+import { isReelVideoUrl, withReelHash } from '@/lib/media/video';
 
 const LocationPickerMap = dynamic(
   () => import('@/components/map/LocationPickerMap'),
@@ -50,6 +53,8 @@ import {
   Check,
   Video,
   FileVideo,
+  Film,
+  Compass,
   X
 } from 'lucide-react';
 export default function PropertyPublishingWizard() {
@@ -62,6 +67,8 @@ export default function PropertyPublishingWizard() {
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [videoUploadError, setVideoUploadError] = useState<string | null>(null);
   const [videoLocalPreview, setVideoLocalPreview] = useState('');
+  const [videoOrientation, setVideoOrientation] = useState<'landscape' | 'reel'>('landscape');
+  const [panoramaScenes, setPanoramaScenes] = useState<Array<{ cleanUrl: string; label: string }>>([]);
   const settlementListId = useId();
 
   // User Authentication State
@@ -158,6 +165,7 @@ export default function PropertyPublishingWizard() {
   });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const panoramaInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
 
   const selectedMunicipality = getMunicipality(formData.municipality_id) || KOSOVO_MUNICIPALITIES[0];
@@ -183,19 +191,15 @@ export default function PropertyPublishingWizard() {
     fileInputRef.current?.click();
   };
 
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-
-    if (formData.images.length + files.length > 30) {
-      alert('Keni arritur numrin maksimal prej 30 fotografive.');
-      return;
+  const readValidatedImages = async (files: FileList, maxAllowed: number, existingCount: number): Promise<string[]> => {
+    if (existingCount + files.length > maxAllowed) {
+      alert(`Keni arritur numrin maksimal prej ${maxAllowed} fotografive.`);
+      return [];
     }
 
     const readers: Promise<string>[] = [];
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      // Max 10MB per image
       if (file.size > 10 * 1024 * 1024) {
         alert(`Skedari "${file.name}" është më i madh se 10 MB. Ju lutem zgjidhni foto nën 10 MB.`);
         continue;
@@ -217,12 +221,47 @@ export default function PropertyPublishingWizard() {
       );
     }
 
-    const loadedDataUrls = await Promise.all(readers);
+    return Promise.all(readers);
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    const loadedDataUrls = await readValidatedImages(files, 30, formData.images.length);
     if (loadedDataUrls.length > 0) {
       updateField('images', [...formData.images, ...loadedDataUrls]);
     }
 
     if (e.target) e.target.value = '';
+  };
+
+  const handlePanoramaUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    const loadedDataUrls = await readValidatedImages(files, 6, panoramaScenes.length);
+    if (loadedDataUrls.length > 0) {
+      setPanoramaScenes((prev) => [
+        ...prev,
+        ...loadedDataUrls.map((cleanUrl, idx) => ({
+          cleanUrl,
+          label: `Pamja 360° #${prev.length + idx + 1}`,
+        })),
+      ]);
+    }
+
+    if (e.target) e.target.value = '';
+  };
+
+  const handlePanoramaLabelChange = (index: number, label: string) => {
+    setPanoramaScenes((prev) =>
+      prev.map((item, idx) => (idx === index ? { ...item, label } : item))
+    );
+  };
+
+  const handleRemovePanorama = (index: number) => {
+    setPanoramaScenes((prev) => prev.filter((_, idx) => idx !== index));
   };
 
   // Open native device File Explorer / Gallery for video
@@ -408,13 +447,26 @@ export default function PropertyPublishingWizard() {
       }
 
       // Submit complete property data to backend (always 100% free & no expiration)
+      const encodedPanoramas = panoramaScenes.map((scene) =>
+        encodePanoramaUrl(scene.cleanUrl, scene.label)
+      );
+      const isReel = videoOrientation === 'reel';
+      const payload = {
+        ...formData,
+        images: [...formData.images, ...encodedPanoramas],
+        video_file_url: formData.video_file_url
+          ? withReelHash(formData.video_file_url, isReel)
+          : '',
+        video_url: formData.video_url
+          ? withReelHash(formData.video_url, isReel)
+          : '',
+        planId: 'free',
+      };
+
       const res = await fetch('/api/properties', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...formData,
-          planId: 'free',
-        }),
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json();
@@ -1043,6 +1095,35 @@ export default function PropertyPublishingWizard() {
                   </p>
                 </div>
 
+                {/* Video Format Selector (16:9 Landscape vs 9:16 Vertical Reel) */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-bold text-slate-600 mr-1">Formati i Videos:</span>
+                  <button
+                    type="button"
+                    onClick={() => setVideoOrientation('landscape')}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-all flex items-center gap-1.5 ${
+                      videoOrientation === 'landscape'
+                        ? 'bg-[#0B192C] text-white border-[#0B192C]'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Video className="w-3.5 h-3.5" />
+                    <span>Video Horizontale (16:9)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVideoOrientation('reel')}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-all flex items-center gap-1.5 ${
+                      videoOrientation === 'reel'
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Film className="w-3.5 h-3.5" />
+                    <span>Video Reel Vertikale (9:16)</span>
+                  </button>
+                </div>
+
                 {/* Local Video Upload Option */}
                 <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
                   <div className="flex items-center justify-between">
@@ -1085,13 +1166,25 @@ export default function PropertyPublishingWizard() {
                           <div className="text-[10px] text-emerald-700">Video u ruajt dhe do të shfaqet publikisht pas publikimit</div>
                         </div>
                       </div>
-                      <div className="rounded-xl overflow-hidden bg-black aspect-video border border-slate-200">
+                      <div
+                        className={
+                          videoOrientation === 'reel'
+                            ? 'rounded-2xl overflow-hidden bg-black aspect-[9/16] max-w-[240px] mx-auto border border-slate-200'
+                            : 'rounded-xl overflow-hidden bg-black aspect-video border border-slate-200'
+                        }
+                      >
                         <video
                           src={videoLocalPreview || formData.video_file_url}
                           controls
                           playsInline
                           preload="metadata"
-                          className="w-full h-full object-contain"
+                          onLoadedMetadata={(e) => {
+                            const v = e.currentTarget;
+                            if (v.videoWidth > 0 && v.videoHeight > v.videoWidth) {
+                              setVideoOrientation('reel');
+                            }
+                          }}
+                          className={videoOrientation === 'reel' ? 'w-full h-full object-cover' : 'w-full h-full object-contain'}
                         />
                       </div>
                     </div>
@@ -1109,15 +1202,91 @@ export default function PropertyPublishingWizard() {
 
                 {/* YouTube / Vimeo Link Option */}
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Ose Vendosni Link të Videos (YouTube / Vimeo)</label>
+                  <label className="font-bold text-slate-700 block mb-1">Ose Vendosni Link të Videos (YouTube / Shorts / Vimeo)</label>
                   <input
                     type="url"
                     value={formData.video_url}
-                    onChange={(e) => updateField('video_url', e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      updateField('video_url', val);
+                      if (isReelVideoUrl(val)) {
+                        setVideoOrientation('reel');
+                      }
+                    }}
                     placeholder="https://www.youtube.com/watch?v=... ose https://vimeo.com/..."
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
                   />
                 </div>
+              </div>
+
+              {/* 360° Virtual Tour Section */}
+              <div className="pt-4 border-t border-slate-200 space-y-4">
+                <input
+                  ref={panoramaInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  onChange={handlePanoramaUpload}
+                  className="hidden"
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
+                      <Compass className="w-4 h-4 text-emerald-600" />
+                      <span>Tur Virtual 360° (Opsionale, deri 6 pamje)</span>
+                    </span>
+                    <p className="text-slate-500 mt-0.5">
+                      Ngarkoni foto panoramike 360° (equirectangular ose panoramë e gjerë) për blerësit që duan të shikojnë dhomat interaktivisht.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => panoramaInputRef.current?.click()}
+                    disabled={panoramaScenes.length >= 6}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs flex items-center gap-1.5 disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Shto Pamje 360° ({panoramaScenes.length}/6)</span>
+                  </button>
+                </div>
+
+                {panoramaScenes.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {panoramaScenes.map((scene, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2"
+                      >
+                        <div className="relative rounded-xl overflow-hidden aspect-[2/1] bg-slate-900">
+                          <img
+                            src={scene.cleanUrl}
+                            alt={scene.label}
+                            className="w-full h-full object-cover"
+                          />
+                          <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold">
+                            360°
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemovePanorama(idx)}
+                            className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/60 hover:bg-rose-600 text-white transition-colors"
+                            title="Hiq pamjen 360°"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          value={scene.label}
+                          onChange={(e) => handlePanoramaLabelChange(idx, e.target.value)}
+                          placeholder="Emri i dhomës (p.sh. Salloni, Kuzhina)"
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1268,11 +1437,24 @@ export default function PropertyPublishingWizard() {
               </div>
 
               <PropertyVideoSection
-                videoFileUrl={formData.video_file_url || videoLocalPreview}
-                videoUrl={formData.video_url}
+                videoFileUrl={
+                  formData.video_file_url || videoLocalPreview
+                    ? withReelHash(formData.video_file_url || videoLocalPreview, videoOrientation === 'reel')
+                    : ''
+                }
+                videoUrl={formData.video_url ? withReelHash(formData.video_url, videoOrientation === 'reel') : ''}
                 allowBlobPreview
                 title="Video Prezantimi (Pamje)"
               />
+
+              {panoramaScenes.length > 0 && (
+                <VirtualTour360Viewer
+                  scenes={panoramaScenes.map((scene, idx) =>
+                    decodePanoramaScene(encodePanoramaUrl(scene.cleanUrl, scene.label), idx)
+                  )}
+                  title="Tur Virtual 360° (Pamje)"
+                />
+              )}
             </div>
           )}
 

@@ -2,10 +2,35 @@ const SAFE_ID_REGEX = /^[A-Za-z0-9_-]{6,20}$/;
 const SAFE_VIMEO_REGEX = /^\d{5,15}$/;
 const DIRECT_VIDEO_DATA_URI_REGEX = /^data:video\/(mp4|webm|ogg|quicktime|x-m4v);base64,[A-Za-z0-9+/=]+$/i;
 const DIRECT_VIDEO_PATH_REGEX = /^\/api\/properties\/video\/[A-Za-z0-9._-]+$/;
+const REEL_MARKER = '#reel';
+
+export function stripVideoHash(rawUrl: string): string {
+  const idx = rawUrl.indexOf(REEL_MARKER);
+  if (idx === -1) return rawUrl.trim();
+  return rawUrl.slice(0, idx).trim();
+}
+
+export function withReelHash(rawUrl: string, isReel: boolean): string {
+  const clean = stripVideoHash(rawUrl);
+  if (!clean) return '';
+  return isReel ? `${clean}${REEL_MARKER}` : clean;
+}
+
+export function isReelVideoUrl(rawUrl?: string | null): boolean {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  const trimmed = rawUrl.trim();
+  if (trimmed.includes(REEL_MARKER)) return true;
+  try {
+    const u = new URL(stripVideoHash(trimmed));
+    return u.pathname.includes('/shorts/');
+  } catch {
+    return false;
+  }
+}
 
 export function parseYouTubeId(rawUrl: string): string | null {
   try {
-    const u = new URL(rawUrl.trim());
+    const u = new URL(stripVideoHash(rawUrl));
     const host = u.hostname.replace(/^www\./, '').toLowerCase();
     let candidate: string | null = null;
 
@@ -27,7 +52,7 @@ export function parseYouTubeId(rawUrl: string): string | null {
 
 export function parseVimeoId(rawUrl: string): string | null {
   try {
-    const u = new URL(rawUrl.trim());
+    const u = new URL(stripVideoHash(rawUrl));
     const host = u.hostname.replace(/^www\./, '').toLowerCase();
     if (host !== 'vimeo.com' && host !== 'player.vimeo.com') return null;
 
@@ -50,7 +75,7 @@ export function getVideoEmbedUrl(rawUrl?: string | null): string | null {
 
 export function isPlayableUploadedVideoUrl(rawUrl?: string | null, allowBlob = false): boolean {
   if (!rawUrl || typeof rawUrl !== 'string') return false;
-  const trimmed = rawUrl.trim();
+  const trimmed = stripVideoHash(rawUrl);
   if (!trimmed) return false;
 
   if (allowBlob && trimmed.startsWith('blob:')) return true;
@@ -72,18 +97,21 @@ export function getPropertyVideoSources(property?: {
   video_url?: string | null;
 } | null) {
   const uploadedUrl = isPlayableUploadedVideoUrl(property?.video_file_url)
-    ? property!.video_file_url!.trim()
+    ? stripVideoHash(property!.video_file_url!)
     : null;
 
   const rawExternal = typeof property?.video_url === 'string' ? property.video_url.trim() : '';
   const embedUrl = rawExternal ? getVideoEmbedUrl(rawExternal) : null;
   const directExternalUrl =
-    !embedUrl && isPlayableUploadedVideoUrl(rawExternal) ? rawExternal : null;
+    !embedUrl && isPlayableUploadedVideoUrl(rawExternal) ? stripVideoHash(rawExternal) : null;
+
+  const isReel = isReelVideoUrl(property?.video_file_url) || isReelVideoUrl(property?.video_url);
 
   return {
     uploadedUrl,
     embedUrl,
     directExternalUrl,
+    isReel,
     hasAnyVideo: Boolean(uploadedUrl || embedUrl || directExternalUrl),
   };
 }

@@ -2128,6 +2128,46 @@ const PHRASES: Record<string, { en: string; de: string }> = {
     en: 'Main neighborhoods and settlements in',
     de: 'Wichtigste Stadtteile und Ortschaften in',
   },
+
+  // 360° Virtual Tour & Vertical Video Reels
+  '360° Tur': { en: '360° Tour', de: '360°-Tour' },
+  'Tur Virtual 360°': { en: '360° Virtual Tour', de: '360°-Virtueller Rundgang' },
+  'Tur Virtual 360° (Pamje)': { en: '360° Virtual Tour (Preview)', de: '360°-Virtueller Rundgang (Vorschau)' },
+  'Tur Virtual 360° (Opsionale, deri 6 pamje)': {
+    en: '360° Virtual Tour (Optional, up to 6 scenes)',
+    de: '360°-Virtueller Rundgang (Optional, bis zu 6 Ansichten)',
+  },
+  'Ngarkoni foto panoramike 360° (equirectangular ose panoramë e gjerë) për blerësit që duan të shikojnë dhomat interaktivisht.': {
+    en: 'Upload 360° panoramic photos (equirectangular or wide panorama) for buyers who want to explore rooms interactively.',
+    de: 'Laden Sie 360°-Panoramafotos (äquirektangulär oder Weitwinkelpanorama) für Käufer hoch, die Räume interaktiv erkunden möchten.',
+  },
+  'Hiq pamjen 360°': { en: 'Remove 360° scene', de: '360°-Ansicht entfernen' },
+  'Emri i dhomës (p.sh. Salloni, Kuzhina)': {
+    en: 'Room name (e.g. Living Room, Kitchen)',
+    de: 'Raumname (z. B. Wohnzimmer, Küche)',
+  },
+  'Po ngarkohet pamja 360°...': { en: 'Loading 360° view...', de: '360°-Ansicht wird geladen...' },
+  'Nuk u arrit të ngarkohej imazhi panoramik 360°.': {
+    en: 'Could not load 360° panoramic image.',
+    de: 'Das 360°-Panoramabild konnte nicht geladen werden.',
+  },
+  'Tërhiqni për të rrotulluar 360°': { en: 'Drag to look around 360°', de: 'Ziehen zum 360°-Umschauen' },
+  'Ndalo rrotullimin automatik': { en: 'Pause auto-rotate', de: 'Automatische Drehung pausieren' },
+  'Fillo rrotullimin automatik': { en: 'Start auto-rotate', de: 'Automatische Drehung starten' },
+  'Afro (Zoom In)': { en: 'Zoom In', de: 'Vergrößern' },
+  'Afro': { en: 'Zoom In', de: 'Vergrößern' },
+  'Largo (Zoom Out)': { en: 'Zoom Out', de: 'Verkleinern' },
+  'Largo': { en: 'Zoom Out', de: 'Verkleinern' },
+  'Rivendos pamjen': { en: 'Reset view', de: 'Ansicht zurücksetzen' },
+  'Ekran i plotë': { en: 'Fullscreen', de: 'Vollbild' },
+  'Dil nga ekrani i plotë': { en: 'Exit fullscreen', de: 'Vollbild beenden' },
+  'Formati i Videos:': { en: 'Video Format:', de: 'Videoformat:' },
+  'Video Horizontale (16:9)': { en: 'Horizontal Video (16:9)', de: 'Horizontales Video (16:9)' },
+  'Video Reel Vertikale (9:16)': { en: 'Vertical Reel Video (9:16)', de: 'Vertikales Reel-Video (9:16)' },
+  'Ose Vendosni Link të Videos (YouTube / Shorts / Vimeo)': {
+    en: 'Or Paste a Video Link (YouTube / Shorts / Vimeo)',
+    de: 'Oder Videolink einfügen (YouTube / Shorts / Vimeo)',
+  },
 };
 
 const LOWER_INDEX = new Map<string, { en: string; de: string }>();
@@ -2136,6 +2176,8 @@ for (const [sq, val] of Object.entries(PHRASES)) {
 }
 
 const FRAGMENT_RULES: Array<{ re: RegExp; en: string; de: string }> = [
+  { re: /^Pamja 360° #(\d+)$/i, en: '360° View #$1', de: '360°-Ansicht #$1' },
+  { re: /^Shto Pamje 360° \((\d+)\/(\d+)\)$/i, en: 'Add 360° Scene ($1/$2)', de: '360°-Ansicht hinzufügen ($1/$2)' },
   { re: /^Pronat e Mia të Preferuara \((\d+)\)$/i, en: 'My Favorite Properties ($1)', de: 'Meine Lieblingsimmobilien ($1)' },
   { re: /^Krahasimi i Pronave \((\d+)\/(\d+)\)$/i, en: 'Property Comparison ($1/$2)', de: 'Immobilienvergleich ($1/$2)' },
   { re: /^Pjesëmarrja Vetjake \((\d+)%\)$/i, en: 'Down Payment ($1%)', de: 'Eigenkapital ($1%)' },
