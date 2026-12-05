@@ -21,7 +21,9 @@ import {
   ShieldCheck,
   ChevronRight,
   X,
-  Trash2
+  Trash2,
+  Pencil,
+  ExternalLink
 } from 'lucide-react';
 
 export default function MyPropertiesPage() {
@@ -285,7 +287,27 @@ export default function MyPropertiesPage() {
                       </div>
 
                       {/* Action buttons */}
-                      <div className="flex items-center gap-2 w-full sm:w-auto">
+                      <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        {/* View property */}
+                        <Link
+                          href={`/prona/${prop.id}`}
+                          className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                          title="Shiko pronën"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>Shiko</span>
+                        </Link>
+
+                        {/* Edit property */}
+                        <Link
+                          href={`/publiko?edit=${prop.id}`}
+                          className="px-3 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                          title="Edito pronën"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>Edito</span>
+                        </Link>
+
                         {/* Delete property */}
                         <button
                           type="button"

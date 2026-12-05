@@ -15,8 +15,9 @@ import { SecuritySanitizer } from '@/lib/security/sanitize';
 import { AIListingAssistantModal } from '@/components/ai';
 import PropertyVideoSection from '@/components/PropertyVideoSection';
 import VirtualTour360Viewer from '@/components/media/VirtualTour360Viewer';
-import { decodePanoramaScene, encodePanoramaUrl } from '@/lib/media/panorama';
-import { isReelVideoUrl, withReelHash } from '@/lib/media/video';
+import { decodePanoramaScene, encodePanoramaUrl, splitPropertyImages } from '@/lib/media/panorama';
+import { isReelVideoUrl, stripVideoHash, withReelHash } from '@/lib/media/video';
+import { EXTRA_FEATURE_OPTIONS, encodeExtraSpecs, extractExtraSpecs } from '@/lib/media/specs';
 
 const LocationPickerMap = dynamic(
   () => import('@/components/map/LocationPickerMap'),
@@ -69,6 +70,9 @@ export default function PropertyPublishingWizard() {
   const [videoLocalPreview, setVideoLocalPreview] = useState('');
   const [videoOrientation, setVideoOrientation] = useState<'landscape' | 'reel'>('landscape');
   const [panoramaScenes, setPanoramaScenes] = useState<Array<{ cleanUrl: string; label: string }>>([]);
+  const [extraFeatures, setExtraFeatures] = useState<string[]>([]);
+  const [editPropertyId, setEditPropertyId] = useState<string | null>(null);
+  const [loadingEdit, setLoadingEdit] = useState(false);
   const settlementListId = useId();
 
   // User Authentication State
@@ -169,6 +173,86 @@ export default function PropertyPublishingWizard() {
   const videoInputRef = useRef<HTMLInputElement>(null);
 
   const selectedMunicipality = getMunicipality(formData.municipality_id) || KOSOVO_MUNICIPALITIES[0];
+
+  const toggleExtraFeature = (key: string) => {
+    setExtraFeatures((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const editId = params.get('edit');
+    if (!editId) return;
+
+    let active = true;
+    setEditPropertyId(editId);
+    setLoadingEdit(true);
+
+    (async () => {
+      try {
+        const res = await fetch(`/api/properties/${encodeURIComponent(editId)}`, { cache: 'no-store' });
+        const data = await res.json();
+        const p = data?.property;
+        if (!active || !res.ok || !p) return;
+
+        const { cleanDescription, featureKeys } = extractExtraSpecs(p.description);
+        const { galleryImages, panoramas } = splitPropertyImages(p.images, p.cover_image);
+        const coverIdx = p.cover_image ? Math.max(0, galleryImages.indexOf(p.cover_image)) : 0;
+
+        setFormData((prev) => ({
+          ...prev,
+          listing_type: p.listing_type === 'qira' ? 'qira' : 'shitje',
+          property_type: p.property_type || prev.property_type,
+          title: p.title || '',
+          description: cleanDescription,
+          price: p.price != null ? String(p.price) : '',
+          currency: p.currency || 'EUR',
+          municipality_id: p.municipality_id || p.municipality_name || 'Prishtinë',
+          settlement_id: p.settlement_id || p.settlement_name || '',
+          address: p.address || '',
+          area_m2: p.area_m2 != null ? String(p.area_m2) : '',
+          lat: Number(p.lat) || prev.lat,
+          lng: Number(p.lng) || prev.lng,
+          bedrooms: p.bedrooms != null ? String(p.bedrooms) : prev.bedrooms,
+          bathrooms: p.bathrooms != null ? String(p.bathrooms) : prev.bathrooms,
+          living_rooms: p.living_rooms != null ? String(p.living_rooms) : prev.living_rooms,
+          floor: p.floor != null ? String(p.floor) : '',
+          total_floors: p.total_floors != null ? String(p.total_floors) : '',
+          year_built: p.year_built != null ? String(p.year_built) : '',
+          furnished: p.furnished || 'po',
+          heating_type: p.heating_type || 'Termokos (Ngrohje Qendrore)',
+          balcony: Boolean(p.has_balcony),
+          parking: Boolean(p.has_parking),
+          elevator: Boolean(p.has_elevator),
+          air_conditioning: Boolean(p.has_ac),
+          images: galleryImages,
+          cover_image_index: coverIdx,
+          video_url: p.video_url ? stripVideoHash(p.video_url) : '',
+          video_file_url: p.video_file_url ? stripVideoHash(p.video_file_url) : '',
+          video_file_name: p.video_file_url ? 'Video e ngarkuar' : '',
+          seller_name: p.owner_name || prev.seller_name,
+          seller_phone: p.owner_phone || prev.seller_phone,
+          seller_email: p.owner_email || prev.seller_email,
+          seller_type: p.owner_type === 'agjenci' ? 'agency' : 'private',
+        }));
+
+        setExtraFeatures(featureKeys);
+        setPanoramaScenes(panoramas.map((s) => ({ cleanUrl: s.url, label: s.label })));
+        if (isReelVideoUrl(p.video_file_url) || isReelVideoUrl(p.video_url)) {
+          setVideoOrientation('reel');
+        }
+      } catch (e) {
+        console.error('Failed to load property for edit:', e);
+      } finally {
+        if (active) setLoadingEdit(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const updateField = (field: string, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -453,6 +537,7 @@ export default function PropertyPublishingWizard() {
       const isReel = videoOrientation === 'reel';
       const payload = {
         ...formData,
+        description: encodeExtraSpecs(formData.description || '', extraFeatures),
         images: [...formData.images, ...encodedPanoramas],
         video_file_url: formData.video_file_url
           ? withReelHash(formData.video_file_url, isReel)
@@ -463,8 +548,11 @@ export default function PropertyPublishingWizard() {
         planId: 'free',
       };
 
-      const res = await fetch('/api/properties', {
-        method: 'POST',
+      const targetUrl = editPropertyId
+        ? `/api/properties/${encodeURIComponent(editPropertyId)}`
+        : '/api/properties';
+      const res = await fetch(targetUrl, {
+        method: editPropertyId ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
@@ -479,7 +567,7 @@ export default function PropertyPublishingWizard() {
         return;
       }
 
-      router.push(`/prona/${data.propertyId}`);
+      router.push(`/prona/${editPropertyId || data.propertyId}`);
     } catch (err: any) {
       setError(err.message || 'Dështoi ruajtja e pronës.');
       setSubmitting(false);
@@ -564,7 +652,7 @@ export default function PropertyPublishingWizard() {
           </div>
 
           {/* Steps title bar */}
-          <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between">
+          <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <h1 className="text-2xl sm:text-3xl font-black text-[#0B192C] tracking-tight">
               {currentStep === 1 && 'Hapi 1: Zgjidhni Qëllimin e Pronës'}
               {currentStep === 2 && 'Hapi 2: Zgjidhni Kategorinë e Pronës'}
@@ -573,8 +661,13 @@ export default function PropertyPublishingWizard() {
               {currentStep === 5 && 'Hapi 5: Fotografitë dhe Mediat (1–30 Foto)'}
               {currentStep === 6 && 'Hapi 6: Informacionet e Shitësit'}
               {currentStep === 7 && 'Hapi 7: Pamja Paraprake e Shpalljes'}
-              {currentStep === 8 && 'Hapi 8: Konfirmimi & Publikimi Falas'}
+              {currentStep === 8 && (editPropertyId ? 'Hapi 8: Konfirmimi & Ruajtja e Ndryshimeve' : 'Hapi 8: Konfirmimi & Publikimi Falas')}
             </h1>
+            {editPropertyId && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold shrink-0">
+                {loadingEdit ? 'Duke ngarkuar të dhënat...' : 'Duke edituar pronën'}
+              </span>
+            )}
           </div>
         </div>
 
@@ -792,7 +885,7 @@ export default function PropertyPublishingWizard() {
               {/* If Apartment or House */}
               {!isLand && !isCommercial && (
                 <>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                     <div>
                       <label className="font-bold text-slate-700 block mb-1">Dhoma Gjumi</label>
                       <select 
@@ -805,7 +898,18 @@ export default function PropertyPublishingWizard() {
                     </div>
 
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Banjo</label>
+                      <label className="font-bold text-slate-700 block mb-1">Sallone / Dhoma Dite</label>
+                      <select 
+                        value={formData.living_rooms}
+                        onChange={(e) => updateField('living_rooms', e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                      >
+                        <option>1</option><option>2</option><option>3</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">Banjo / WC</label>
                       <select 
                         value={formData.bathrooms}
                         onChange={(e) => updateField('bathrooms', e.target.value)}
@@ -821,6 +925,18 @@ export default function PropertyPublishingWizard() {
                         type="number"
                         value={formData.floor}
                         onChange={(e) => updateField('floor', e.target.value)}
+                        placeholder="p.sh. 0 për përdhes"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">Gjithsej Kate</label>
+                      <input 
+                        type="number"
+                        value={formData.total_floors}
+                        onChange={(e) => updateField('total_floors', e.target.value)}
+                        placeholder="p.sh. 7"
                         className="w-full px-3 py-2 rounded-xl border border-slate-200"
                       />
                     </div>
@@ -861,50 +977,69 @@ export default function PropertyPublishingWizard() {
                         <option>Ngrohje me Rrymë</option>
                         <option>Pompë Termike</option>
                         <option>Pelet / Dru</option>
+                        <option>Gazi</option>
                       </select>
                     </div>
                   </div>
 
-                  <div className="pt-2 grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <label className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer">
-                      <input 
-                        type="checkbox" 
-                        checked={formData.balcony}
-                        onChange={(e) => updateField('balcony', e.target.checked)}
-                        className="w-4 h-4 text-emerald-600 rounded"
-                      />
-                      <span>Ballkon</span>
-                    </label>
+                  <div className="pt-2 space-y-2">
+                    <span className="font-bold text-slate-700 block">Veçori &amp; Pajisje</span>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <label className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+                        <input 
+                          type="checkbox" 
+                          checked={formData.balcony}
+                          onChange={(e) => updateField('balcony', e.target.checked)}
+                          className="w-4 h-4 text-emerald-600 rounded"
+                        />
+                        <span>Ballkon</span>
+                      </label>
 
-                    <label className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer">
-                      <input 
-                        type="checkbox" 
-                        checked={formData.parking}
-                        onChange={(e) => updateField('parking', e.target.checked)}
-                        className="w-4 h-4 text-emerald-600 rounded"
-                      />
-                      <span>Parking / Garazh</span>
-                    </label>
+                      <label className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+                        <input 
+                          type="checkbox" 
+                          checked={formData.parking}
+                          onChange={(e) => updateField('parking', e.target.checked)}
+                          className="w-4 h-4 text-emerald-600 rounded"
+                        />
+                        <span>Parking / Garazh</span>
+                      </label>
 
-                    <label className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer">
-                      <input 
-                        type="checkbox" 
-                        checked={formData.elevator}
-                        onChange={(e) => updateField('elevator', e.target.checked)}
-                        className="w-4 h-4 text-emerald-600 rounded"
-                      />
-                      <span>Ashensor</span>
-                    </label>
+                      <label className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+                        <input 
+                          type="checkbox" 
+                          checked={formData.elevator}
+                          onChange={(e) => updateField('elevator', e.target.checked)}
+                          className="w-4 h-4 text-emerald-600 rounded"
+                        />
+                        <span>Ashensor</span>
+                      </label>
 
-                    <label className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer">
-                      <input 
-                        type="checkbox" 
-                        checked={formData.air_conditioning}
-                        onChange={(e) => updateField('air_conditioning', e.target.checked)}
-                        className="w-4 h-4 text-emerald-600 rounded"
-                      />
-                      <span>Klimatizim</span>
-                    </label>
+                      <label className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+                        <input 
+                          type="checkbox" 
+                          checked={formData.air_conditioning}
+                          onChange={(e) => updateField('air_conditioning', e.target.checked)}
+                          className="w-4 h-4 text-emerald-600 rounded"
+                        />
+                        <span>Klimatizim</span>
+                      </label>
+
+                      {EXTRA_FEATURE_OPTIONS.filter((opt) => opt.group === 'residential').map((opt) => (
+                        <label
+                          key={opt.key}
+                          className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={extraFeatures.includes(opt.key)}
+                            onChange={() => toggleExtraFeature(opt.key)}
+                            className="w-4 h-4 text-emerald-600 rounded"
+                          />
+                          <span>{opt.label}</span>
+                        </label>
+                      ))}
+                    </div>
                   </div>
                 </>
               )}
@@ -928,35 +1063,20 @@ export default function PropertyPublishingWizard() {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <label className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer">
-                      <input 
-                        type="checkbox" 
-                        checked={formData.construction_permission}
-                        onChange={(e) => updateField('construction_permission', e.target.checked)}
-                        className="w-4 h-4 text-emerald-600 rounded"
-                      />
-                      <span>Leje Ndërtimi</span>
-                    </label>
-
-                    <label className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer">
-                      <input 
-                        type="checkbox" 
-                        checked={formData.road_access}
-                        onChange={(e) => updateField('road_access', e.target.checked)}
-                        className="w-4 h-4 text-emerald-600 rounded"
-                      />
-                      <span>Qasje në Rrugë Asfalti</span>
-                    </label>
-
-                    <label className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer">
-                      <input 
-                        type="checkbox" 
-                        checked={formData.utilities_available}
-                        onChange={(e) => updateField('utilities_available', e.target.checked)}
-                        className="w-4 h-4 text-emerald-600 rounded"
-                      />
-                      <span>Ujë & Rrymë në Vend</span>
-                    </label>
+                    {EXTRA_FEATURE_OPTIONS.filter((opt) => opt.group === 'land').map((opt) => (
+                      <label
+                        key={opt.key}
+                        className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={extraFeatures.includes(opt.key)}
+                          onChange={() => toggleExtraFeature(opt.key)}
+                          className="w-4 h-4 text-emerald-600 rounded"
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    ))}
                   </div>
                 </div>
               )}
@@ -964,8 +1084,8 @@ export default function PropertyPublishingWizard() {
               {/* If Commercial */}
               {isCommercial && (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <div className="col-span-2">
                       <label className="font-bold text-slate-700 block mb-1">Qëllimi i Përdorimit</label>
                       <input 
                         type="text"
@@ -976,7 +1096,7 @@ export default function PropertyPublishingWizard() {
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Numri i Hapësirave / Zyrave</label>
+                      <label className="font-bold text-slate-700 block mb-1">Hapësira / Zyra</label>
                       <input 
                         type="number"
                         value={formData.commercial_rooms}
@@ -984,6 +1104,78 @@ export default function PropertyPublishingWizard() {
                         className="w-full px-3 py-2 rounded-xl border border-slate-200"
                       />
                     </div>
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">Banjo / WC</label>
+                      <select
+                        value={formData.bathrooms}
+                        onChange={(e) => updateField('bathrooms', e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                      >
+                        <option>1</option><option>2</option><option>3</option><option>4+</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">Kati</label>
+                      <input
+                        type="number"
+                        value={formData.floor}
+                        onChange={(e) => updateField('floor', e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">Viti i Ndërtimit</label>
+                      <input
+                        type="number"
+                        value={formData.year_built}
+                        onChange={(e) => updateField('year_built', e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <label className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+                      <input
+                        type="checkbox"
+                        checked={formData.parking}
+                        onChange={(e) => updateField('parking', e.target.checked)}
+                        className="w-4 h-4 text-emerald-600 rounded"
+                      />
+                      <span>Parking / Garazh</span>
+                    </label>
+                    <label className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+                      <input
+                        type="checkbox"
+                        checked={formData.elevator}
+                        onChange={(e) => updateField('elevator', e.target.checked)}
+                        className="w-4 h-4 text-emerald-600 rounded"
+                      />
+                      <span>Ashensor</span>
+                    </label>
+                    <label className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+                      <input
+                        type="checkbox"
+                        checked={formData.air_conditioning}
+                        onChange={(e) => updateField('air_conditioning', e.target.checked)}
+                        className="w-4 h-4 text-emerald-600 rounded"
+                      />
+                      <span>Klimatizim</span>
+                    </label>
+                    {EXTRA_FEATURE_OPTIONS.filter((opt) => opt.group === 'commercial').map((opt) => (
+                      <label
+                        key={opt.key}
+                        className="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={extraFeatures.includes(opt.key)}
+                          onChange={() => toggleExtraFeature(opt.key)}
+                          className="w-4 h-4 text-emerald-600 rounded"
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    ))}
                   </div>
                 </div>
               )}
@@ -1514,7 +1706,7 @@ export default function PropertyPublishingWizard() {
                   ) : (
                     <>
                       <CheckCircle2 className="w-5 h-5 text-emerald-200" />
-                      <span>Publiko Pronën Falas Tani</span>
+                      <span>{editPropertyId ? 'Ruaj Ndryshimet Tani' : 'Publiko Pronën Falas Tani'}</span>
                     </>
                   )}
                 </button>

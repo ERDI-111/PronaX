@@ -11,7 +11,7 @@ import {
   Calendar, Heart, Share2, Flag, Phone, Mail, MessageSquare,
   CheckCircle2, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight,
   Eye, Clock, ExternalLink, Home, Square, Thermometer, Car,
-  Wind, Zap, TreePine, Maximize2, X, Star, Scale, Compass, Film
+  Wind, Zap, TreePine, Maximize2, X, Star, Scale, Compass, Film, Pencil, Trash2, Sofa
 } from 'lucide-react';
 import { useCompare } from '@/lib/compare/CompareContext';
 import type { PropertyMarketComparison } from '@/lib/market/stats';
@@ -25,6 +25,7 @@ import PropertyVideoSection from '@/components/PropertyVideoSection';
 import VirtualTour360Viewer from '@/components/media/VirtualTour360Viewer';
 import { splitPropertyImages } from '@/lib/media/panorama';
 import { getPropertyVideoSources } from '@/lib/media/video';
+import { extractExtraSpecs } from '@/lib/media/specs';
 import { getMunicipality } from '@/lib/locations/kosovo-data';
 import type { MapPropertyItem } from '@/components/map/KosovoInteractiveMap';
 
@@ -80,10 +81,46 @@ function PropertyDetailContent() {
   const [reportSent, setReportSent] = useState(false);
   const [marketComparison, setMarketComparison] = useState<PropertyMarketComparison | null>(null);
   const [showViewingModal, setShowViewingModal] = useState(false);
+  const [currentUser, setCurrentUser] = useState<{ id?: string; email?: string; role?: string } | null>(null);
+  const [deletingProperty, setDeletingProperty] = useState(false);
 
   const { addToCompare, removeFromCompare, isInCompare } = useCompare();
   const { t } = useLanguage();
   const compared = property ? isInCompare(property.id) : false;
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (active && d?.authenticated && d?.user) {
+          setCurrentUser(d.user);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleDeleteOwnedProperty = async () => {
+    if (!property?.id) return;
+    if (!confirm(`A jeni i sigurt që dëshironi ta fshini pronën "${property.title}"?`)) return;
+    setDeletingProperty(true);
+    try {
+      const res = await fetch(`/api/properties/${encodeURIComponent(property.id)}`, { method: 'DELETE' });
+      if (res.ok) {
+        router.push('/dashboard/pronat');
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || 'Nuk u arrit fshirja e pronës.');
+      }
+    } catch {
+      alert('Ndodhi një gabim gjatë fshirjes së pronës.');
+    } finally {
+      setDeletingProperty(false);
+    }
+  };
 
   useEffect(() => {
     // Try to fetch from API, fallback to mock
@@ -194,6 +231,14 @@ function PropertyDetailContent() {
 
   const { galleryImages, panoramas } = splitPropertyImages(property?.images, property?.cover_image);
   const videoSources = getPropertyVideoSources(property);
+  const { cleanDescription, featureLabels } = extractExtraSpecs(property?.description);
+  const canEditOrDelete = Boolean(
+    currentUser &&
+      property &&
+      (currentUser.role === 'admin' ||
+        (property.owner_id && (property.owner_id === currentUser.id || property.owner_id.toLowerCase() === currentUser.email?.toLowerCase())) ||
+        (property.owner_email && property.owner_email.toLowerCase() === currentUser.email?.toLowerCase()))
+  );
 
   const prevImage = () => setCurrentImageIndex(i => Math.max(0, i - 1));
   const nextImage = () => setCurrentImageIndex(i => Math.min(Math.max(0, galleryImages.length - 1), i + 1));
@@ -535,6 +580,26 @@ function PropertyDetailContent() {
                     <Flag className="w-4 h-4" />
                     {t('prop.report')}
                   </button>
+                  {canEditOrDelete && (
+                    <>
+                      <Link
+                        href={`/publiko?edit=${property.id}`}
+                        className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-all"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Edito Pronën</span>
+                      </Link>
+                      <button
+                        type="button"
+                        disabled={deletingProperty}
+                        onClick={handleDeleteOwnedProperty}
+                        className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition-all disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{deletingProperty ? 'Duke fshirë...' : 'Fshi Pronën'}</span>
+                      </button>
+                    </>
+                  )}
                   <div className="ml-auto text-xs text-slate-400 flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5" />
                     Publikuar: {formatDate(property.published_at)}
@@ -559,6 +624,15 @@ function PropertyDetailContent() {
                       <div>
                         <div className="text-xs text-slate-400">{t('prop.bedrooms')}</div>
                         <div className="font-black text-slate-900 dark:text-white text-sm">{property.bedrooms}</div>
+                      </div>
+                    </div>
+                  )}
+                  {property.living_rooms != null && (
+                    <div className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-700 rounded-xl">
+                      <Sofa className="w-5 h-5 text-indigo-500 flex-shrink-0" />
+                      <div>
+                        <div className="text-xs text-slate-400">Sallone</div>
+                        <div className="font-black text-slate-900 dark:text-white text-sm">{property.living_rooms}</div>
                       </div>
                     </div>
                   )}
@@ -633,6 +707,14 @@ function PropertyDetailContent() {
                       <Wind className="w-3.5 h-3.5" /> Klimatizim
                     </span>
                   )}
+                  {featureLabels.map((feat) => (
+                    <span
+                      key={feat}
+                      className="flex items-center gap-1.5 text-xs font-semibold bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-800 px-3 py-1.5 rounded-full"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" /> {feat}
+                    </span>
+                  ))}
                 </div>
               </div>
 
@@ -640,7 +722,7 @@ function PropertyDetailContent() {
               <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-xs">
                 <h2 className="text-base font-black text-slate-900 dark:text-white mb-3">Përshkrimi</h2>
                 <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
-                  {property.description}
+                  {cleanDescription}
                 </p>
               </div>
 
