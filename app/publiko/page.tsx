@@ -281,14 +281,14 @@ export default function PropertyPublishingWizard() {
 
   const compressImageToDataUrl = (file: File, maxWidth = 1600): Promise<string> => {
     return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onerror = () => resolve('');
-      reader.onloadend = () => {
-        const raw = typeof reader.result === 'string' ? reader.result : '';
-        if (!raw) return resolve('');
-        const img = new window.Image();
-        img.onerror = () => resolve(raw);
-        img.onload = () => {
+      const objectUrl = URL.createObjectURL(file);
+      const img = new window.Image();
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve('');
+      };
+      img.onload = () => {
+        try {
           const scale = img.width > maxWidth ? maxWidth / img.width : 1;
           const targetW = Math.max(1, Math.round(img.width * scale));
           const targetH = Math.max(1, Math.round(img.height * scale));
@@ -296,14 +296,20 @@ export default function PropertyPublishingWizard() {
           canvas.width = targetW;
           canvas.height = targetH;
           const ctx = canvas.getContext('2d');
-          if (!ctx) return resolve(raw);
+          if (!ctx) {
+            URL.revokeObjectURL(objectUrl);
+            return resolve('');
+          }
           ctx.drawImage(img, 0, 0, targetW, targetH);
           const compressed = canvas.toDataURL('image/jpeg', 0.82);
-          resolve(compressed.length < raw.length ? compressed : raw);
-        };
-        img.src = raw;
+          URL.revokeObjectURL(objectUrl);
+          resolve(compressed);
+        } catch {
+          URL.revokeObjectURL(objectUrl);
+          resolve('');
+        }
       };
-      reader.readAsDataURL(file);
+      img.src = objectUrl;
     });
   };
 
@@ -311,7 +317,8 @@ export default function PropertyPublishingWizard() {
     files: FileList,
     maxAllowed: number,
     existingCount: number,
-    maxWidth = 1600
+    maxWidth = 1600,
+    maxSizeMb = 25
   ): Promise<string[]> => {
     if (existingCount + files.length > maxAllowed) {
       alert(`Keni arritur numrin maksimal prej ${maxAllowed} fotografive.`);
@@ -321,8 +328,8 @@ export default function PropertyPublishingWizard() {
     const readers: Promise<string>[] = [];
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      if (file.size > 10 * 1024 * 1024) {
-        alert(`Skedari "${file.name}" është më i madh se 10 MB. Ju lutem zgjidhni foto nën 10 MB.`);
+      if (file.size > maxSizeMb * 1024 * 1024) {
+        alert(`Skedari "${file.name}" është më i madh se ${maxSizeMb} MB. Ju lutem zgjidhni foto nën ${maxSizeMb} MB.`);
         continue;
       }
       if (!['image/jpeg', 'image/png', 'image/webp', 'image/jpg'].includes(file.type)) {
@@ -340,7 +347,7 @@ export default function PropertyPublishingWizard() {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
-    const loadedDataUrls = await readValidatedImages(files, 30, formData.images.length, 1600);
+    const loadedDataUrls = await readValidatedImages(files, 30, formData.images.length, 1600, 25);
     if (loadedDataUrls.length > 0) {
       updateField('images', [...formData.images, ...loadedDataUrls]);
     }
@@ -352,7 +359,7 @@ export default function PropertyPublishingWizard() {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
-    const loadedDataUrls = await readValidatedImages(files, 6, panoramaScenes.length, 2200);
+    const loadedDataUrls = await readValidatedImages(files, 6, panoramaScenes.length, 3072, 250);
     if (loadedDataUrls.length > 0) {
       setPanoramaScenes((prev) => [
         ...prev,
@@ -1498,7 +1505,7 @@ export default function PropertyPublishingWizard() {
                   <div>
                     <span className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
                       <Compass className="w-4 h-4 text-emerald-600" />
-                      <span>Tur Virtual 360° (Opsionale, deri 6 pamje)</span>
+                      <span>Tur Virtual 360° (Opsionale, deri 6 pamje • max 250 MB)</span>
                     </span>
                     <p className="text-slate-500 mt-0.5">
                       Ngarkoni foto panoramike 360° (equirectangular ose panoramë e gjerë) për blerësit që duan të shikojnë dhomat interaktivisht.

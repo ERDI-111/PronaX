@@ -29,7 +29,7 @@ const VERT_SHADER = `
 `;
 
 const FRAG_SHADER = `
-  precision mediump float;
+  precision highp float;
   uniform sampler2D u_tex;
   uniform float u_yaw;
   uniform float u_pitch;
@@ -78,18 +78,37 @@ function compileShader(gl: WebGLRenderingContext, type: number, source: string):
   return shader;
 }
 
+/**
+ * Downscales an HTMLImageElement onto an offscreen canvas so it never exceeds GPU MAX_TEXTURE_SIZE.
+ */
+function prepareTextureSource(img: HTMLImageElement, maxDim: number): HTMLCanvasElement | HTMLImageElement {
+  if (img.naturalWidth <= maxDim && img.naturalHeight <= maxDim) {
+    return img;
+  }
+  const scale = Math.min(maxDim / img.naturalWidth, maxDim / img.naturalHeight);
+  const c = document.createElement('canvas');
+  c.width = Math.max(2, Math.floor(img.naturalWidth * scale));
+  c.height = Math.max(2, Math.floor(img.naturalHeight * scale));
+  const ctx = c.getContext('2d');
+  if (!ctx) return img;
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+
 export default function VirtualTour360Viewer({
   scenes,
   title = 'Tur Virtual 360°',
 }: VirtualTour360ViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const webglCanvasRef = useRef<HTMLCanvasElement>(null);
+  const fallbackCanvasRef = useRef<HTMLCanvasElement>(null);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [autoRotate, setAutoRotate] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
-  const [loadState, setLoadState] = useState<'loading' | 'webgl' | 'fallback2d' | 'error'>('loading');
+  const [renderMode, setRenderMode] = useState<'webgl' | '2d'>('webgl');
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
 
   // Camera state in refs for 60fps animation loop without re-renders
   const camRef = useRef({ yaw: 0, pitch: 0, fovDeg: 75 });
@@ -111,11 +130,15 @@ export default function VirtualTour360Viewer({
   const currentScene = scenes[activeIndex] || scenes[0];
 
   useEffect(() => {
-    if (!currentScene?.url || !canvasRef.current) return;
+    if (!currentScene?.url) return;
 
-    const canvas = canvasRef.current;
     let rafId = 0;
     let cancelled = false;
+    let glRef: WebGLRenderingContext | null = null;
+    let texRef: WebGLTexture | null = null;
+    let progRef: WebGLProgram | null = null;
+    let bufRef: WebGLBuffer | null = null;
+
     setLoadState('loading');
 
     const img = new Image();
@@ -130,53 +153,82 @@ export default function VirtualTour360Viewer({
     img.onload = () => {
       if (cancelled) return;
 
-      const gl = canvas.getContext('webgl', { antialias: true, preserveDrawingBuffer: false });
-      let program: WebGLProgram | null = null;
-      let texture: WebGLTexture | null = null;
       let useWebGL = false;
+      const glCanvas = webglCanvasRef.current;
 
-      if (gl) {
-        const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SHADER);
-        const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SHADER);
-        if (vs && fs) {
-          program = gl.createProgram();
-          if (program) {
-            gl.attachShader(program, vs);
-            gl.attachShader(program, fs);
-            gl.linkProgram(program);
-            if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
-              gl.useProgram(program);
-              const buf = gl.createBuffer();
-              gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-              gl.bufferData(
-                gl.ARRAY_BUFFER,
-                new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-                gl.STATIC_DRAW
-              );
-              const posLoc = gl.getAttribLocation(program, 'a_pos');
-              gl.enableVertexAttribArray(posLoc);
-              gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+      if (renderMode === 'webgl' && glCanvas) {
+        const gl = glCanvas.getContext('webgl', { antialias: true, preserveDrawingBuffer: false });
+        if (gl) {
+          glRef = gl;
+          const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SHADER);
+          const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SHADER);
+          if (vs && fs) {
+            const program = gl.createProgram();
+            if (program) {
+              gl.attachShader(program, vs);
+              gl.attachShader(program, fs);
+              gl.linkProgram(program);
+              gl.deleteShader(vs);
+              gl.deleteShader(fs);
 
-              texture = gl.createTexture();
-              gl.bindTexture(gl.TEXTURE_2D, texture);
-              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+              if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
+                progRef = program;
+                gl.useProgram(program);
 
-              try {
-                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-                useWebGL = true;
-              } catch {
-                useWebGL = false;
+                const buf = gl.createBuffer();
+                bufRef = buf;
+                gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+                gl.bufferData(
+                  gl.ARRAY_BUFFER,
+                  new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+                  gl.STATIC_DRAW
+                );
+                const posLoc = gl.getAttribLocation(program, 'a_pos');
+                gl.enableVertexAttribArray(posLoc);
+                gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+                const maxTex = Math.min(4096, Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 4096);
+                const texSource = prepareTextureSource(img, maxTex);
+
+                const texture = gl.createTexture();
+                texRef = texture;
+                gl.activeTexture(gl.TEXTURE0);
+                gl.bindTexture(gl.TEXTURE_2D, texture);
+                gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+                try {
+                  // Clear any prior GL errors before upload
+                  while (gl.getError() !== gl.NO_ERROR) {}
+                  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, texSource);
+                  if (gl.getError() === gl.NO_ERROR) {
+                    const texLoc = gl.getUniformLocation(program, 'u_tex');
+                    gl.uniform1i(texLoc, 0);
+                    useWebGL = true;
+                  }
+                } catch {
+                  useWebGL = false;
+                }
               }
             }
           }
         }
       }
 
-      setLoadState(useWebGL ? 'webgl' : 'fallback2d');
-      const ctx2d = !useWebGL ? canvas.getContext('2d') : null;
+      if (!useWebGL && renderMode === 'webgl') {
+        // Switch cleanly to dedicated 2D canvas element
+        setRenderMode('2d');
+        return;
+      }
+
+      setLoadState('ready');
+
+      const activeCanvas = useWebGL ? webglCanvasRef.current : fallbackCanvasRef.current;
+      if (!activeCanvas) return;
+      const ctx2d = !useWebGL ? activeCanvas.getContext('2d') : null;
 
       let lastTs = performance.now();
       const render = (now: number) => {
@@ -184,31 +236,34 @@ export default function VirtualTour360Viewer({
         const dt = Math.min(0.05, (now - lastTs) / 1000);
         lastTs = now;
 
-        const rect = canvas.getBoundingClientRect();
+        const rect = activeCanvas.getBoundingClientRect();
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const w = Math.max(2, Math.floor(rect.width * dpr));
         const h = Math.max(2, Math.floor(rect.height * dpr));
-        if (canvas.width !== w || canvas.height !== h) {
-          canvas.width = w;
-          canvas.height = h;
+        if (activeCanvas.width !== w || activeCanvas.height !== h) {
+          activeCanvas.width = w;
+          activeCanvas.height = h;
         }
 
         if (autoRotateRef.current && !dragRef.current.active) {
           camRef.current.yaw += dt * 0.18;
         }
 
-        if (useWebGL && gl && program) {
-          gl.viewport(0, 0, w, h);
-          gl.uniform1f(gl.getUniformLocation(program, 'u_yaw'), camRef.current.yaw);
-          gl.uniform1f(gl.getUniformLocation(program, 'u_pitch'), camRef.current.pitch);
-          gl.uniform1f(
-            gl.getUniformLocation(program, 'u_fov'),
+        if (useWebGL && glRef && progRef && texRef) {
+          glRef.viewport(0, 0, w, h);
+          glRef.useProgram(progRef);
+          glRef.activeTexture(glRef.TEXTURE0);
+          glRef.bindTexture(glRef.TEXTURE_2D, texRef);
+          glRef.uniform1i(glRef.getUniformLocation(progRef, 'u_tex'), 0);
+          glRef.uniform1f(glRef.getUniformLocation(progRef, 'u_yaw'), camRef.current.yaw);
+          glRef.uniform1f(glRef.getUniformLocation(progRef, 'u_pitch'), camRef.current.pitch);
+          glRef.uniform1f(
+            glRef.getUniformLocation(progRef, 'u_fov'),
             (camRef.current.fovDeg * Math.PI) / 180
           );
-          gl.uniform1f(gl.getUniformLocation(program, 'u_aspect'), w / h);
-          gl.drawArrays(gl.TRIANGLES, 0, 6);
+          glRef.uniform1f(glRef.getUniformLocation(progRef, 'u_aspect'), w / h);
+          glRef.drawArrays(glRef.TRIANGLES, 0, 6);
         } else if (ctx2d && img.width > 0 && img.height > 0) {
-          // 2D seamless horizontal pan fallback
           const zoom = 75 / camRef.current.fovDeg;
           const drawH = h * Math.max(1, zoom);
           const drawW = (img.width / img.height) * drawH;
@@ -231,11 +286,6 @@ export default function VirtualTour360Viewer({
       };
 
       rafId = requestAnimationFrame(render);
-
-      return () => {
-        if (gl && texture) gl.deleteTexture(texture);
-        if (gl && program) gl.deleteProgram(program);
-      };
     };
 
     img.src = currentScene.url;
@@ -243,8 +293,13 @@ export default function VirtualTour360Viewer({
     return () => {
       cancelled = true;
       if (rafId) cancelAnimationFrame(rafId);
+      if (glRef) {
+        if (texRef) glRef.deleteTexture(texRef);
+        if (bufRef) glRef.deleteBuffer(bufRef);
+        if (progRef) glRef.deleteProgram(progRef);
+      }
     };
-  }, [currentScene?.url]);
+  }, [currentScene?.url, renderMode]);
 
   if (!scenes || scenes.length === 0) return null;
 
@@ -330,18 +385,33 @@ export default function VirtualTour360Viewer({
       </div>
 
       <div className="relative rounded-xl overflow-hidden bg-slate-950 h-72 sm:h-96 md:h-[420px] border border-slate-200 dark:border-slate-700 select-none">
-        <canvas
-          ref={canvasRef}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-          onWheel={(e) => {
-            e.preventDefault();
-            handleZoom(e.deltaY > 0 ? 5 : -5);
-          }}
-          className="w-full h-full block cursor-grab active:cursor-grabbing touch-none"
-        />
+        {renderMode === 'webgl' ? (
+          <canvas
+            ref={webglCanvasRef}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onWheel={(e) => {
+              e.preventDefault();
+              handleZoom(e.deltaY > 0 ? 5 : -5);
+            }}
+            className="w-full h-full block cursor-grab active:cursor-grabbing touch-none"
+          />
+        ) : (
+          <canvas
+            ref={fallbackCanvasRef}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onWheel={(e) => {
+              e.preventDefault();
+              handleZoom(e.deltaY > 0 ? 5 : -5);
+            }}
+            className="w-full h-full block cursor-grab active:cursor-grabbing touch-none"
+          />
+        )}
 
         {loadState === 'loading' && (
           <div className="absolute inset-0 flex items-center justify-center bg-slate-950/80 text-white text-xs font-semibold">

@@ -2133,9 +2133,9 @@ const PHRASES: Record<string, { en: string; de: string }> = {
   '360° Tur': { en: '360° Tour', de: '360°-Tour' },
   'Tur Virtual 360°': { en: '360° Virtual Tour', de: '360°-Virtueller Rundgang' },
   'Tur Virtual 360° (Pamje)': { en: '360° Virtual Tour (Preview)', de: '360°-Virtueller Rundgang (Vorschau)' },
-  'Tur Virtual 360° (Opsionale, deri 6 pamje)': {
-    en: '360° Virtual Tour (Optional, up to 6 scenes)',
-    de: '360°-Virtueller Rundgang (Optional, bis zu 6 Ansichten)',
+  'Tur Virtual 360° (Opsionale, deri 6 pamje • max 250 MB)': {
+    en: '360° Virtual Tour (Optional, up to 6 scenes • max 250 MB)',
+    de: '360°-Virtueller Rundgang (Optional, bis zu 6 Ansichten • max. 250 MB)',
   },
   'Ngarkoni foto panoramike 360° (equirectangular ose panoramë e gjerë) për blerësit që duan të shikojnë dhomat interaktivisht.': {
     en: 'Upload 360° panoramic photos (equirectangular or wide panorama) for buyers who want to explore rooms interactively.',
