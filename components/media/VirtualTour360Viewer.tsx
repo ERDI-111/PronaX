@@ -60,8 +60,8 @@ const FRAG_SHADER = `
     float lon = atan(dirW.x, dirW.z);
     float lat = asin(clamp(dirW.y, -1.0, 1.0));
 
-    float u = lon / (2.0 * PI) + 0.5;
-    float v = 0.5 - lat / PI;
+    float u = fract(lon / (2.0 * PI) + 0.5);
+    float v = clamp(0.5 - lat / PI, 0.001, 0.999);
     gl_FragColor = texture2D(u_tex, vec2(u, v));
   }
 `;
@@ -195,7 +195,7 @@ export default function VirtualTour360Viewer({
                 gl.activeTexture(gl.TEXTURE0);
                 gl.bindTexture(gl.TEXTURE_2D, texture);
                 gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
-                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
                 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
                 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
                 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
