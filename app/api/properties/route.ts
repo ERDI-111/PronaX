@@ -89,11 +89,21 @@ export async function POST(req: NextRequest) {
 
     const images: string[] = rawImages.length > 0 ? rawImages : [defaultCityPhoto];
     const coverIndex = typeof body.cover_image_index === 'number' ? body.cover_image_index : 0;
-    const coverImage = images[coverIndex] || images[0] || defaultCityPhoto;
+    const firstStandard = images.find((u) => !u.includes('#pronax360')) || images[0];
+    const coverImage =
+      images[coverIndex] && !images[coverIndex].includes('#pronax360')
+        ? images[coverIndex]
+        : firstStandard || defaultCityPhoto;
 
     // All listings on PronaX are 100% free and never expire
     const expiresAt: string | null = null;
     const status = 'published';
+
+    const parseOptionalInt = (val: unknown): number | null => {
+      if (val === null || val === undefined || val === '') return null;
+      const n = parseInt(String(val), 10);
+      return Number.isFinite(n) ? n : null;
+    };
 
     const property: PropertySummary = {
       id,
@@ -108,9 +118,9 @@ export async function POST(req: NextRequest) {
       settlement_id: SecuritySanitizer.sanitizeString(body.settlement_id || ''),
       address: SecuritySanitizer.sanitizeString(body.address || ''),
       area_m2: Number(body.area_m2) || 0,
-      bedrooms: body.bedrooms ? Number(body.bedrooms) : null,
-      bathrooms: body.bathrooms ? Number(body.bathrooms) : null,
-      living_rooms: body.living_rooms ? Number(body.living_rooms) : null,
+      bedrooms: parseOptionalInt(body.bedrooms),
+      bathrooms: parseOptionalInt(body.bathrooms),
+      living_rooms: parseOptionalInt(body.living_rooms),
       floor: body.floor || null,
       total_floors: body.total_floors || null,
       year_built: body.year_built || null,

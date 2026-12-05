@@ -138,6 +138,8 @@ export default function PropertyPublishingWizard() {
     year_built: '2022',
     furnished: 'po', // 'po' | 'jo' | 'gjysme'
     heating_type: 'Termokos',
+    kitchen_type: 'E hapur me sallon',
+    orientation: '',
     balcony: true,
     parking: true,
     elevator: true,
@@ -196,7 +198,7 @@ export default function PropertyPublishingWizard() {
         const p = data?.property;
         if (!active || !res.ok || !p) return;
 
-        const { cleanDescription, featureKeys } = extractExtraSpecs(p.description);
+        const { cleanDescription, featureKeys, kitchen, orientation } = extractExtraSpecs(p.description);
         const { galleryImages, panoramas } = splitPropertyImages(p.images, p.cover_image);
         const coverIdx = p.cover_image ? Math.max(0, galleryImages.indexOf(p.cover_image)) : 0;
 
@@ -222,6 +224,8 @@ export default function PropertyPublishingWizard() {
           year_built: p.year_built != null ? String(p.year_built) : '',
           furnished: p.furnished || 'po',
           heating_type: p.heating_type || 'Termokos (Ngrohje Qendrore)',
+          kitchen_type: kitchen || prev.kitchen_type,
+          orientation: orientation || '',
           balcony: Boolean(p.has_balcony),
           parking: Boolean(p.has_parking),
           elevator: Boolean(p.has_elevator),
@@ -275,7 +279,40 @@ export default function PropertyPublishingWizard() {
     fileInputRef.current?.click();
   };
 
-  const readValidatedImages = async (files: FileList, maxAllowed: number, existingCount: number): Promise<string[]> => {
+  const compressImageToDataUrl = (file: File, maxWidth = 1600): Promise<string> => {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onerror = () => resolve('');
+      reader.onloadend = () => {
+        const raw = typeof reader.result === 'string' ? reader.result : '';
+        if (!raw) return resolve('');
+        const img = new window.Image();
+        img.onerror = () => resolve(raw);
+        img.onload = () => {
+          const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+          const targetW = Math.max(1, Math.round(img.width * scale));
+          const targetH = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return resolve(raw);
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+          const compressed = canvas.toDataURL('image/jpeg', 0.82);
+          resolve(compressed.length < raw.length ? compressed : raw);
+        };
+        img.src = raw;
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const readValidatedImages = async (
+    files: FileList,
+    maxAllowed: number,
+    existingCount: number,
+    maxWidth = 1600
+  ): Promise<string[]> => {
     if (existingCount + files.length > maxAllowed) {
       alert(`Keni arritur numrin maksimal prej ${maxAllowed} fotografive.`);
       return [];
@@ -292,27 +329,18 @@ export default function PropertyPublishingWizard() {
         alert(`Formati i skedarit "${file.name}" nuk lejohet. Lejohen vetëm JPG, PNG, WEBP.`);
         continue;
       }
-      readers.push(
-        new Promise<string>((resolve) => {
-          const reader = new FileReader();
-          reader.onloadend = () => {
-            if (typeof reader.result === 'string') {
-              resolve(reader.result);
-            }
-          };
-          reader.readAsDataURL(file);
-        })
-      );
+      readers.push(compressImageToDataUrl(file, maxWidth));
     }
 
-    return Promise.all(readers);
+    const results = await Promise.all(readers);
+    return results.filter(Boolean);
   };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
-    const loadedDataUrls = await readValidatedImages(files, 30, formData.images.length);
+    const loadedDataUrls = await readValidatedImages(files, 30, formData.images.length, 1600);
     if (loadedDataUrls.length > 0) {
       updateField('images', [...formData.images, ...loadedDataUrls]);
     }
@@ -324,7 +352,7 @@ export default function PropertyPublishingWizard() {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
-    const loadedDataUrls = await readValidatedImages(files, 6, panoramaScenes.length);
+    const loadedDataUrls = await readValidatedImages(files, 6, panoramaScenes.length, 2200);
     if (loadedDataUrls.length > 0) {
       setPanoramaScenes((prev) => [
         ...prev,
@@ -537,7 +565,10 @@ export default function PropertyPublishingWizard() {
       const isReel = videoOrientation === 'reel';
       const payload = {
         ...formData,
-        description: encodeExtraSpecs(formData.description || '', extraFeatures),
+        description: encodeExtraSpecs(formData.description || '', extraFeatures, {
+          kitchen: !isLand && !isCommercial ? formData.kitchen_type : undefined,
+          orientation: !isLand && !isCommercial ? formData.orientation : undefined,
+        }),
         images: [...formData.images, ...encodedPanoramas],
         video_file_url: formData.video_file_url
           ? withReelHash(formData.video_file_url, isReel)
@@ -557,9 +588,18 @@ export default function PropertyPublishingWizard() {
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {}
+
+      if (res.status === 413) {
+        throw new Error('Fotografitë ose videot janë shumë të mëdha për serverin. Ju lutem zvogëloni numrin e fotove ose përdorni link të videos.');
+      }
+
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Dështoi ruajtja e pronës.');
+        throw new Error(data.error || `Dështoi ruajtja e pronës (HTTP ${res.status}).`);
       }
 
       if (data.redirectUrl) {
@@ -571,6 +611,7 @@ export default function PropertyPublishingWizard() {
     } catch (err: any) {
       setError(err.message || 'Dështoi ruajtja e pronës.');
       setSubmitting(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
@@ -952,7 +993,21 @@ export default function PropertyPublishingWizard() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">Kuzhina</label>
+                      <select
+                        value={formData.kitchen_type}
+                        onChange={(e) => updateField('kitchen_type', e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                      >
+                        <option value="E hapur me sallon">E hapur me sallon</option>
+                        <option value="E veçantë">E veçantë</option>
+                        <option value="E mobiluar me pajisje">E mobiluar me pajisje</option>
+                        <option value="Pa kuzhinë">Pa kuzhinë</option>
+                      </select>
+                    </div>
+
                     <div>
                       <label className="font-bold text-slate-700 block mb-1">Mobilimi</label>
                       <select 
@@ -978,6 +1033,23 @@ export default function PropertyPublishingWizard() {
                         <option>Pompë Termike</option>
                         <option>Pelet / Dru</option>
                         <option>Gazi</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">Orientimi</label>
+                      <select
+                        value={formData.orientation}
+                        onChange={(e) => updateField('orientation', e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                      >
+                        <option value="">Zgjidh orientimin</option>
+                        <option value="Jug">Jug</option>
+                        <option value="Lindje">Lindje</option>
+                        <option value="Perëndim">Perëndim</option>
+                        <option value="Veri">Veri</option>
+                        <option value="Jug-Lindje">Jug-Lindje</option>
+                        <option value="Jug-Perëndim">Jug-Perëndim</option>
                       </select>
                     </div>
                   </div>
@@ -1695,11 +1767,17 @@ export default function PropertyPublishingWizard() {
               </div>
 
               <div className="pt-2 max-w-md mx-auto space-y-3">
+                {error && (
+                  <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={handleProceedToPayment}
                   disabled={submitting}
-                  className="w-full py-4 px-6 rounded-2xl font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-xl shadow-emerald-700/20 text-sm sm:text-base flex items-center justify-center gap-2 transition-all"
+                  className="w-full py-4 px-6 rounded-2xl font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-xl shadow-emerald-700/20 text-sm sm:text-base flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
                   {submitting ? (
                     <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />

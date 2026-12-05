@@ -172,6 +172,12 @@ export async function PATCH(
       ? body.municipality_id.trim()
       : prop.municipality_id;
 
+    const parseOptionalInt = (val: unknown): number | null => {
+      if (val === null || val === undefined || val === '') return null;
+      const n = parseInt(String(val), 10);
+      return Number.isFinite(n) ? n : null;
+    };
+
     const updates: Partial<PropertySummary> = {
       title: cleanTitle,
       description: SecuritySanitizer.sanitizeString(body.description ?? prop.description ?? ''),
@@ -183,9 +189,9 @@ export async function PATCH(
       settlement_id: SecuritySanitizer.sanitizeString(body.settlement_id ?? prop.settlement_id ?? ''),
       address: SecuritySanitizer.sanitizeString(body.address ?? prop.address ?? ''),
       area_m2: body.area_m2 !== undefined ? Number(body.area_m2) || 0 : prop.area_m2,
-      bedrooms: body.bedrooms !== undefined ? (body.bedrooms ? Number(body.bedrooms) : null) : prop.bedrooms,
-      bathrooms: body.bathrooms !== undefined ? (body.bathrooms ? Number(body.bathrooms) : null) : prop.bathrooms,
-      living_rooms: body.living_rooms !== undefined ? (body.living_rooms ? Number(body.living_rooms) : null) : prop.living_rooms,
+      bedrooms: body.bedrooms !== undefined ? parseOptionalInt(body.bedrooms) : prop.bedrooms,
+      bathrooms: body.bathrooms !== undefined ? parseOptionalInt(body.bathrooms) : prop.bathrooms,
+      living_rooms: body.living_rooms !== undefined ? parseOptionalInt(body.living_rooms) : prop.living_rooms,
       floor: body.floor !== undefined ? (body.floor === '' ? null : String(body.floor)) : prop.floor,
       total_floors: body.total_floors !== undefined ? (body.total_floors === '' ? null : String(body.total_floors)) : prop.total_floors,
       year_built: body.year_built !== undefined ? (body.year_built === '' ? null : String(body.year_built)) : prop.year_built,

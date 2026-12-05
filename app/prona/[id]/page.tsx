@@ -231,7 +231,7 @@ function PropertyDetailContent() {
 
   const { galleryImages, panoramas } = splitPropertyImages(property?.images, property?.cover_image);
   const videoSources = getPropertyVideoSources(property);
-  const { cleanDescription, featureLabels } = extractExtraSpecs(property?.description);
+  const { cleanDescription, featureLabels, kitchen, orientation } = extractExtraSpecs(property?.description);
   const canEditOrDelete = Boolean(
     currentUser &&
       property &&
@@ -680,6 +680,24 @@ function PropertyDetailContent() {
                       <div>
                         <div className="text-xs text-slate-400">Ngrohja</div>
                         <div className="font-black text-slate-900 dark:text-white text-sm">{property.heating_type}</div>
+                      </div>
+                    </div>
+                  )}
+                  {kitchen && (
+                    <div className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-700 rounded-xl">
+                      <Home className="w-5 h-5 text-emerald-500 flex-shrink-0" />
+                      <div>
+                        <div className="text-xs text-slate-400">Kuzhina</div>
+                        <div className="font-black text-slate-900 dark:text-white text-sm">{kitchen}</div>
+                      </div>
+                    </div>
+                  )}
+                  {orientation && (
+                    <div className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-700 rounded-xl">
+                      <Compass className="w-5 h-5 text-sky-500 flex-shrink-0" />
+                      <div>
+                        <div className="text-xs text-slate-400">Orientimi</div>
+                        <div className="font-black text-slate-900 dark:text-white text-sm">{orientation}</div>
                       </div>
                     </div>
                   )}
