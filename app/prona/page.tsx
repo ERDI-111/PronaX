@@ -8,6 +8,7 @@ import { useFavorites } from '@/lib/favorites/useFavorites';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import PropertyMediaBadges from '@/components/media/PropertyMediaBadges';
+import PropertyCardLink from '@/components/media/PropertyCardLink';
 import { hasPanoramaTour, splitPropertyImages } from '@/lib/media/panorama';
 import { getPropertyVideoSources } from '@/lib/media/video';
 import { 
@@ -84,8 +85,16 @@ function SearchPageContent() {
   const [loading, setLoading] = useState(true);
   const { favoriteIds: favorites, toggleFavorite } = useFavorites();
   const [selectedMapProperty, setSelectedMapProperty] = useState<MapPropertyItem | null>(null);
+  const prevTextFiltersRef = React.useRef({ searchKeyword, minPrice, maxPrice });
 
   useEffect(() => {
+    const prev = prevTextFiltersRef.current;
+    const textFilterChanged =
+      prev.searchKeyword !== searchKeyword ||
+      prev.minPrice !== minPrice ||
+      prev.maxPrice !== maxPrice;
+    prevTextFiltersRef.current = { searchKeyword, minPrice, maxPrice };
+
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setLoading(true);
@@ -119,7 +128,7 @@ function SearchPageContent() {
           setLoading(false);
         }
       }
-    }, searchKeyword || minPrice || maxPrice ? 250 : 0);
+    }, textFilterChanged ? 180 : 0);
 
     return () => {
       window.clearTimeout(timer);
@@ -406,13 +415,29 @@ function SearchPageContent() {
                     {selectedMapProperty.price.toLocaleString()} €
                   </span>
                 </div>
-                <Link
+                <PropertyCardLink
                   href={`/prona/${selectedMapProperty.id}`}
+                  preview={{
+                    id: selectedMapProperty.id,
+                    title: selectedMapProperty.title,
+                    price: Number(selectedMapProperty.price) || 0,
+                    currency: 'EUR',
+                    listing_type: selectedMapProperty.listing_type,
+                    property_type: selectedMapProperty.property_type,
+                    municipality_id: selectedMapProperty.municipality_name,
+                    municipality_name: selectedMapProperty.municipality_name,
+                    settlement_id: selectedMapProperty.settlement_name,
+                    settlement_name: selectedMapProperty.settlement_name,
+                    area_m2: Number(selectedMapProperty.area_m2) || 0,
+                    bedrooms: selectedMapProperty.bedrooms ?? null,
+                    cover_image: selectedMapProperty.cover_image,
+                    images: selectedMapProperty.cover_image ? [selectedMapProperty.cover_image] : [],
+                  }}
                   className="p-2 rounded-xl bg-[#0B192C] text-white hover:bg-[#1E3E62]"
                   title="Hap pronën"
                 >
                   <ArrowRight className="w-4 h-4" />
-                </Link>
+                </PropertyCardLink>
               </div>
             )}
           </div>
@@ -420,10 +445,18 @@ function SearchPageContent() {
       )}
 
       {/* RESULTS LISTINGS */}
-      {loading ? (
-        <div className="flex flex-col items-center justify-center py-20">
-          <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-4" />
-          <p className="text-sm font-semibold text-slate-500">{t('filter.loading')}</p>
+      {loading && filtered.length === 0 ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 animate-pulse">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-xs">
+              <div className="aspect-video bg-slate-200" />
+              <div className="p-5 space-y-3">
+                <div className="h-3 w-1/3 bg-slate-200 rounded" />
+                <div className="h-4 w-5/6 bg-slate-200 rounded" />
+                <div className="h-3 w-2/3 bg-slate-100 rounded" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : filtered.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center bg-white rounded-3xl border border-slate-200/80 p-8 shadow-xs">
@@ -441,19 +474,45 @@ function SearchPageContent() {
           </Link>
         </div>
       ) : (
-        <>
+        <div className={loading ? 'opacity-60 transition-opacity duration-150' : 'transition-opacity duration-150'}>
           {/* VIEW: GRID VIEW */}
           {viewMode === 'grid' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filtered.map((p) => (
-                <Link
+              {filtered.map((p) => {
+                const cardCover = splitPropertyImages(p.images, p.cover_image).galleryImages[0] || '/images/cities/prishtine.jpg';
+                const cardHas360 = Boolean(p.has_360) || hasPanoramaTour(p.images);
+                const cardHasVideo = Boolean(p.has_video) || getPropertyVideoSources(p).hasAnyVideo;
+                const cardIsReel = Boolean(p.is_reel) || getPropertyVideoSources(p).isReel;
+                return (
+                <PropertyCardLink
                   key={p.id}
                   href={`/prona/${p.id}`}
+                  preview={{
+                    id: p.id,
+                    title: p.title,
+                    price: Number(p.price) || 0,
+                    currency: p.currency || 'EUR',
+                    listing_type: p.listing_type,
+                    property_type: p.property_type,
+                    municipality_id: p.municipality_id,
+                    municipality_name: p.municipality_name || p.municipality_id,
+                    settlement_id: p.settlement_id,
+                    settlement_name: p.settlement_name || p.settlement_id || '',
+                    area_m2: Number(p.area_m2) || 0,
+                    bedrooms: p.bedrooms ?? null,
+                    bathrooms: p.bathrooms ?? null,
+                    cover_image: cardCover,
+                    images: [cardCover],
+                    owner_type: p.owner_type,
+                    has_360: cardHas360,
+                    has_video: cardHasVideo,
+                    is_reel: cardIsReel,
+                  }}
                   className="bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-sm hover:shadow-md transition-all group flex flex-col justify-between"
                 >
                   <div className="relative aspect-video bg-slate-100 overflow-hidden">
                     <img
-                      src={splitPropertyImages(p.images, p.cover_image).galleryImages[0] || '/images/cities/prishtine.jpg'}
+                      src={cardCover}
                       alt={p.title}
                       loading="lazy"
                       decoding="async"
@@ -463,9 +522,9 @@ function SearchPageContent() {
                       {p.listing_type === 'shitje' ? t('filter.sale') : t('filter.rent')}
                     </span>
                     <PropertyMediaBadges
-                      has360={Boolean(p.has_360) || hasPanoramaTour(p.images)}
-                      hasVideo={Boolean(p.has_video) || getPropertyVideoSources(p).hasAnyVideo}
-                      isReel={Boolean(p.is_reel) || getPropertyVideoSources(p).isReel}
+                      has360={cardHas360}
+                      hasVideo={cardHasVideo}
+                      isReel={cardIsReel}
                       className="absolute bottom-3 left-3 z-10"
                     />
                     
@@ -509,24 +568,50 @@ function SearchPageContent() {
                       )}
                     </div>
                   </div>
-                </Link>
-              ))}
+                </PropertyCardLink>
+                );
+              })}
             </div>
           )}
 
           {/* VIEW: LIST VIEW */}
           {viewMode === 'list' && (
             <div className="space-y-4">
-              {filtered.map((p) => (
-                <Link
+              {filtered.map((p) => {
+                const listCover = p.cover_image || (p.images && p.images[0]) || '/images/cities/prishtine.jpg';
+                return (
+                <PropertyCardLink
                   key={p.id}
                   href={`/prona/${p.id}`}
+                  preview={{
+                    id: p.id,
+                    title: p.title,
+                    price: Number(p.price) || 0,
+                    currency: p.currency || 'EUR',
+                    listing_type: p.listing_type,
+                    property_type: p.property_type,
+                    municipality_id: p.municipality_id,
+                    municipality_name: p.municipality_name || p.municipality_id,
+                    settlement_id: p.settlement_id,
+                    settlement_name: p.settlement_name || p.settlement_id || '',
+                    area_m2: Number(p.area_m2) || 0,
+                    bedrooms: p.bedrooms ?? null,
+                    bathrooms: p.bathrooms ?? null,
+                    cover_image: listCover,
+                    images: [listCover],
+                    owner_type: p.owner_type,
+                    has_360: Boolean(p.has_360),
+                    has_video: Boolean(p.has_video),
+                    is_reel: Boolean(p.is_reel),
+                  }}
                   className="bg-white rounded-3xl border border-slate-200/80 p-4 sm:p-5 shadow-sm hover:shadow-md transition-all flex flex-col sm:flex-row gap-5 items-center group"
                 >
                   <div className="w-full sm:w-56 aspect-video sm:aspect-square rounded-2xl overflow-hidden bg-slate-100 relative flex-shrink-0">
                     <img
-                      src={p.cover_image || (p.images && p.images[0]) || '/images/cities/prishtine.jpg'}
+                      src={listCover}
                       alt={p.title}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <span className="absolute top-2 left-2 bg-emerald-600 text-white font-bold text-[10px] uppercase px-2 py-0.5 rounded">
@@ -560,11 +645,12 @@ function SearchPageContent() {
                       <ArrowRight className="w-3.5 h-3.5" />
                     </span>
                   </div>
-                </Link>
-              ))}
+                </PropertyCardLink>
+                );
+              })}
             </div>
           )}
-        </>
+        </div>
       )}
 
       <SaveSearchModal

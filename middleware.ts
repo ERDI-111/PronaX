@@ -72,8 +72,15 @@ export async function middleware(request: NextRequest) {
 
   const protectedRoute = isProtectedRoute(pathname);
   const adminRoute = isAdminRoute(pathname);
+  const authRoute = pathname === '/kycu' || pathname === '/regjistrohu';
 
-  // Check if Supabase is configured
+  // Public pages and Next.js prefetches do not depend on middleware auth;
+  // skipping auth checks avoids blocking every navigation/prefetch on network RTT.
+  if (!protectedRoute && !adminRoute && !authRoute) {
+    return NextResponse.next();
+  }
+
+  // Check if Supabase is configured and whether any Supabase session cookie exists
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const supabaseConfigured = Boolean(
@@ -82,13 +89,19 @@ export async function middleware(request: NextRequest) {
     supabaseKey &&
     !supabaseKey.includes('your-anon')
   );
+  const hasSupabaseCookie = request.cookies.getAll().some((c) => c.name.startsWith('sb-'));
 
   try {
-    // Check signed HMAC `pronax_session` cookie (available even if Supabase is not configured)
+    // Check signed HMAC `pronax_session` cookie (local crypto, ~0.1ms)
     const signedSession = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
 
-    // If Supabase is NOT configured: fail-closed for protected and admin routes; keep public routes working
-    if (!supabaseConfigured) {
+    // Fast path for private routes when signedSession already satisfies authorization
+    if (!adminRoute && protectedRoute && signedSession) {
+      return NextResponse.next();
+    }
+
+    // If Supabase is NOT configured or there is no Supabase cookie: handle purely via signedSession
+    if (!supabaseConfigured || !hasSupabaseCookie) {
       if (adminRoute) {
         if (!signedSession) {
           return redirectToLogin(request, pathname);
@@ -98,6 +111,8 @@ export async function middleware(request: NextRequest) {
         }
       } else if (protectedRoute && !signedSession) {
         return redirectToLogin(request, pathname);
+      } else if (authRoute && signedSession) {
+        return NextResponse.redirect(new URL('/dashboard/pronat', request.url));
       }
 
       return NextResponse.next();

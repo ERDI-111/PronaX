@@ -6,6 +6,7 @@ import { ActivityLogger } from '@/lib/logs/store';
 import { SecuritySanitizer } from '@/lib/security/sanitize';
 import { getMunicipality } from '@/lib/locations/kosovo-data';
 import { getVideoEmbedUrl, isPlayableUploadedVideoUrl } from '@/lib/media/video';
+import { comparePriceToMarket } from '@/lib/market/stats';
 import type { PropertySummary } from '@/lib/payments/types';
 
 function canMutateProperty(
@@ -22,56 +23,59 @@ function canMutateProperty(
 }
 
 export async function GET(
-  req: NextRequest,
+  _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
 
-  // 1. Try Supabase first
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  if (supabaseUrl && supabaseKey && !supabaseUrl.includes('your-project')) {
-    try {
-      const { createClient } = await import('@supabase/supabase-js');
-      const supabase = createClient(supabaseUrl, supabaseKey);
-      const { data, error } = await supabase
-        .from('properties')
-        .select('*')
-        .eq('id', id)
-        .single();
-
-      if (!error && data) {
-        supabase.rpc('increment_property_views', { prop_id: id }).then(() => {});
-        const ownerKey = data.owner_email || data.owner_id || '';
-        const ownerProfile = ownerKey ? await ProfileStore.getByIdOrEmail(ownerKey) : null;
-        return NextResponse.json({ property: data, ownerProfile, source: 'supabase' });
-      }
-    } catch {}
+  const prop = await PaymentStore.getProperty(id);
+  if (!prop) {
+    return NextResponse.json(
+      { error: 'Prona nuk u gjet.' },
+      { status: 404 }
+    );
   }
 
-  // 2. Query persistent store
-  const prop = await PaymentStore.getProperty(id);
-  if (prop) {
-    const updatedViews = (prop.views || 0) + 1;
-    PaymentStore.updateProperty(id, { views: updatedViews }).catch(() => {});
-    const ownerKey = prop.owner_email || prop.owner_id || '';
-    const ownerProfile = ownerKey ? await ProfileStore.getByIdOrEmail(ownerKey) : null;
-    return NextResponse.json({
+  // Fire-and-forget view bump without invalidating caches or blocking the response
+  void PaymentStore.incrementPropertyViews(prop.id).catch(() => {});
+
+  const ownerKey = prop.owner_email || prop.owner_id || '';
+  const needComparison = Boolean(
+    prop.municipality_id && Number(prop.price) > 0 && Number(prop.area_m2) > 0
+  );
+
+  const [ownerProfile, allProperties] = await Promise.all([
+    ownerKey ? ProfileStore.getByIdOrEmail(ownerKey).catch(() => null) : Promise.resolve(null),
+    needComparison ? PaymentStore.getMarketStatsListings().catch(() => []) : Promise.resolve([]),
+  ]);
+
+  const comparison = needComparison
+    ? comparePriceToMarket({
+        municipalityInput: prop.municipality_id,
+        listingType: prop.listing_type === 'qira' ? 'qira' : 'shitje',
+        price: Number(prop.price),
+        areaM2: Number(prop.area_m2),
+        allProperties,
+      })
+    : null;
+
+  return NextResponse.json(
+    {
       property: {
         ...prop,
         municipality_name: prop.municipality_id,
         settlement_name: prop.settlement_id || '',
-        views: updatedViews,
+        views: (prop.views || 0) + 1,
       },
       ownerProfile,
+      comparison,
       source: 'store',
-    });
-  }
-
-  return NextResponse.json(
-    { error: 'Prona nuk u gjet.' },
-    { status: 404 }
+    },
+    {
+      headers: {
+        'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=60',
+      },
+    }
   );
 }
 

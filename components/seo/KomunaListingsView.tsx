@@ -7,6 +7,7 @@ import { SEO_CATEGORY_CONFIGS, type SeoCategoryConfig } from '@/lib/seo/komuna-s
 import { getSiteUrl } from '@/lib/seo/site-url';
 import TrustBadge from '@/components/property/TrustBadge';
 import PropertyMediaBadges from '@/components/media/PropertyMediaBadges';
+import PropertyCardLink from '@/components/media/PropertyCardLink';
 import { hasPanoramaTour, splitPropertyImages } from '@/lib/media/panorama';
 import { getPropertyVideoSources } from '@/lib/media/video';
 
@@ -214,9 +215,30 @@ export default function KomunaListingsView({
             const cover = splitPropertyImages(p.images, p.cover_image).galleryImages[0] || null;
             const videoSources = getPropertyVideoSources(p);
             return (
-              <Link
+              <PropertyCardLink
                 key={p.id}
                 href={`/prona/${p.id}`}
+                preview={{
+                  id: p.id,
+                  title: p.title,
+                  price: Number(p.price) || 0,
+                  currency: p.currency || 'EUR',
+                  listing_type: p.listing_type,
+                  property_type: p.property_type,
+                  municipality_id: p.municipality_id,
+                  municipality_name: municipality.name,
+                  settlement_id: p.settlement_id,
+                  settlement_name: p.settlement_id || '',
+                  area_m2: Number(p.area_m2) || 0,
+                  bedrooms: p.bedrooms ?? null,
+                  bathrooms: p.bathrooms ?? null,
+                  cover_image: cover || p.cover_image || undefined,
+                  images: cover ? [cover] : [],
+                  owner_type: p.owner_type,
+                  has_360: hasPanoramaTour(p.images),
+                  has_video: videoSources.hasAnyVideo,
+                  is_reel: videoSources.isReel,
+                }}
                 className="group bg-white rounded-3xl overflow-hidden border border-slate-200/80 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col"
               >
                 <div className="relative h-52 bg-slate-100 overflow-hidden">
@@ -289,7 +311,7 @@ export default function KomunaListingsView({
                     </div>
                   </div>
                 </div>
-              </Link>
+              </PropertyCardLink>
             );
           })}
         </section>

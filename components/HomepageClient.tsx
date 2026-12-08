@@ -15,6 +15,7 @@ import { translateCategory } from '@/lib/i18n/translations';
 import { AISmartSearchBar } from '@/components/ai';
 import { useFavorites } from '@/lib/favorites/useFavorites';
 import PropertyMediaBadges from '@/components/media/PropertyMediaBadges';
+import PropertyCardLink from '@/components/media/PropertyCardLink';
 
 interface FeaturedPropertyItem {
   id: string;
@@ -348,9 +349,29 @@ export default function HomepageClient() {
                 </Link>
               </div>
             ) : (
-            featuredProperties.map(property => (              <Link
+            featuredProperties.map(property => (
+              <PropertyCardLink
                 key={property.id}
                 href={`/prona/${property.id}`}
+                preview={{
+                  id: property.id,
+                  title: property.title,
+                  price: Number(property.price) || 0,
+                  currency: 'EUR',
+                  listing_type: property.type,
+                  property_type: property.category,
+                  municipality_id: property.municipality,
+                  municipality_name: property.municipality,
+                  settlement_id: property.settlement,
+                  settlement_name: property.settlement,
+                  area_m2: Number(property.area_m2) || 0,
+                  bedrooms: property.rooms ?? null,
+                  cover_image: property.image,
+                  images: property.image ? [property.image] : [],
+                  has_360: property.has_360,
+                  has_video: property.has_video,
+                  is_reel: property.is_reel,
+                }}
                 className="group bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 overflow-hidden shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col"
               >
                 <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
@@ -412,7 +433,7 @@ export default function HomepageClient() {
                     <span>· {translateCategory(property.category, lang)}</span>
                   </div>
                 </div>
-              </Link>
+              </PropertyCardLink>
             ))
             )}
           </div>

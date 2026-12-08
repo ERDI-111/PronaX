@@ -13,12 +13,17 @@ function getNotificationsFile() { return getDataFilePath('notifications.json'); 
 
 const jsonCache = new Map<string, { mtimeMs: number; size: number; data: unknown }>();
 const PUBLIC_CACHE_TTL_MS = 15_000;
+const PROPERTY_BY_ID_TTL_MS = 20_000;
+const VIEW_DISK_FLUSH_INTERVAL_MS = 30_000;
 let publicPropsCache: { expiresAt: number; data: PropertySummary[] } | null = null;
 let marketStatsCache: { expiresAt: number; data: PropertySummary[] } | null = null;
+const propertyByIdCache = new Map<string, { expiresAt: number; data: PropertySummary }>();
+let lastViewDiskFlushMs = 0;
 
 export function invalidatePropertyCaches() {
   publicPropsCache = null;
   marketStatsCache = null;
+  propertyByIdCache.clear();
 }
 
 function writeJsonFile(filePath: string, data: unknown) {
@@ -305,20 +310,81 @@ export class PaymentStore {
   }
 
   static async getProperty(id: string): Promise<PropertySummary | null> {
-    // 1. Disk cache
-    const props = getPropertiesMap();
-    if (props[id]) return props[id];
-    const bySlug = Object.values(props).find(p => p.slug === id);
-    if (bySlug) return bySlug;
+    const nowMs = Date.now();
+    // 0. Fast in-memory TTL cache
+    const memCached = propertyByIdCache.get(id);
+    if (memCached && memCached.expiresAt > nowMs) {
+      return memCached.data;
+    }
 
-    // 2. Supabase (Vercel: disk is ephemeral, so check Supabase)
+    // 1. Disk cache (backed by mtime+size in-memory jsonCache)
+    const props = getPropertiesMap();
+    const localMatch = props[id] || Object.values(props).find(p => p.slug === id);
+    if (localMatch) {
+      const exp = nowMs + PROPERTY_BY_ID_TTL_MS;
+      propertyByIdCache.set(localMatch.id, { expiresAt: exp, data: localMatch });
+      if (localMatch.slug) propertyByIdCache.set(localMatch.slug, { expiresAt: exp, data: localMatch });
+      return localMatch;
+    }
+
+    // 2. Warm public properties RAM cache (avoids duplicate Supabase query when opened from listings)
+    if (publicPropsCache && publicPropsCache.expiresAt > nowMs) {
+      const pubMatch = publicPropsCache.data.find(p => p.id === id || p.slug === id);
+      if (pubMatch) {
+        const exp = nowMs + PROPERTY_BY_ID_TTL_MS;
+        propertyByIdCache.set(pubMatch.id, { expiresAt: exp, data: pubMatch });
+        if (pubMatch.slug) propertyByIdCache.set(pubMatch.slug, { expiresAt: exp, data: pubMatch });
+        return pubMatch;
+      }
+    }
+
+    // 3. Supabase (Vercel: disk is ephemeral, so check Supabase)
     const remote = await PaymentStore._fetchFromSupabase(id);
     if (remote) {
+      const exp = Date.now() + PROPERTY_BY_ID_TTL_MS;
+      propertyByIdCache.set(remote.id, { expiresAt: exp, data: remote });
+      if (remote.slug) propertyByIdCache.set(remote.slug, { expiresAt: exp, data: remote });
       // Warm the disk cache
       props[remote.id] = remote;
       saveToDisk(props);
     }
     return remote;
+  }
+
+  /**
+   * Lightweight non-blocking view counter increment.
+   * Updates RAM caches in place without invalidating public/search caches or rewriting full disk files on every view.
+   */
+  static async incrementPropertyViews(id: string): Promise<void> {
+    const seen = new Set<PropertySummary>();
+    const bump = (item?: PropertySummary | null) => {
+      if (!item || seen.has(item)) return;
+      seen.add(item);
+      item.views = (item.views || 0) + 1;
+    };
+
+    bump(propertyByIdCache.get(id)?.data);
+    if (publicPropsCache) {
+      bump(publicPropsCache.data.find(p => p.id === id || p.slug === id));
+    }
+
+    const props = getPropertiesMap();
+    const target = props[id] || Object.values(props).find(p => p.slug === id);
+    if (target) {
+      bump(target);
+      const nowMs = Date.now();
+      if (nowMs - lastViewDiskFlushMs >= VIEW_DISK_FLUSH_INTERVAL_MS) {
+        lastViewDiskFlushMs = nowMs;
+        saveToDisk(props);
+      }
+    }
+
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        await sb.rpc('increment_property_views', { prop_id: target?.id || id });
+      }
+    } catch {}
   }
 
   static async getAllProperties(): Promise<PropertySummary[]> {
@@ -442,17 +508,72 @@ export class PaymentStore {
     per_page?: number;
     includePending?: boolean;
   }): Promise<{ properties: PropertySummary[]; total: number; page: number; per_page: number; total_pages: number }> {
+    const filterAndPaginate = (source: PropertySummary[]) => {
+      let list = [...source];
+      if (!params.includePending) {
+        const now = new Date();
+        list = list.filter(p => {
+          if (p.status !== 'published') return false;
+          if (p.expires_at && new Date(p.expires_at) <= now) return false;
+          return true;
+        });
+      }
+      if (params.q) {
+        const q = params.q.toLowerCase().trim();
+        list = list.filter(p =>
+          (p.title && p.title.toLowerCase().includes(q)) ||
+          (p.description && p.description.toLowerCase().includes(q)) ||
+          (p.address && p.address.toLowerCase().includes(q)) ||
+          (p.municipality_id && p.municipality_id.toLowerCase().includes(q)) ||
+          (p.settlement_id && p.settlement_id.toLowerCase().includes(q))
+        );
+      }
+      if (params.tipi && params.tipi !== 'te-gjitha') list = list.filter(p => p.listing_type === params.tipi);
+      if (params.kategoria && params.kategoria !== 'te-gjitha') list = list.filter(p => p.property_type === params.kategoria);
+      if (params.komuna && params.komuna !== 'te-gjitha') list = list.filter(p => p.municipality_id === params.komuna);
+      if (params.vendbanimi) {
+        const v = params.vendbanimi.toLowerCase().trim();
+        list = list.filter(p => (p.settlement_id || '').toLowerCase().includes(v));
+      }
+      if (params.cmimi_min) list = list.filter(p => p.price >= params.cmimi_min!);
+      if (params.cmimi_max) list = list.filter(p => p.price <= params.cmimi_max!);
+      if (params.siperfaqja_min) list = list.filter(p => (p.area_m2 || 0) >= params.siperfaqja_min!);
+      if (params.siperfaqja_max) list = list.filter(p => (p.area_m2 || 0) <= params.siperfaqja_max!);
+      if (params.dhoma) list = list.filter(p => (p.bedrooms || 0) === params.dhoma);
+      if (params.pronari && params.pronari !== 'te-gjitha') {
+        list = list.filter(p => (p.owner_type || 'privat') === params.pronari);
+      }
 
-    // Try Supabase for authoritative data
+      const sort = params.sort || 'newest';
+      list.sort((a, b) => {
+        if (sort === 'price_asc') return a.price - b.price;
+        if (sort === 'price_desc') return b.price - a.price;
+        if (sort === 'area_desc') return (b.area_m2 || 0) - (a.area_m2 || 0);
+        const tA = a.published_at ? new Date(a.published_at).getTime() : 0;
+        const tB = b.published_at ? new Date(b.published_at).getTime() : 0;
+        return tB - tA;
+      });
+
+      const page     = params.page || 1;
+      const per_page = params.per_page || 12;
+      const total    = list.length;
+      const paginated = list.slice((page - 1) * per_page, page * per_page);
+
+      return { properties: paginated, total, page, per_page, total_pages: Math.ceil(total / per_page) || 1 };
+    };
+
+    // Fast path for public search & filter toggles: uses 15s RAM-cached public dataset (<1ms per click)
+    if (!params.includePending) {
+      const cachedPublic = await PaymentStore.getPublicProperties();
+      return filterAndPaginate(cachedPublic);
+    }
+
+    // Admin/pending search: query Supabase for authoritative rows including unpublished items
     try {
       const sb = await getSupabaseAdmin();
       if (sb) {
         let query = sb.from('properties').select('*', { count: 'exact' });
 
-        if (!params.includePending) {
-          const nowIso = new Date().toISOString();
-          query = query.eq('status', 'published').or(`expires_at.is.null,expires_at.gt.${nowIso}`);
-        }
         if (params.komuna && params.komuna !== 'te-gjitha') {
           query = query.eq('municipality_id', params.komuna);
         }
@@ -468,7 +589,6 @@ export class PaymentStore {
         if (params.dhoma) query = query.eq('bedrooms', params.dhoma);
         if (params.pronari && params.pronari !== 'te-gjitha') query = query.eq('owner_type', params.pronari);
 
-        // Sort
         const sort = params.sort || 'newest';
         if (sort === 'price_asc')  query = query.order('price', { ascending: true });
         else if (sort === 'price_desc') query = query.order('price', { ascending: false });
@@ -483,7 +603,6 @@ export class PaymentStore {
         if (!error && data) {
           let list = (data as Record<string, any>[]).map(rowToProp);
 
-          // Client-side filters not supported by Supabase query above
           if (params.q) {
             const q = params.q.toLowerCase().trim();
             list = list.filter(p =>
@@ -512,57 +631,7 @@ export class PaymentStore {
       console.warn('[Store] Supabase searchProperties error, falling back to disk:', err);
     }
 
-    // ---- Disk fallback ----
-    let list = Object.values(getPropertiesMap());
-    if (!params.includePending) {
-      const now = new Date();
-      list = list.filter(p => {
-        if (p.status !== 'published') return false;
-        if (p.expires_at && new Date(p.expires_at) <= now) return false;
-        return true;
-      });
-    }
-    if (params.q) {
-      const q = params.q.toLowerCase().trim();
-      list = list.filter(p =>
-        (p.title && p.title.toLowerCase().includes(q)) ||
-        (p.description && p.description.toLowerCase().includes(q)) ||
-        (p.address && p.address.toLowerCase().includes(q)) ||
-        (p.municipality_id && p.municipality_id.toLowerCase().includes(q)) ||
-        (p.settlement_id && p.settlement_id.toLowerCase().includes(q))
-      );
-    }
-    if (params.tipi && params.tipi !== 'te-gjitha') list = list.filter(p => p.listing_type === params.tipi);
-    if (params.kategoria && params.kategoria !== 'te-gjitha') list = list.filter(p => p.property_type === params.kategoria);
-    if (params.komuna && params.komuna !== 'te-gjitha') list = list.filter(p => p.municipality_id === params.komuna);
-    if (params.vendbanimi) {
-      const v = params.vendbanimi.toLowerCase().trim();
-      list = list.filter(p => (p.settlement_id || '').toLowerCase().includes(v));
-    }
-    if (params.cmimi_min) list = list.filter(p => p.price >= params.cmimi_min!);
-    if (params.cmimi_max) list = list.filter(p => p.price <= params.cmimi_max!);
-    if (params.siperfaqja_min) list = list.filter(p => (p.area_m2 || 0) >= params.siperfaqja_min!);
-    if (params.dhoma) list = list.filter(p => (p.bedrooms || 0) === params.dhoma);
-    if (params.pronari && params.pronari !== 'te-gjitha') {
-      list = list.filter(p => (p.owner_type || 'privat') === params.pronari);
-    }
-
-    const sort = params.sort || 'newest';
-    list.sort((a, b) => {
-      if (sort === 'price_asc') return a.price - b.price;
-      if (sort === 'price_desc') return b.price - a.price;
-      if (sort === 'area_desc') return (b.area_m2 || 0) - (a.area_m2 || 0);
-      const tA = a.published_at ? new Date(a.published_at).getTime() : 0;
-      const tB = b.published_at ? new Date(b.published_at).getTime() : 0;
-      return tB - tA;
-    });
-
-    const page     = params.page || 1;
-    const per_page = params.per_page || 12;
-    const total    = list.length;
-    const paginated = list.slice((page - 1) * per_page, page * per_page);
-
-    return { properties: paginated, total, page, per_page, total_pages: Math.ceil(total / per_page) || 1 };
+    return filterAndPaginate(Object.values(getPropertiesMap()));
   }
 
   static async updatePropertyStatus(

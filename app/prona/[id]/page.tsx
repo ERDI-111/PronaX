@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
 import { useParams, useRouter } from 'next/navigation';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import PageLoadingSkeleton from '@/components/ui/PageLoadingSkeleton';
 import {
   MapPin, Euro, Building2, BedDouble, Bath, Layers,
   Calendar, Heart, Share2, Flag, Phone, Mail, MessageSquare,
@@ -27,6 +28,7 @@ import VirtualTour360Viewer from '@/components/media/VirtualTour360Viewer';
 import { splitPropertyImages } from '@/lib/media/panorama';
 import { getPropertyVideoSources } from '@/lib/media/video';
 import { extractExtraSpecs } from '@/lib/media/specs';
+import { fetchPropertyDetailFast, getPropertyPreview } from '@/lib/media/preview-cache';
 import { getMunicipality } from '@/lib/locations/kosovo-data';
 import type { MapPropertyItem } from '@/components/map/KosovoInteractiveMap';
 
@@ -62,7 +64,9 @@ function PropertyDetailContent() {
   const [property, setProperty] = useState<any | null>(null);
   const [ownerProfile, setOwnerProfile] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
+  const [fullDetailsLoading, setFullDetailsLoading] = useState(false);
   const [notFound, setNotFound] = useState(false);
+  const comparisonLoadedRef = React.useRef(false);
 
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -109,45 +113,73 @@ function PropertyDetailContent() {
   };
 
   useEffect(() => {
-    // Try to fetch from API, fallback to mock
+    let cancelled = false;
+    comparisonLoadedRef.current = false;
+    setNotFound(false);
+    setOwnerProfile(null);
+    setMarketComparison(null);
+
+    const cachedPreview = getPropertyPreview(propertyId);
+    if (cachedPreview) {
+      setProperty(cachedPreview);
+      setLoading(false);
+      setFullDetailsLoading(true);
+    } else {
+      setProperty(null);
+      setLoading(true);
+      setFullDetailsLoading(true);
+    }
+
     async function load() {
       try {
-        // First check mock data
         const found = MOCK_PROPERTIES[propertyId];
         if (found) {
-          setProperty(found);
-          setLoading(false);
+          if (!cancelled) {
+            setProperty(found);
+            setLoading(false);
+            setFullDetailsLoading(false);
+          }
           return;
         }
-        // Try API
-        const res = await fetch(`/api/properties/${propertyId}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data.property) {
-            setProperty(data.property);
-            if (data.ownerProfile) setOwnerProfile(data.ownerProfile);
-          } else {
-            setNotFound(true);
+
+        const { ok, data } = await fetchPropertyDetailFast(propertyId);
+        if (cancelled) return;
+
+        if (ok && data?.property) {
+          setProperty(data.property);
+          if (data.ownerProfile) setOwnerProfile(data.ownerProfile);
+          if ('comparison' in data) {
+            comparisonLoadedRef.current = true;
+            setMarketComparison(data.comparison ?? null);
           }
         } else {
+          setProperty(null);
           setNotFound(true);
         }
       } catch {
-        // Fallback: check if there's a matching slug
+        if (cancelled) return;
         const bySlug = Object.values(MOCK_PROPERTIES).find((p: any) => p.slug === propertyId);
         if (bySlug) {
           setProperty(bySlug);
-        } else {
+        } else if (!cachedPreview) {
           setNotFound(true);
         }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          setFullDetailsLoading(false);
+        }
       }
     }
+
     if (propertyId) load();
+    return () => {
+      cancelled = true;
+    };
   }, [propertyId]);
 
   useEffect(() => {
+    if (fullDetailsLoading || comparisonLoadedRef.current) return;
     if (!property || !property.price || !property.area_m2) return;
     const komuna = property.municipality_name || property.municipality_id || '';
     if (!komuna) return;
@@ -160,7 +192,7 @@ function PropertyDetailContent() {
         if (data?.comparison) setMarketComparison(data.comparison);
       })
       .catch(() => {});
-  }, [property]);
+  }, [property, fullDetailsLoading]);
 
   const handleShare = async () => {
     const url = window.location.href;
@@ -230,18 +262,7 @@ function PropertyDetailContent() {
   const nextImage = () => setCurrentImageIndex(i => Math.min(Math.max(0, galleryImages.length - 1), i + 1));
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex flex-col bg-slate-50">
-        <Header />
-        <main className="flex-1 flex items-center justify-center">
-          <div className="text-center">
-            <div className="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-            <p className="text-slate-500 text-sm">Duke ngarkuar pronën...</p>
-          </div>
-        </main>
-        <Footer />
-      </div>
-    );
+    return <PageLoadingSkeleton variant="detail" />;
   }
 
   if (notFound || !property) {
@@ -726,10 +747,25 @@ function PropertyDetailContent() {
 
               {/* Description */}
               <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-xs">
-                <h2 className="text-base font-black text-slate-900 dark:text-white mb-3">Përshkrimi</h2>
-                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
-                  {cleanDescription}
-                </p>
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <h2 className="text-base font-black text-slate-900 dark:text-white">Përshkrimi</h2>
+                  {fullDetailsLoading && (
+                    <span className="text-[11px] font-semibold text-emerald-600 animate-pulse">
+                      Duke plotësuar detajet...
+                    </span>
+                  )}
+                </div>
+                {fullDetailsLoading && !cleanDescription ? (
+                  <div className="space-y-2 animate-pulse">
+                    <div className="h-3.5 w-full bg-slate-100 dark:bg-slate-700 rounded" />
+                    <div className="h-3.5 w-5/6 bg-slate-100 dark:bg-slate-700 rounded" />
+                    <div className="h-3.5 w-2/3 bg-slate-100 dark:bg-slate-700 rounded" />
+                  </div>
+                ) : (
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+                    {cleanDescription}
+                  </p>
+                )}
               </div>
 
               {/* PronaX AI Market Insights Widget */}

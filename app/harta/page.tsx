@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import PropertyCardLink from '@/components/media/PropertyCardLink';
 import { 
   Building2, 
   MapPin, 
@@ -337,13 +338,29 @@ export default function KosovoMapPage() {
                 </div>
 
                 {/* Call-to-action button */}
-                <Link
+                <PropertyCardLink
                   href={`/prona/${selectedProperty.id}`}
+                  preview={{
+                    id: selectedProperty.id,
+                    title: selectedProperty.title,
+                    price: Number(selectedProperty.price) || 0,
+                    currency: 'EUR',
+                    listing_type: selectedProperty.listing_type,
+                    property_type: selectedProperty.property_type,
+                    municipality_id: selectedProperty.municipality_name,
+                    municipality_name: selectedProperty.municipality_name,
+                    settlement_id: selectedProperty.settlement_name,
+                    settlement_name: selectedProperty.settlement_name,
+                    area_m2: Number(selectedProperty.area_m2) || 0,
+                    bedrooms: selectedProperty.bedrooms ?? null,
+                    cover_image: selectedProperty.cover_image,
+                    images: selectedProperty.cover_image ? [selectedProperty.cover_image] : [],
+                  }}
                   className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-emerald-900/20 transition-all text-xs"
                 >
                   <span>Shiko Detajet e Plota të Pronës</span>
                   <ArrowRight className="w-4 h-4" />
-                </Link>
+                </PropertyCardLink>
               </div>
             ) : (
               <div className="py-16 text-center text-slate-400 text-xs space-y-3">

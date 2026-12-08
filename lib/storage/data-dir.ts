@@ -23,7 +23,7 @@ function isWritableDir(dirPath: string): boolean {
  * to `<tmpdir>/pronax-data` if the primary path is not writable (e.g. read-only container).
  */
 export function ensureDataDir(): string {
-  if (resolvedDir && fs.existsSync(resolvedDir)) {
+  if (resolvedDir && fs.existsSync(/*turbopackIgnore: true*/ resolvedDir)) {
     return resolvedDir;
   }
 
@@ -52,5 +52,5 @@ export function ensureDataDir(): string {
 }
 
 export function getDataFilePath(filename: string): string {
-  return path.join(ensureDataDir(), filename);
+  return path.join(/*turbopackIgnore: true*/ ensureDataDir(), filename);
 }

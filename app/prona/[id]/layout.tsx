@@ -44,9 +44,15 @@ export async function generateMetadata({
       description,
       url: `/prona/${id}`,
       type: 'article',
-      ...(Array.isArray(activeProperty.images) && activeProperty.images.length > 0
-        ? { images: [{ url: activeProperty.images[0], alt: activeProperty.title }] }
-        : {}),
+      ...((() => {
+        const ogImage = Array.isArray(activeProperty.images)
+          ? activeProperty.images.find(
+              (img): img is string =>
+                typeof img === 'string' && !img.startsWith('data:') && !img.includes('#pronax360')
+            )
+          : undefined;
+        return ogImage ? { images: [{ url: ogImage, alt: activeProperty.title }] } : {};
+      })()),
     },
   };
 }
