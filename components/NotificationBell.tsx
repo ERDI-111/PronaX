@@ -3,8 +3,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Bell, Clock, AlertTriangle, XCircle, CheckCircle2, ArrowRight, MessageSquare } from 'lucide-react';
+import { useAuth } from '@/lib/auth/AuthProvider';
 
 export default function NotificationBell() {
+  const { user } = useAuth();
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -14,21 +16,27 @@ export default function NotificationBell() {
   const fetchNotifications = async () => {
     try {
       const res = await fetch('/api/notifications');
+      if (!res.ok) return;
       const data = await res.json();
       if (data.success) {
         setNotifications(data.notifications);
         setUnreadCount(data.unreadCount);
       }
-    } catch (e) {
-      console.error(e);
+    } catch {
+      // ignore network error
     }
   };
 
   useEffect(() => {
+    if (!user) {
+      setNotifications([]);
+      setUnreadCount(0);
+      return;
+    }
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 30000); // 30 sec polling
+    const interval = setInterval(fetchNotifications, 60000); // 60 sec polling while logged in
     return () => clearInterval(interval);
-  }, []);
+  }, [user]);
 
   // Close dropdown on outside click
   useEffect(() => {

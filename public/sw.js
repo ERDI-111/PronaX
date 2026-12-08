@@ -1,6 +1,6 @@
 // PronaX Kosovo - Lightweight Service Worker for Offline Resilience
 // Cache version — bump this string on every release to invalidate old caches.
-const CACHE_VERSION = '4';
+const CACHE_VERSION = '5';
 const CACHE_NAME = 'pronax-cache-v' + CACHE_VERSION;
 
 const OFFLINE_URLS = [
@@ -25,6 +25,14 @@ const PRIVATE_PATTERNS = [
 
 function isPrivate(url) {
   return PRIVATE_PATTERNS.some((pattern) => url.includes(pattern));
+}
+
+function isCacheableStaticAsset(requestUrl) {
+  return (
+    requestUrl.includes('/_next/static/') ||
+    requestUrl.includes('/images/') ||
+    /\.(?:png|jpg|jpeg|webp|svg|woff2?|ico|css|js)(?:\?.*)?$/i.test(requestUrl)
+  );
 }
 
 self.addEventListener('install', (event) => {
@@ -59,7 +67,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first with offline fallback for navigations and assets
+  // Stale-while-revalidate / cache-first for static immutable assets & city images
+  if (isCacheableStaticAsset(url)) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((networkRes) => {
+          if (networkRes && networkRes.ok && networkRes.type === 'basic') {
+            const copy = networkRes.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+          }
+          return networkRes;
+        });
+      })
+    );
+    return;
+  }
+
+  // Network-first with offline fallback for navigations
   event.respondWith(
     fetch(event.request).catch(() => {
       return caches.match(event.request).then((response) => {

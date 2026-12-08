@@ -86,7 +86,8 @@ function SearchPageContent() {
   const [selectedMapProperty, setSelectedMapProperty] = useState<MapPropertyItem | null>(null);
 
   useEffect(() => {
-    async function loadProperties() {
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
       setLoading(true);
       try {
         const params = new URLSearchParams();
@@ -99,21 +100,31 @@ function SearchPageContent() {
         if (ownerTypeFilter && ownerTypeFilter !== 'te-gjitha') params.set('pronari', ownerTypeFilter);
         if (sortBy) params.set('sort', sortBy);
 
-        const res = await fetch(`/api/properties/search?${params.toString()}`);
+        const res = await fetch(`/api/properties/search?${params.toString()}`, {
+          signal: controller.signal,
+        });
         const data = await res.json();
         if (data && Array.isArray(data.properties)) {
           setProperties(data.properties);
         } else {
           setProperties([]);
         }
-      } catch (err) {
-        console.error('Failed to load properties:', err);
-        setProperties([]);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          console.error('Failed to load properties:', err);
+          setProperties([]);
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
-    }
-    loadProperties();
+    }, searchKeyword || minPrice || maxPrice ? 250 : 0);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [searchKeyword, listingType, propertyType, municipality, minPrice, maxPrice, ownerTypeFilter, sortBy]);
 
   // Filter logic
@@ -444,15 +455,17 @@ function SearchPageContent() {
                     <img
                       src={splitPropertyImages(p.images, p.cover_image).galleryImages[0] || '/images/cities/prishtine.jpg'}
                       alt={p.title}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <span className="absolute top-3 left-3 bg-emerald-600 text-white font-bold text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-lg shadow">
                       {p.listing_type === 'shitje' ? t('filter.sale') : t('filter.rent')}
                     </span>
                     <PropertyMediaBadges
-                      has360={hasPanoramaTour(p.images)}
-                      hasVideo={getPropertyVideoSources(p).hasAnyVideo}
-                      isReel={getPropertyVideoSources(p).isReel}
+                      has360={Boolean(p.has_360) || hasPanoramaTour(p.images)}
+                      hasVideo={Boolean(p.has_video) || getPropertyVideoSources(p).hasAnyVideo}
+                      isReel={Boolean(p.is_reel) || getPropertyVideoSources(p).isReel}
                       className="absolute bottom-3 left-3 z-10"
                     />
                     

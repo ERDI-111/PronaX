@@ -19,6 +19,7 @@ import { buildViberUrl, buildWhatsAppUrl } from '@/lib/utils/phone';
 import BookViewingModal from '@/components/property/BookViewingModal';
 import TrustBadge from '@/components/property/TrustBadge';
 import { useLanguage } from '@/lib/i18n/LanguageProvider';
+import { useAuth } from '@/lib/auth/AuthProvider';
 import { useFavorites } from '@/lib/favorites/useFavorites';
 import { AIMarketInsightsCard } from '@/components/ai';
 import PropertyVideoSection from '@/components/PropertyVideoSection';
@@ -81,27 +82,12 @@ function PropertyDetailContent() {
   const [reportSent, setReportSent] = useState(false);
   const [marketComparison, setMarketComparison] = useState<PropertyMarketComparison | null>(null);
   const [showViewingModal, setShowViewingModal] = useState(false);
-  const [currentUser, setCurrentUser] = useState<{ id?: string; email?: string; role?: string } | null>(null);
+  const { user: currentUser } = useAuth();
   const [deletingProperty, setDeletingProperty] = useState(false);
 
   const { addToCompare, removeFromCompare, isInCompare } = useCompare();
   const { t } = useLanguage();
   const compared = property ? isInCompare(property.id) : false;
-
-  useEffect(() => {
-    let active = true;
-    fetch('/api/auth/me', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (active && d?.authenticated && d?.user) {
-          setCurrentUser(d.user);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const handleDeleteOwnedProperty = async () => {
     if (!property?.id) return;
@@ -382,6 +368,8 @@ function PropertyDetailContent() {
                   <img
                     src={images[currentImageIndex]}
                     alt={property.title}
+                    fetchPriority="high"
+                    decoding="async"
                     className="w-full h-full object-cover transition-opacity duration-300"
                   />
                   {/* Badges */}
@@ -443,7 +431,7 @@ function PropertyDetailContent() {
                         onClick={() => setCurrentImageIndex(idx)}
                         className={`flex-shrink-0 w-16 h-12 rounded-lg overflow-hidden border-2 transition-all ${idx === currentImageIndex ? 'border-emerald-500 opacity-100' : 'border-transparent opacity-50 hover:opacity-75'}`}
                       >
-                        <img src={img} alt={`Foto ${idx + 1}`} className="w-full h-full object-cover" />
+                        <img src={img} alt={`Foto ${idx + 1}`} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                       </button>
                     ))}
                   </div>

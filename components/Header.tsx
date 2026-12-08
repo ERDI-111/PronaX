@@ -30,6 +30,7 @@ import {
 import NotificationBell from './NotificationBell';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { useLanguage } from '@/lib/i18n/LanguageProvider';
+import { useAuth } from '@/lib/auth/AuthProvider';
 import { SUPPORTED_LANGS } from '@/lib/i18n/translations';
 import { useCompare } from '@/lib/compare/CompareContext';
 
@@ -39,35 +40,13 @@ function HeaderContent() {
   const searchParams = useSearchParams();
   const { isDark, toggleTheme } = useTheme();
   const { lang, setLang, t } = useLanguage();
+  const { user: currentUser, setUser: setCurrentUser } = useAuth();
   const { items: compareItems } = useCompare();
 
-  const [currentUser, setCurrentUser] = useState<{ email: string; fullName?: string; role?: string; avatarUrl?: string } | null>(null);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    const checkAuth = async () => {
-      try {
-        const res = await fetch('/api/auth/me', { cache: 'no-store' });
-        if (!res.ok) {
-          if (active) setCurrentUser(null);
-          return;
-        }
-        const data = (await res.json()) as {
-          authenticated?: boolean;
-          user?: { email: string; fullName?: string; role?: string; avatarUrl?: string } | null;
-        };
-        if (active) {
-          setCurrentUser(data.authenticated && data.user ? data.user : null);
-        }
-      } catch {
-        if (active) setCurrentUser(null);
-      }
-    };
-
-    checkAuth();
-    window.addEventListener('pronax_auth_change', checkAuth);
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setUserDropdownOpen(false);
@@ -76,8 +55,6 @@ function HeaderContent() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      active = false;
-      window.removeEventListener('pronax_auth_change', checkAuth);
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, []);

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth/guards';
-import { PaymentStore } from '@/lib/payments/store';
 
 /**
  * Returns the authoritative server-verified session user.
@@ -15,15 +14,10 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const isAdmin = auth.user.role === 'admin';
-  const hasUsedFree = isAdmin
-    ? false
-    : await PaymentStore.hasUsedFreePlan(auth.user.id || auth.user.email, auth.user.email);
-
   return NextResponse.json(
     {
       authenticated: true,
-      canUseFreePlan: !hasUsedFree,
+      canUseFreePlan: true,
       user: {
         id: auth.user.id,
         email: auth.user.email,

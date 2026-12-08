@@ -53,9 +53,10 @@ export default function KosovoMapPage() {
   const [priceMax, setPriceMax] = useState<string>('');
   const [targetCoords, setTargetCoords] = useState<{ lat: number; lng: number } | null>(null);
 
-  // Fetch active properties from API
+  // Fetch active properties from API with debounce + cancellation
   useEffect(() => {
-    async function loadMapProperties() {
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
       setLoading(true);
       try {
         const params = new URLSearchParams();
@@ -64,7 +65,9 @@ export default function KosovoMapPage() {
         if (selectedPurpose) params.set('tipi', selectedPurpose);
         if (searchQuery) params.set('q', searchQuery);
 
-        const res = await fetch(`/api/properties/map?${params.toString()}`);
+        const res = await fetch(`/api/properties/map?${params.toString()}`, {
+          signal: controller.signal,
+        });
         const data = await res.json();
 
         if (data.success && Array.isArray(data.properties)) {
@@ -81,14 +84,21 @@ export default function KosovoMapPage() {
             setSelectedProperty(null);
           }
         }
-      } catch (err) {
-        console.error('Error fetching map properties:', err);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          console.error('Error fetching map properties:', err);
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
-    }
+    }, searchQuery ? 250 : 0);
 
-    loadMapProperties();
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [selectedMunicipality, selectedCategory, selectedPurpose, searchQuery]);
 
   // Handle municipality change: auto-pan map to municipality center

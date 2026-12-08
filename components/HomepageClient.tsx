@@ -108,33 +108,23 @@ export default function HomepageClient() {
   const [featuredLoading, setFeaturedLoading] = useState(true);
   const [locationCounts, setLocationCounts] = useState<Record<string, number>>({});
 
-  // Load real featured properties and real location counts from API
+  // Load real featured properties and municipality counts in one compact request
   useEffect(() => {
-    fetch('/api/properties/featured')
+    const controller = new AbortController();
+    fetch('/api/properties/featured', { signal: controller.signal })
       .then(r => r.ok ? r.json() : null)
       .then(data => {
         if (data?.properties?.length) {
           setFeaturedProperties(data.properties);
         }
+        if (data?.locationCounts && typeof data.locationCounts === 'object') {
+          setLocationCounts(data.locationCounts);
+        }
       })
       .catch(() => {/* silent - show empty state */})
       .finally(() => setFeaturedLoading(false));
 
-    fetch('/api/properties?per_page=100')
-      .then(r => r.ok ? r.json() : null)
-      .then(data => {
-        if (data?.properties && Array.isArray(data.properties)) {
-          const counts: Record<string, number> = {};
-          data.properties.forEach((p: any) => {
-            const m = p.municipality_id || p.municipality;
-            if (m) {
-              counts[m] = (counts[m] || 0) + 1;
-            }
-          });
-          setLocationCounts(counts);
-        }
-      })
-      .catch(() => {});
+    return () => controller.abort();
   }, []);
 
   const buildSearchUrl = () => {
@@ -367,6 +357,8 @@ export default function HomepageClient() {
                   <img
                     src={property.image}
                     alt={property.title}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   <div className="absolute top-2.5 left-2.5 flex flex-col gap-1.5">
@@ -457,6 +449,8 @@ export default function HomepageClient() {
                 <img
                   src={loc.image}
                   alt={`${loc.name}, Kosovë`}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                   onError={(e) => {
                     const target = e.currentTarget as HTMLImageElement;

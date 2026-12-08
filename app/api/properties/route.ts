@@ -9,6 +9,7 @@ import { UserStore } from '@/lib/auth/user-store';
 import { getVideoEmbedUrl, isPlayableUploadedVideoUrl } from '@/lib/media/video';
 import { getMunicipality } from '@/lib/locations/kosovo-data';
 import { ActivityLogger } from '@/lib/logs/store';
+import { toPublicCardSummary } from '@/lib/media/summary';
 
 function slugify(text: string): string {
   return text
@@ -40,7 +41,19 @@ export async function GET(req: NextRequest) {
     };
 
     const result = await PaymentStore.searchProperties(params);
-    return NextResponse.json(result);
+    return NextResponse.json(
+      {
+        ...result,
+        properties: result.properties.map(toPublicCardSummary),
+      },
+      params.includePending
+        ? undefined
+        : {
+            headers: {
+              'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=60',
+            },
+          }
+    );
   } catch (error: any) {
     return NextResponse.json(
       { error: error?.message || 'Gabim gjatë kërkimit të pronave.' },

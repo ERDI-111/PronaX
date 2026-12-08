@@ -11,13 +11,30 @@ function getEventsFile() { return getDataFilePath('payment-events.json'); }
 function getRenewalsFile() { return getDataFilePath('renewals.json'); }
 function getNotificationsFile() { return getDataFilePath('notifications.json'); }
 
+const jsonCache = new Map<string, { mtimeMs: number; size: number; data: unknown }>();
+const PUBLIC_CACHE_TTL_MS = 15_000;
+let publicPropsCache: { expiresAt: number; data: PropertySummary[] } | null = null;
+let marketStatsCache: { expiresAt: number; data: PropertySummary[] } | null = null;
+
+export function invalidatePropertyCaches() {
+  publicPropsCache = null;
+  marketStatsCache = null;
+}
+
 function writeJsonFile(filePath: string, data: unknown) {
   try {
     ensureDataDir();
     const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
     fs.renameSync(tmpPath, filePath);
+    try {
+      const st = fs.statSync(filePath);
+      jsonCache.set(filePath, { mtimeMs: st.mtimeMs, size: st.size, data });
+    } catch {
+      jsonCache.delete(filePath);
+    }
   } catch (e) {
+    jsonCache.delete(filePath);
     console.error(`Failed to save ${path.basename(filePath)} to disk:`, e);
   }
 }
@@ -25,10 +42,18 @@ function writeJsonFile(filePath: string, data: unknown) {
 function readJsonFile<T>(filePath: string, fallback: T): T {
   try {
     if (fs.existsSync(filePath)) {
+      const st = fs.statSync(filePath);
+      const cached = jsonCache.get(filePath);
+      if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) {
+        return cached.data as T;
+      }
       const raw = fs.readFileSync(filePath, 'utf8');
-      return JSON.parse(raw) as T;
+      const parsed = JSON.parse(raw) as T;
+      jsonCache.set(filePath, { mtimeMs: st.mtimeMs, size: st.size, data: parsed });
+      return parsed;
     }
   } catch (e) {
+    jsonCache.delete(filePath);
     console.error(`Failed to load ${path.basename(filePath)} from disk:`, e);
   }
   return fallback;
@@ -195,6 +220,7 @@ export class PaymentStore {
   // ---------------------------------------------------------------------------
 
   static async createProperty(property: PropertySummary): Promise<PropertySummary> {
+    invalidatePropertyCaches();
     // Always write to disk as backup
     const props = getPropertiesMap();
     props[property.id] = { ...property };
@@ -215,6 +241,7 @@ export class PaymentStore {
   }
 
   static async updateProperty(id: string, updates: Partial<PropertySummary>): Promise<PropertySummary | null> {
+    invalidatePropertyCaches();
     // Update disk map
     const props = getPropertiesMap();
     let prop = props[id];
@@ -243,6 +270,7 @@ export class PaymentStore {
   }
 
   static async deleteProperty(id: string): Promise<boolean> {
+    invalidatePropertyCaches();
     const props = getPropertiesMap();
     if (props[id]) {
       delete props[id];
@@ -333,6 +361,11 @@ export class PaymentStore {
    * Expired properties are never visible publicly!
    */
   static async getPublicProperties(): Promise<PropertySummary[]> {
+    const nowMs = Date.now();
+    if (publicPropsCache && publicPropsCache.expiresAt > nowMs) {
+      return publicPropsCache.data;
+    }
+
     try {
       const sb = await getSupabaseAdmin();
       if (sb) {
@@ -343,16 +376,53 @@ export class PaymentStore {
           .eq('status', 'published')
           .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
           .order('published_at', { ascending: false });
-        if (!error && data) return (data as Record<string, any>[]).map(rowToProp);
+        if (!error && data) {
+          const list = (data as Record<string, any>[]).map(rowToProp);
+          publicPropsCache = { expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS, data: list };
+          return list;
+        }
       }
     } catch {}
     // Fallback: disk
     const now = new Date();
-    return Object.values(getPropertiesMap()).filter(p => {
+    const diskList = Object.values(getPropertiesMap()).filter(p => {
       if (p.status !== 'published') return false;
       if (p.expires_at && new Date(p.expires_at) <= now) return false;
       return true;
     });
+    publicPropsCache = { expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS, data: diskList };
+    return diskList;
+  }
+
+  /**
+   * Lightweight stats & directory projection (omits images, videos, and descriptions).
+   */
+  static async getMarketStatsListings(): Promise<PropertySummary[]> {
+    const nowMs = Date.now();
+    if (marketStatsCache && marketStatsCache.expiresAt > nowMs) {
+      return marketStatsCache.data;
+    }
+
+    try {
+      const sb = await getSupabaseAdmin();
+      if (sb) {
+        const nowIso = new Date().toISOString();
+        const { data, error } = await sb
+          .from('properties')
+          .select('id,price,listing_type,property_type,municipality_id,settlement_id,area_m2,status,expires_at,published_at')
+          .eq('status', 'published')
+          .or(`expires_at.is.null,expires_at.gt.${nowIso}`);
+        if (!error && data) {
+          const list = (data as Record<string, any>[]).map(rowToProp);
+          marketStatsCache = { expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS, data: list };
+          return list;
+        }
+      }
+    } catch {}
+
+    const list = await PaymentStore.getPublicProperties();
+    marketStatsCache = { expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS, data: list };
+    return list;
   }
 
   static async searchProperties(params: {
@@ -507,6 +577,7 @@ export class PaymentStore {
       expired_notification_sent_at?: string;
     }
   ): Promise<PropertySummary | null> {
+    invalidatePropertyCaches();
     // Load from disk or Supabase
     let prop = (getPropertiesMap())[id] ?? await PaymentStore._fetchFromSupabase(id);
     if (!prop) return null;

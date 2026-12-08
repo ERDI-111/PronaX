@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 
 async function MunicipalitiesDirectoryContent() {
   await connection();
-  const allProperties = await PaymentStore.getPublicProperties().catch(() => []);
+  const allProperties = await PaymentStore.getMarketStatsListings().catch(() => []);
   const countsByMuni: Record<string, number> = {};
   for (const prop of allProperties) {
     const muni = getMunicipality(prop.municipality_id || '');

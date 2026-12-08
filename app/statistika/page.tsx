@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 
 async function MarketStatsContent() {
   await connection();
-  const allProperties = await PaymentStore.getPublicProperties().catch(() => []);
+  const allProperties = await PaymentStore.getMarketStatsListings().catch(() => []);
   const stats = computeMarketStats(allProperties);
 
   return (

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PaymentStore } from '@/lib/payments/store';
 import { getMunicipality } from '@/lib/locations/kosovo-data';
+import { splitPropertyImages } from '@/lib/media/panorama';
 
 const PRISTINA_LAT = 42.6629;
 const PRISTINA_LNG = 21.1655;
@@ -58,6 +59,7 @@ export async function GET(req: NextRequest) {
     const storeProps = await PaymentStore.getPublicProperties();
     const propertiesList = storeProps.map((p) => {
       const coords = resolvePropertyCoords(p.municipality_id, p.lat, p.lng);
+      const cover = splitPropertyImages(p.images, p.cover_image).galleryImages[0] || p.cover_image || '';
       return {
         id: p.id,
         title: p.title,
@@ -67,12 +69,12 @@ export async function GET(req: NextRequest) {
         municipality_name: p.municipality_id,
         settlement_name: p.settlement_id || '',
         address: p.address || '',
-        description: p.description || '',
+        _searchText: `${p.title} ${p.municipality_id} ${p.settlement_id || ''} ${p.address || ''} ${p.description || ''}`.toLowerCase(),
         price: p.price,
         currency: p.currency,
         area_m2: p.area_m2,
         bedrooms: p.bedrooms,
-        cover_image: p.cover_image || (p.images && p.images[0]) || '',
+        cover_image: cover,
         status: p.status,
         published_at: p.published_at,
         expires_at: p.expires_at,
@@ -82,27 +84,33 @@ export async function GET(req: NextRequest) {
     });
 
     const now = new Date();
-    const filtered = propertiesList.filter((p) => {
-      if (p.status !== 'published') return false;
-      if (p.expires_at && new Date(p.expires_at) <= now) return false;
+    const filtered = propertiesList
+      .filter((p) => {
+        if (p.status !== 'published') return false;
+        if (p.expires_at && new Date(p.expires_at) <= now) return false;
 
-      if (komuna && p.municipality_name.toLowerCase() !== komuna.toLowerCase()) return false;
-      if (kategoria && p.property_type !== kategoria) return false;
-      if (tipi && p.listing_type !== tipi) return false;
+        if (komuna && p.municipality_name.toLowerCase() !== komuna.toLowerCase()) return false;
+        if (kategoria && p.property_type !== kategoria) return false;
+        if (tipi && p.listing_type !== tipi) return false;
 
-      if (q) {
-        const textToSearch = `${p.title} ${p.municipality_name} ${p.settlement_name} ${p.address} ${p.description}`.toLowerCase();
-        if (!textToSearch.includes(q)) return false;
+        if (q && !p._searchText.includes(q)) return false;
+
+        return true;
+      })
+      .map(({ _searchText: _ignored, ...marker }) => marker);
+
+    return NextResponse.json(
+      {
+        success: true,
+        count: filtered.length,
+        properties: filtered,
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=60',
+        },
       }
-
-      return true;
-    });
-
-    return NextResponse.json({
-      success: true,
-      count: filtered.length,
-      properties: filtered,
-    });
+    );
   } catch (err: any) {
     return NextResponse.json(
       { success: false, error: err.message || 'Gabim gjatë ngarkimit të hartës.' },

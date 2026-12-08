@@ -3,6 +3,7 @@ import "./globals.css";
 import { OrganizationJsonLd } from "@/components/JsonLd";
 import { ThemeProvider } from "@/lib/theme/ThemeProvider";
 import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
+import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { CompareProvider } from "@/lib/compare/CompareContext";
 import { AICustomerChatbot } from "@/components/ai";
 import { getSiteUrl } from "@/lib/seo/site-url";
@@ -93,13 +94,15 @@ export default function RootLayout({
         </a>
         <ThemeProvider>
           <LanguageProvider>
-            <CompareProvider>
-              <OrganizationJsonLd />
-              <div id="main-content" className="flex-1 flex flex-col">
-                {children}
-              </div>
-              <AICustomerChatbot />
-            </CompareProvider>
+            <AuthProvider>
+              <CompareProvider>
+                <OrganizationJsonLd />
+                <div id="main-content" className="flex-1 flex flex-col">
+                  {children}
+                </div>
+                <AICustomerChatbot />
+              </CompareProvider>
+            </AuthProvider>
           </LanguageProvider>
         </ThemeProvider>
       </body>
