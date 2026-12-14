@@ -140,6 +140,7 @@ export default function MarketEstimator({ municipalities }: MarketEstimatorProps
 
           <Link
             href="/publiko"
+            prefetch={false}
             className="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#0B192C] text-xs font-black transition-colors inline-flex items-center gap-2 self-start sm:self-auto"
           >
             <PlusCircle className="w-4 h-4" />

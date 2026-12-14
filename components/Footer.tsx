@@ -53,8 +53,8 @@ export default function Footer() {
               <li><Link href="/" className="hover:text-emerald-400 transition-colors">{t('nav.home')}</Link></li>
               <li><Link href="/komuna" className="hover:text-emerald-400 transition-colors">{t('footer.municipalities')}</Link></li>
               <li><Link href="/statistika" className="hover:text-emerald-400 transition-colors">{t('footer.stats')}</Link></li>
-              <li><Link href="/dashboard/pronat" className="hover:text-emerald-400 transition-colors">{t('footer.myProperties')}</Link></li>
-              <li><Link href="/publiko" className="hover:text-emerald-400 transition-colors">{t('footer.publish')}</Link></li>
+              <li><Link href="/dashboard/pronat" prefetch={false} className="hover:text-emerald-400 transition-colors">{t('footer.myProperties')}</Link></li>
+              <li><Link href="/publiko" prefetch={false} className="hover:text-emerald-400 transition-colors">{t('footer.publish')}</Link></li>
               <li><Link href="/krahaso" className="hover:text-emerald-400 transition-colors">{t('footer.compare')}</Link></li>
               <li><Link href="/kalkulatori" className="hover:text-emerald-400 transition-colors">{t('footer.calculator')}</Link></li>
               <li><Link href="/ndihma" className="hover:text-emerald-400 transition-colors">{t('footer.help')}</Link></li>

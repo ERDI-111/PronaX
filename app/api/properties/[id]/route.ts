@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PaymentStore } from '@/lib/payments/store';
+import { PaymentStore, parseOptionalSmallInt } from '@/lib/payments/store';
 import { requireUser } from '@/lib/auth/guards';
 import { ProfileStore } from '@/lib/profiles/store';
 import { ActivityLogger } from '@/lib/logs/store';
@@ -176,11 +176,9 @@ export async function PATCH(
       ? body.municipality_id.trim()
       : prop.municipality_id;
 
-    const parseOptionalInt = (val: unknown): number | null => {
-      if (val === null || val === undefined || val === '') return null;
-      const n = parseInt(String(val), 10);
-      return Number.isFinite(n) ? n : null;
-    };
+    const floorParsed = body.floor !== undefined ? parseOptionalSmallInt(body.floor) : undefined;
+    const totalFloorsParsed = body.total_floors !== undefined ? parseOptionalSmallInt(body.total_floors) : undefined;
+    const yearBuiltParsed = body.year_built !== undefined ? parseOptionalSmallInt(body.year_built) : undefined;
 
     const updates: Partial<PropertySummary> = {
       title: cleanTitle,
@@ -193,12 +191,12 @@ export async function PATCH(
       settlement_id: SecuritySanitizer.sanitizeString(body.settlement_id ?? prop.settlement_id ?? ''),
       address: SecuritySanitizer.sanitizeString(body.address ?? prop.address ?? ''),
       area_m2: body.area_m2 !== undefined ? Number(body.area_m2) || 0 : prop.area_m2,
-      bedrooms: body.bedrooms !== undefined ? parseOptionalInt(body.bedrooms) : prop.bedrooms,
-      bathrooms: body.bathrooms !== undefined ? parseOptionalInt(body.bathrooms) : prop.bathrooms,
-      living_rooms: body.living_rooms !== undefined ? parseOptionalInt(body.living_rooms) : prop.living_rooms,
-      floor: body.floor !== undefined ? (body.floor === '' ? null : String(body.floor)) : prop.floor,
-      total_floors: body.total_floors !== undefined ? (body.total_floors === '' ? null : String(body.total_floors)) : prop.total_floors,
-      year_built: body.year_built !== undefined ? (body.year_built === '' ? null : String(body.year_built)) : prop.year_built,
+      bedrooms: body.bedrooms !== undefined ? parseOptionalSmallInt(body.bedrooms) : prop.bedrooms,
+      bathrooms: body.bathrooms !== undefined ? parseOptionalSmallInt(body.bathrooms) : prop.bathrooms,
+      living_rooms: body.living_rooms !== undefined ? parseOptionalSmallInt(body.living_rooms) : prop.living_rooms,
+      floor: floorParsed !== undefined ? (floorParsed !== null ? String(floorParsed) : null) : prop.floor,
+      total_floors: totalFloorsParsed !== undefined ? (totalFloorsParsed !== null ? String(totalFloorsParsed) : null) : prop.total_floors,
+      year_built: yearBuiltParsed !== undefined ? (yearBuiltParsed !== null ? String(yearBuiltParsed) : null) : prop.year_built,
       furnished: body.furnished !== undefined ? (body.furnished || null) : prop.furnished,
       heating_type: body.heating_type !== undefined ? (body.heating_type || null) : prop.heating_type,
       has_balcony: body.balcony !== undefined ? Boolean(body.balcony) : prop.has_balcony,

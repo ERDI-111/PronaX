@@ -467,6 +467,7 @@ function SearchPageContent() {
           </p>
           <Link
             href="/publiko"
+            prefetch={false}
             className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-6 py-3 rounded-2xl shadow-lg shadow-emerald-700/20 text-sm transition-all"
           >
             <span>{t('home.postFirst')}</span>

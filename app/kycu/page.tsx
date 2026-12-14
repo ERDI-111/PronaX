@@ -274,14 +274,12 @@ function LoginForm() {
 
         if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
         redirectTimerRef.current = setTimeout(() => {
-          router.push(targetUrl);
-          router.refresh();
+          window.location.assign(targetUrl);
         }, 700);
       } catch {
         if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
         redirectTimerRef.current = setTimeout(() => {
-          router.push(redirectTo);
-          router.refresh();
+          window.location.assign(redirectTo);
         }, 700);
       }
     } catch {

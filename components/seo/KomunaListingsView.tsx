@@ -202,6 +202,7 @@ export default function KomunaListingsView({
             </Link>
             <Link
               href="/publiko"
+              prefetch={false}
               className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors inline-flex items-center gap-2"
             >
               <PlusCircle className="w-3.5 h-3.5" />

@@ -1,10 +1,9 @@
 // PronaX Kosovo - Lightweight Service Worker for Offline Resilience
 // Cache version — bump this string on every release to invalidate old caches.
-const CACHE_VERSION = '5';
+const CACHE_VERSION = '6';
 const CACHE_NAME = 'pronax-cache-v' + CACHE_VERSION;
 
 const OFFLINE_URLS = [
-  '/',
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png',
@@ -84,14 +83,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first with offline fallback for navigations
+  // Network-first for non-private navigations without masking outages with another route's HTML
   event.respondWith(
     fetch(event.request).catch(() => {
       return caches.match(event.request).then((response) => {
         if (response) return response;
-        if (event.request.mode === 'navigate') {
-          return caches.match('/');
-        }
+        return new Response('Offline', {
+          status: 503,
+          statusText: 'Service Unavailable',
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
       });
     })
   );

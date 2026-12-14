@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PaymentStore } from '@/lib/payments/store';
+import { PaymentStore, parseOptionalSmallInt } from '@/lib/payments/store';
 import { PropertySummary } from '@/lib/payments/types';
 import { SecuritySanitizer } from '@/lib/security/sanitize';
 import { AdminNotificationAgent } from '@/lib/ai/agents/admin-notification';
@@ -112,11 +112,12 @@ export async function POST(req: NextRequest) {
     const expiresAt: string | null = null;
     const status = 'published';
 
-    const parseOptionalInt = (val: unknown): number | null => {
-      if (val === null || val === undefined || val === '') return null;
-      const n = parseInt(String(val), 10);
-      return Number.isFinite(n) ? n : null;
-    };
+    const bedroomsInt = parseOptionalSmallInt(body.bedrooms);
+    const bathroomsInt = parseOptionalSmallInt(body.bathrooms);
+    const livingRoomsInt = parseOptionalSmallInt(body.living_rooms);
+    const floorInt = parseOptionalSmallInt(body.floor);
+    const totalFloorsInt = parseOptionalSmallInt(body.total_floors);
+    const yearBuiltInt = parseOptionalSmallInt(body.year_built);
 
     const property: PropertySummary = {
       id,
@@ -131,12 +132,12 @@ export async function POST(req: NextRequest) {
       settlement_id: SecuritySanitizer.sanitizeString(body.settlement_id || ''),
       address: SecuritySanitizer.sanitizeString(body.address || ''),
       area_m2: Number(body.area_m2) || 0,
-      bedrooms: parseOptionalInt(body.bedrooms),
-      bathrooms: parseOptionalInt(body.bathrooms),
-      living_rooms: parseOptionalInt(body.living_rooms),
-      floor: body.floor || null,
-      total_floors: body.total_floors || null,
-      year_built: body.year_built || null,
+      bedrooms: bedroomsInt,
+      bathrooms: bathroomsInt,
+      living_rooms: livingRoomsInt,
+      floor: floorInt !== null ? String(floorInt) : null,
+      total_floors: totalFloorsInt !== null ? String(totalFloorsInt) : null,
+      year_built: yearBuiltInt !== null ? String(yearBuiltInt) : null,
       furnished: body.furnished || null,
       heating_type: body.heating_type || null,
       has_balcony: Boolean(body.balcony),

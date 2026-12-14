@@ -158,6 +158,7 @@ export default function SaveSearchModal({ isOpen, onClose, filters }: SaveSearch
               {authEmail && (
                 <Link
                   href="/dashboard/kerkimet"
+                  prefetch={false}
                   className="px-4 py-2 rounded-xl bg-[#0B192C] hover:bg-[#1E3E62] text-white text-xs font-bold transition-colors"
                 >
                   Menaxho Kërkimet e Mia

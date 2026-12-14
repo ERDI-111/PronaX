@@ -134,6 +134,7 @@ function HeaderContent() {
                 <Link
                   key={link.href}
                   href={link.href}
+                  prefetch={link.href.startsWith('/dashboard') ? false : undefined}
                   aria-current={active ? 'page' : undefined}
                   className={`flex items-center gap-1.5 px-3 py-2 rounded-xl transition-all ${
                     active
@@ -328,6 +329,7 @@ function HeaderContent() {
             {/* CTA Button */}
             <Link
               href="/publiko"
+              prefetch={false}
               className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-2.5 rounded-xl shadow-md shadow-emerald-900/30 transition-all text-xs whitespace-nowrap"
             >
               <PlusCircle className="w-4 h-4" />
@@ -377,6 +379,7 @@ function HeaderContent() {
                   <Link
                     key={link.href}
                     href={link.href}
+                    prefetch={link.href.startsWith('/dashboard') ? false : undefined}
                     onClick={() => setMobileOpen(false)}
                     className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-all font-medium"
                   >
@@ -389,6 +392,7 @@ function HeaderContent() {
               <div className="border-t border-slate-800 pt-3 mt-3 space-y-1">
                 <Link
                   href="/dashboard/profili"
+                  prefetch={false}
                   onClick={() => setMobileOpen(false)}
                   className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-all font-medium"
                 >
@@ -397,6 +401,7 @@ function HeaderContent() {
                 </Link>
                 <Link
                   href="/dashboard/pronat"
+                  prefetch={false}
                   onClick={() => setMobileOpen(false)}
                   className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-all font-medium"
                 >
@@ -405,6 +410,7 @@ function HeaderContent() {
                 </Link>
                 <Link
                   href="/dashboard/mesazhet"
+                  prefetch={false}
                   onClick={() => setMobileOpen(false)}
                   className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-all font-medium"
                 >
@@ -481,6 +487,7 @@ function HeaderContent() {
             <div className="px-4 pb-6">
               <Link
                 href="/publiko"
+                prefetch={false}
                 onClick={() => setMobileOpen(false)}
                 className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 rounded-xl shadow-lg transition-all text-sm"
               >

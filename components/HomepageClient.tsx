@@ -342,6 +342,7 @@ export default function HomepageClient() {
                 </p>
                 <Link
                   href="/publiko"
+                  prefetch={false}
                   className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2.5 rounded-xl transition-all text-sm"
                 >
                   <span>{t('home.postFirst')}</span>
@@ -608,6 +609,7 @@ export default function HomepageClient() {
 
                 <Link
                   href="/publiko"
+                  prefetch={false}
                   className="mt-5 w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 rounded-xl shadow-md transition-all text-sm"
                 >
                   <span>{t('home.costCta')}</span>

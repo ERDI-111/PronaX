@@ -116,6 +116,25 @@ async function getSupabaseAdmin() {
   return createClient(url, key);
 }
 
+export function parseOptionalSmallInt(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return null;
+    const truncated = Math.trunc(value);
+    return truncated >= -32768 && truncated <= 32767 ? truncated : null;
+  }
+  const trimmed = String(value).trim().toLowerCase();
+  if (!trimmed) return null;
+  if (trimmed === 'përdhes' || trimmed === 'perdhes' || trimmed === 'përdhesë' || trimmed === 'perdhese' || trimmed === 'ground') {
+    return 0;
+  }
+  const match = trimmed.match(/-?\d+/);
+  if (!match) return null;
+  const parsed = parseInt(match[0], 10);
+  if (!Number.isFinite(parsed) || parsed < -32768 || parsed > 32767) return null;
+  return parsed;
+}
+
 // ---------------------------------------------------------------------------
 // Helpers: map PropertySummary ↔ Supabase row
 // ---------------------------------------------------------------------------
@@ -130,15 +149,15 @@ function propToRow(p: PropertySummary): Record<string, unknown> {
     property_type:        p.property_type,
     listing_type:         p.listing_type,
     municipality_id:      p.municipality_id,
-    settlement_id:        p.settlement_id ?? null,
+    settlement_id:        p.settlement_id || null,
     address:              p.address ?? null,
     area_m2:              p.area_m2 ?? null,
-    bedrooms:             p.bedrooms ?? null,
-    bathrooms:            p.bathrooms ?? null,
-    living_rooms:         p.living_rooms ?? null,
-    floor:                p.floor ?? null,
-    total_floors:         p.total_floors ?? null,
-    year_built:           p.year_built ?? null,
+    bedrooms:             parseOptionalSmallInt(p.bedrooms),
+    bathrooms:            parseOptionalSmallInt(p.bathrooms),
+    living_rooms:         parseOptionalSmallInt(p.living_rooms),
+    floor:                parseOptionalSmallInt(p.floor),
+    total_floors:         parseOptionalSmallInt(p.total_floors),
+    year_built:           parseOptionalSmallInt(p.year_built),
     furnished:            p.furnished ?? null,
     heating_type:         p.heating_type ?? null,
     has_balcony:          p.has_balcony ?? false,
@@ -167,6 +186,34 @@ function propToRow(p: PropertySummary): Record<string, unknown> {
     longitude:            p.lng ?? null,
     created_at:           p.created_at ?? new Date().toISOString(),
   };
+}
+
+function extractMissingColumnName(message: string): string | null {
+  const pgrstMatch = message.match(/Could not find the '([a-zA-Z0-9_]+)' column/);
+  if (pgrstMatch) return pgrstMatch[1];
+  const pgMatch = message.match(/column "([a-zA-Z0-9_]+)" of relation "properties" does not exist/i);
+  if (pgMatch) return pgMatch[1];
+  return null;
+}
+
+async function upsertPropertyToSupabase(sb: any, property: PropertySummary): Promise<void> {
+  const payload: Record<string, unknown> = { ...propToRow(property) };
+
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const { error } = await sb.from('properties').upsert(payload, { onConflict: 'id' });
+    if (!error) return;
+
+    const missingCol = extractMissingColumnName(error.message || '');
+    if (missingCol && Object.prototype.hasOwnProperty.call(payload, missingCol)) {
+      console.warn(`[Store] Retrying Supabase upsert without missing column "${missingCol}".`);
+      delete payload[missingCol];
+      continue;
+    }
+
+    throw new Error(error.message || 'Supabase property upsert failed.');
+  }
+
+  throw new Error('Supabase property upsert exceeded schema fallback retries.');
 }
 
 function rowToProp(row: Record<string, any>): PropertySummary {
@@ -226,21 +273,24 @@ export class PaymentStore {
 
   static async createProperty(property: PropertySummary): Promise<PropertySummary> {
     invalidatePropertyCaches();
-    // Always write to disk as backup
+    // Write to Supabase first when configured so Vercel never loses listings on redeploy
+    const sb = await getSupabaseAdmin();
+    if (sb) {
+      try {
+        await upsertPropertyToSupabase(sb, property);
+      } catch (err) {
+        console.error('[Store] Supabase createProperty failed:', err);
+        throw new Error(
+          err instanceof Error
+            ? `Ruajtja në databazë dështoi: ${err.message}`
+            : 'Ruajtja në databazë dështoi.'
+        );
+      }
+    }
+
     const props = getPropertiesMap();
     props[property.id] = { ...property };
     saveToDisk(props);
-
-    // Write to Supabase (primary persistent store for Vercel)
-    try {
-      const sb = await getSupabaseAdmin();
-      if (sb) {
-        const { error } = await sb.from('properties').upsert(propToRow(property), { onConflict: 'id' });
-        if (error) console.warn('[Store] Supabase property upsert warning:', error.message);
-      }
-    } catch (err) {
-      console.warn('[Store] Supabase createProperty error:', err);
-    }
 
     return props[property.id];
   }
@@ -257,19 +307,24 @@ export class PaymentStore {
       if (!prop) return null;
     }
 
-    props[id] = { ...prop, ...updates, id };
-    saveToDisk(props);
+    const updatedProp: PropertySummary = { ...prop, ...updates, id };
 
-    // Sync to Supabase
-    try {
-      const sb = await getSupabaseAdmin();
-      if (sb) {
-        const { error } = await sb.from('properties').upsert(propToRow(props[id]), { onConflict: 'id' });
-        if (error) console.warn('[Store] Supabase updateProperty warning:', error.message);
+    const sb = await getSupabaseAdmin();
+    if (sb) {
+      try {
+        await upsertPropertyToSupabase(sb, updatedProp);
+      } catch (err) {
+        console.error('[Store] Supabase updateProperty failed:', err);
+        throw new Error(
+          err instanceof Error
+            ? `Përditësimi në databazë dështoi: ${err.message}`
+            : 'Përditësimi në databazë dështoi.'
+        );
       }
-    } catch (err) {
-      console.warn('[Store] Supabase updateProperty error:', err);
     }
+
+    props[id] = updatedProp;
+    saveToDisk(props);
 
     return props[id];
   }

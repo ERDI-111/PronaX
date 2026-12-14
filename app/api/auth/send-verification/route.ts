@@ -119,9 +119,10 @@ export async function POST(req: NextRequest) {
     });
 
     if (otpResult.sealedChallenge) {
+      const forwardedProto = (req.headers.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
       const isSecure =
         req.nextUrl.protocol === 'https:' ||
-        req.headers.get('x-forwarded-proto') === 'https';
+        forwardedProto === 'https';
 
       response.cookies.set(OTP_CHALLENGE_COOKIE, otpResult.sealedChallenge, {
         path: '/api/auth',

@@ -52,9 +52,10 @@ export async function POST(req: NextRequest) {
 
     const normalizedEmail = email.toLowerCase().trim();
     const challengeCookie = req.cookies.get(OTP_CHALLENGE_COOKIE)?.value || null;
+    const forwardedProto = (req.headers.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
     const isSecure =
       req.nextUrl.protocol === 'https:' ||
-      req.headers.get('x-forwarded-proto') === 'https';
+      forwardedProto === 'https';
 
     // 1. Verify code against stored hash, expiry, purpose, and attempt limits
     const result = await VerificationService.verifyCode(
